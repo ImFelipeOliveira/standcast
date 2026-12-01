@@ -42,14 +42,14 @@ function systemPrompt(lang: Language): string {
 
 const defang = (value: string): string => value.replaceAll('<', '‹').replaceAll('>', '›');
 
-function sourceText({ pullRequests, card }: ItemSource): string {
+function sourceText({ pullRequests, card }: ItemSource, bodyMax = BODY_MAX): string {
   const parts: string[] = [];
   if (card) {
     parts.push(
       [
         `Card: ${card.identifier}`,
         `Card title: ${card.title}`,
-        `Card description: ${card.description.slice(0, BODY_MAX)}`,
+        `Card description: ${card.description.slice(0, bodyMax)}`,
         `Card labels: ${card.labels.join(', ')}`,
       ]
         .map(defang)
@@ -60,14 +60,14 @@ function sourceText({ pullRequests, card }: ItemSource): string {
     parts.push(
       [
         `Pull request: ${pr.title}`,
-        `Body: ${pr.body.slice(0, BODY_MAX)}`,
+        `Body: ${pr.body.slice(0, bodyMax)}`,
         `Labels: ${pr.labels.join(', ')}`,
       ]
         .map(defang)
         .join('\n'),
     );
   }
-  return parts.join('\n\n').slice(0, MAX_SOURCE_CHARS);
+  return parts.join('\n\n');
 }
 
 // `+` is a space in a query, so `55+11+9999+8888` is one digit run.
@@ -124,7 +124,9 @@ export async function describeItem(
 ): Promise<ReportItem | 'internal' | { error: TextModelError }> {
   const raw = rawItem(source);
   if (!model) return raw;
-  const data = sourceText(source);
+  const data = sourceText(source).slice(0, MAX_SOURCE_CHARS);
+  // tickets are matched against the uncut source, so a URL cut short for the model is not taken for another
+  const whole = sourceText(source, Number.POSITIVE_INFINITY);
   let answer: string;
   try {
     answer = await model.completeJson({
@@ -157,7 +159,9 @@ export async function describeItem(
   };
   for (const field of FIELDS[parsed.kind]) {
     const value =
-      field === 'ticket' ? ticketFrom(parsed.ticket, data, links) : clean(parsed[field], FIELD_MAX);
+      field === 'ticket'
+        ? ticketFrom(parsed.ticket, whole, links)
+        : clean(parsed[field], FIELD_MAX);
     if (value) item[field] = value;
   }
   return item;

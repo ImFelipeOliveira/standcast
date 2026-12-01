@@ -154,6 +154,16 @@ test('a ticket must be a whole source URL, not a prefix of one', async () => {
   );
 });
 
+test('a ticket URL cut by the source limit is not taken for a shorter one', async () => {
+  const full = 'https://support.example/tickets/12345';
+  const cut = structuredClone(source);
+  cut.pullRequests[0].body = `${'x'.repeat(1464)} ${full}`;
+  const ticket = async (value: string) =>
+    describeItem(fake(ok({ ticket: value })).model, cut, 'en');
+  expect(await ticket('https://support.example/tickets/123')).not.toHaveProperty('ticket');
+  expect(await ticket(full)).toHaveProperty('ticket', full);
+});
+
 test('a ticket URL with an email or longer than FIELD_MAX is dropped, not cut', async () => {
   const withEmail = 'https://acme.zendesk.com/tickets?requester=ana@cliente.com';
   const long = `https://acme.zendesk.com/tickets/${'1'.repeat(FIELD_MAX)}`;
