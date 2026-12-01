@@ -12,7 +12,8 @@ const INTERNAL = /^(chore|ci|build|test|docs|style|refactor)(\([^)]*\))?!?:/i;
 const CARD_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b/g;
 const LINEAR_URL = /https?:\/\/linear\.app\/\S+/g;
 const REVERT = /^Reverts\s+([\w.-]+)\/([\w.-]+)#(\d+)/m;
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
+// Bounded (RFC 5321 lengths) so a long run without `@` costs linear time, not quadratic.
+const EMAIL = /[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{1,63}/g;
 const MENTION = /(^|[\s(,"'[])@[A-Za-z0-9][A-Za-z0-9-]*/g;
 const DIGIT_RUN = /\d{4}-\d{2}-\d{2}(?!\d)|\+?\(?\d(?:(?!\d{4}-\d{2}-\d{2})[\d\s.\-()])*/g;
 const MIN_CONTACT_DIGITS = 8;
@@ -34,6 +35,13 @@ export function isInternal(title: string, author: string): boolean {
 // A card from a Linear URL keeps its workspace, so a card of another workspace is not read as ours.
 export type CardRef = { identifier: string; workspace?: string };
 
+// A loop instead of /[...]+$/, which retries from every position and is quadratic on long runs.
+export function trimEnd(text: string, char: RegExp): string {
+  let end = text.length;
+  while (end > 0 && char.test(text.charAt(end - 1))) end--;
+  return text.slice(0, end);
+}
+
 export function cardIdentifiers(...texts: string[]): CardRef[] {
   const found = new Map<string, CardRef>();
   const add = (ref: CardRef) => {
@@ -42,7 +50,7 @@ export function cardIdentifiers(...texts: string[]): CardRef[] {
   };
   for (const text of texts) {
     for (const url of text.match(LINEAR_URL) ?? []) {
-      const ref = parseLinearIssueUrl(url.replace(/[).,;]+$/, ''));
+      const ref = parseLinearIssueUrl(trimEnd(url, /[).,;]/));
       if (ref) add(ref);
     }
     for (const m of text.replace(LINEAR_URL, ' ').matchAll(CARD_KEY)) {
@@ -63,7 +71,7 @@ export function stripContacts(text: string): string {
   return text
     .replace(EMAIL, '')
     .replace(DIGIT_RUN, (run) => {
-      const core = run.replace(/[\s.\-(]+$/, '');
+      const core = trimEnd(run, /[\s.\-(]/);
       const digits = core.replace(/\D/g, '').length;
       if (/^\d{4}-\d{2}-\d{2}$/.test(core) || digits < MIN_CONTACT_DIGITS) return run;
       return run.slice(core.length);

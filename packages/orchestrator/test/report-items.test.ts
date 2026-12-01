@@ -1,12 +1,14 @@
 import { expect, test } from 'bun:test';
 import {
   cardIdentifiers,
+  hasEmail,
   type ItemSource,
   isInternal,
   itemLinks,
   rawItem,
   revertTarget,
   stripContacts,
+  trimEnd,
 } from '../src';
 
 function src(o: { title: string; labels?: string[] }): ItemSource {
@@ -79,6 +81,21 @@ test('stripContacts removes emails and phones but keeps versions, dates and plai
   expect(stripContacts('app 5.2.1 em 2026-11-24, 30 dias')).toBe(
     'app 5.2.1 em 2026-11-24, 30 dias',
   );
+});
+
+test('long runs built to backtrack stay linear', () => {
+  const n = 100_000;
+  const start = performance.now();
+  expect(hasEmail('!'.repeat(n))).toBe(false);
+  expect(stripContacts(`1${'('.repeat(n)}1`)).toBe(`1${'('.repeat(n)}1`);
+  expect(cardIdentifiers(`https://linear.app/${')'.repeat(n)}x`)).toEqual([]);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
+test('trimEnd drops only the trailing characters', () => {
+  expect(trimEnd('https://x.io/a).;', /[).,;]/)).toBe('https://x.io/a');
+  expect(trimEnd('a)b', /[)]/)).toBe('a)b');
+  expect(trimEnd(')))', /[)]/)).toBe('');
 });
 
 test('stripContacts removes @mentions after emails, keeping the text around them', () => {
