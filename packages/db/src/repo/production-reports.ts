@@ -234,18 +234,26 @@ const pullRequestColumns = {
   recordedAt: productionPullRequests.recordedAt,
 };
 
+// recorded_at is the transaction start. A report reads rows recorded up to its settle window (60 s)
+// before now and then moves its cutoff past them, so a recording must commit well inside that window.
+export const RECORD_STATEMENT_TIMEOUT_MS = 30_000;
+
 export async function recordProductionPullRequests(
   db: Db,
   installationId: number,
   rows: ProductionPullRequestInput[],
 ): Promise<number> {
   if (rows.length === 0) return 0;
-  const inserted = await db
-    .insert(productionPullRequests)
-    .values(rows.map((r) => ({ ...r, installationId })))
-    .onConflictDoNothing()
-    .returning({ id: productionPullRequests.id });
-  return inserted.length;
+  return db.transaction(async (tx) => {
+    const timeout = `${RECORD_STATEMENT_TIMEOUT_MS}ms`;
+    await tx.execute(sql`select set_config('statement_timeout', ${timeout}, true)`);
+    const inserted = await tx
+      .insert(productionPullRequests)
+      .values(rows.map((r) => ({ ...r, installationId })))
+      .onConflictDoNothing()
+      .returning({ id: productionPullRequests.id });
+    return inserted.length;
+  });
 }
 
 export async function listProductionPullRequests(

@@ -12,6 +12,7 @@ import {
   getProductionReport,
   getTeamReport,
   markDeliverySent,
+  RECORD_STATEMENT_TIMEOUT_MS,
   recordProductionPullRequests,
   saveProductionReport,
   upsertTeamReport,
@@ -502,6 +503,10 @@ describe('sendProductionReport', () => {
       truncated: '',
     });
     expect(await storedItems()).toHaveLength(1);
+  });
+
+  test('a recording commits inside the settle window, so the cutoff never passes an uncommitted row', () => {
+    expect(RECORD_STATEMENT_TIMEOUT_MS).toBeLessThan(WINDOW_SETTLE_MS);
   });
 
   test('no chat connection or unlinked Google Chat space fails the delivery without posting', async () => {
