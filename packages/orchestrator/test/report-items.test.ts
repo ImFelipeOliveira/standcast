@@ -42,7 +42,13 @@ test('card identifiers come from branch, title, body and Linear URLs, at most th
       'feat: PIX',
       'see https://linear.app/acme/issue/PAG-91/x and PAG-88',
     ),
-  ).toEqual(['PAG-88', 'PAG-91']);
+  ).toEqual([{ identifier: 'PAG-88' }, { identifier: 'PAG-91', workspace: 'acme' }]);
+});
+
+test('a card key inside a Linear URL keeps that URL workspace', () => {
+  expect(cardIdentifiers('see https://linear.app/other/issue/ENG-12/x')).toEqual([
+    { identifier: 'ENG-12', workspace: 'other' },
+  ]);
 });
 
 test('revert target is read from GitHub revert body', () => {
@@ -157,7 +163,11 @@ test('grouped pull requests use the first title and the oldest reachedAt', () =>
 });
 
 test('card identifiers are capped at three', () => {
-  expect(cardIdentifiers('A-1 B-2 C-3 D-4')).toEqual(['A-1', 'B-2', 'C-3']);
+  expect(cardIdentifiers('A-1 B-2 C-3 D-4').map((r) => r.identifier)).toEqual([
+    'A-1',
+    'B-2',
+    'C-3',
+  ]);
 });
 
 test('only known conventional prefixes are stripped; fix detection is word-bounded', () => {

@@ -197,9 +197,10 @@ async function groupByCard(
   const groups = new Map<string, ItemSource>();
   for (const pr of pulls) {
     let card: CardText | null = null;
-    for (const identifier of cardIdentifiers(pr.headRef, pr.title, pr.body)) {
-      if (!cards.has(identifier)) cards.set(identifier, await tracker.cardText(identifier));
-      card = cards.get(identifier) ?? null;
+    for (const { identifier, workspace } of cardIdentifiers(pr.headRef, pr.title, pr.body)) {
+      const key = `${workspace ?? ''}/${identifier}`;
+      if (!cards.has(key)) cards.set(key, await tracker.cardText(identifier, workspace));
+      card = cards.get(key) ?? null;
       if (card) break;
     }
     const key = card?.identifier ?? pr.url;

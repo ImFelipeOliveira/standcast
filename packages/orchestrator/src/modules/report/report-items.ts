@@ -31,16 +31,24 @@ export function isInternal(title: string, author: string): boolean {
   return INTERNAL.test(title) || author.endsWith('[bot]');
 }
 
-export function cardIdentifiers(...texts: string[]): string[] {
-  const found = new Set<string>();
+// A card from a Linear URL keeps its workspace, so a card of another workspace is not read as ours.
+export type CardRef = { identifier: string; workspace?: string };
+
+export function cardIdentifiers(...texts: string[]): CardRef[] {
+  const found = new Map<string, CardRef>();
+  const add = (ref: CardRef) => {
+    if (!found.has(ref.identifier)) found.set(ref.identifier, ref);
+  };
   for (const text of texts) {
     for (const url of text.match(LINEAR_URL) ?? []) {
       const ref = parseLinearIssueUrl(url.replace(/[).,;]+$/, ''));
-      if (ref) found.add(ref.identifier.toUpperCase());
+      if (ref) add(ref);
     }
-    for (const m of text.matchAll(CARD_KEY)) found.add(`${m[1]}-${m[2]}`.toUpperCase());
+    for (const m of text.replace(LINEAR_URL, ' ').matchAll(CARD_KEY)) {
+      add({ identifier: `${m[1]}-${m[2]}`.toUpperCase() });
+    }
   }
-  return [...found].slice(0, 3);
+  return [...found.values()].slice(0, 3);
 }
 
 export function revertTarget(body: string): { owner: string; repo: string; number: number } | null {

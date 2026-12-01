@@ -165,6 +165,15 @@ describe('cardText', () => {
     expect((await tracker.cardText('ENG-1'))?.title).toBe('Fix login');
   });
 
+  test('a card from a URL of another workspace is not read from ours', async () => {
+    const fake = await setup();
+    const tracker = await fake.build();
+    fake.linear.state.issues.set('ENG-1', issue({ description: 'Steps' }));
+    expect(await tracker.cardText('ENG-1', 'other')).toBeNull();
+    expect(fake.linear.calls.queries.some((q) => q.variables.identifier === 'ENG-1')).toBe(false);
+    expect((await tracker.cardText('ENG-1', 'ACME'))?.title).toBe('Fix login');
+  });
+
   test('a card that moved to another team is rejected', async () => {
     const fake = await setup();
     const tracker = await fake.build();

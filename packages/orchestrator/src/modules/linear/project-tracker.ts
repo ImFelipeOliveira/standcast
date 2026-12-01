@@ -17,7 +17,7 @@ export type StaleCards = { cards: CardSnapshot[]; truncated: boolean };
 export interface ProjectTracker {
   readonly connected: boolean;
   cardOwners(ref: Ref): Promise<CardOwners | null>;
-  cardText(identifier: string): Promise<CardText | null>;
+  cardText(identifier: string, workspace?: string): Promise<CardText | null>;
   listActivity(login: string, since: Date): Promise<ActivityItem[]>;
   listStaleInProgress(login: string): Promise<StaleCards>;
   listAssignedOpen(login: string): Promise<Pending>;

@@ -57,9 +57,7 @@ class LinearTracker implements ProjectTracker {
   async cardOwners(ref: Ref): Promise<CardOwners | null> {
     const parsed = parseLinearIssueUrl(ref.url);
     if (!parsed) return null;
-    if (parsed.workspace.toLowerCase() !== this.access.organization.urlKey.toLowerCase()) {
-      return null;
-    }
+    if (!this.inWorkspace(parsed.workspace)) return null;
     const extra = { installationId: String(this.installationId) };
     let issue: LinearIssue | null;
     try {
@@ -92,8 +90,9 @@ class LinearTracker implements ProjectTracker {
     }
   }
 
-  async cardText(identifier: string): Promise<CardText | null> {
+  async cardText(identifier: string, workspace?: string): Promise<CardText | null> {
     if (!this.ownsCard(identifier)) return null;
+    if (workspace !== undefined && !this.inWorkspace(workspace)) return null;
     let card: CardText | null;
     try {
       card = await getIssueText(this.access.client, identifier);
@@ -103,6 +102,10 @@ class LinearTracker implements ProjectTracker {
       return null;
     }
     return card && this.ownsCard(card.identifier) ? card : null;
+  }
+
+  private inWorkspace(workspace: string): boolean {
+    return workspace.toLowerCase() === this.access.organization.urlKey.toLowerCase();
   }
 
   private ownsCard(identifier: string): boolean {
