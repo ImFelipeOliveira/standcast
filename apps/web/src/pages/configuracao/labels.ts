@@ -54,6 +54,7 @@ export const FAILURE_KIND_LABELS: Record<FailureKind, MessageKey> = {
   daily: 'setup.failed.kind.daily',
   production_report: 'setup.failed.kind.production_report',
   production_report_post: 'setup.failed.kind.production_report_post',
+  production_report_item: 'setup.failed.kind.production_report_item',
   reminder: 'setup.failed.kind.reminder',
   blocker_route: 'setup.failed.kind.blocker_route',
 };

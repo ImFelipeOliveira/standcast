@@ -316,13 +316,15 @@ describe('admin-visible failed deliveries', () => {
     ]);
   });
 
-  test('team failures list failed production reports and their chunk posts', async () => {
+  test('team failures list failed production reports, their chunk posts and item replies', async () => {
     await upsertInstallation(db, { id: INST, accountLogin: 'acme', accountType: 'Organization' });
     await fail({ ...dkey, kind: 'production_report' }, 'not_in_channel: x');
     await fail({ ...dkey, kind: 'production_report_post', subject: '0' }, 'ratelimited: x');
+    await fail({ ...dkey, kind: 'production_report_item', subject: '3' }, 'ratelimited: x');
     const listed = await listFailedTeamDeliveries(db, INST, 5);
     expect(listed.map((d) => [d.kind, d.team, d.date]).sort()).toEqual([
       ['production_report', 'core', '2026-10-27'],
+      ['production_report_item', 'core', '2026-10-27'],
       ['production_report_post', 'core', '2026-10-27'],
     ]);
   });

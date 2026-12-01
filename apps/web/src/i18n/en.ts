@@ -272,6 +272,7 @@ export const en: Record<MessageKey, string> = {
   'setup.failed.kind.daily': 'Daily',
   'setup.failed.kind.production_report': 'Production report',
   'setup.failed.kind.production_report_post': 'Production report message',
+  'setup.failed.kind.production_report_item': 'Production report item details',
   'setup.failed.kind.reminder': 'Reminder',
   'setup.failed.kind.blocker_route': 'Blocker routing',
   'setup.failure.not_in_channel':

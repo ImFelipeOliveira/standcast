@@ -277,6 +277,7 @@ const TEAM_FAILURE_KINDS = [
   'daily',
   'production_report',
   'production_report_post',
+  'production_report_item',
 ] as const satisfies readonly DeliveryKind[];
 const PERSON_FAILURE_KINDS = [
   'reminder',

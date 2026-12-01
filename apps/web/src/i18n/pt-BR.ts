@@ -277,6 +277,7 @@ export const ptBR = {
   'setup.failed.kind.daily': 'Daily',
   'setup.failed.kind.production_report': 'Report de produção',
   'setup.failed.kind.production_report_post': 'Mensagem do report de produção',
+  'setup.failed.kind.production_report_item': 'Detalhes de item do report de produção',
   'setup.failed.kind.reminder': 'Lembrete',
   'setup.failed.kind.blocker_route': 'Encaminhamento de impedimento',
   'setup.failure.not_in_channel':
