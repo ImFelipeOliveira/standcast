@@ -204,7 +204,7 @@ export type LlmSettingsInput = { provider: 'deepseek'; model: string; apiKey?: s
 export type TeamReportInput = NonNullable<TeamReportView['report']>;
 export type TeamReportSaved = {
   report: TeamReportView['report'];
-  channel: 'ok' | 'not_found' | 'not_member' | 'not_linked';
+  channel: 'ok' | 'not_found' | 'not_member' | 'not_linked' | 'unknown';
 };
 
 function useReportMutation<TInput, TResult>(

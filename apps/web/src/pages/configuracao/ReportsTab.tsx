@@ -69,7 +69,7 @@ export function ChannelWarning({
   team: string;
   provider: TeamReportView['provider'];
   channel: string;
-  result: Exclude<Channel, 'ok'>;
+  result: Exclude<Channel, 'ok' | 'unknown'>;
 }) {
   const t = useT();
   const slack = provider === 'slack';
@@ -346,7 +346,7 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
             {problem}
           </p>
         ) : null}
-        {result && result !== 'ok' ? (
+        {result && result !== 'ok' && result !== 'unknown' ? (
           <ChannelWarning
             team={view.team}
             provider={view.provider}
@@ -354,9 +354,9 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
             result={result}
           />
         ) : null}
-        {result === 'ok' ? (
+        {result === 'ok' || result === 'unknown' ? (
           <p role="status" className="m-0 text-[13px] text-text2">
-            {t('report.saved')}
+            {t(result === 'ok' ? 'report.saved' : 'report.savedUnchecked')}
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">

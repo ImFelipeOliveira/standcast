@@ -623,6 +623,8 @@ export const en: Record<MessageKey, string> = {
   'report.orphans.title': 'Reports of teams no longer in standcast.yml',
   'report.orphans.remove': 'Delete report of {team}',
   'report.saved': 'Saved.',
+  'report.savedUnchecked':
+    'Saved. Standcast could not check the channel now; it is checked again on the next report.',
   'report.failed': 'Could not save. Check the values and try again.',
   'report.day.mon': 'Monday',
   'report.day.tue': 'Tuesday',

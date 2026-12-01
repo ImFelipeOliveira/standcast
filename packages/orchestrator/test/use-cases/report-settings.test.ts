@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import {
   getLlmApiKey,
   getTeamReport,
@@ -118,6 +118,24 @@ describe('saveTeamReport', () => {
     });
     expect(result.channel).toBe('not_linked');
     expect((await getTeamReport(db, INST, 'Alpha'))?.channel).toBe('spaces/AAA');
+  });
+
+  test('a channel check that fails after the save returns unknown, not an error', async () => {
+    const { deps, isMember, member } = await setup();
+    const chatFor = deps.chatFor;
+    deps.chatFor = async (...args) => {
+      const chat = await chatFor(...args);
+      return (
+        chat && { ...chat, checkChannel: async () => Promise.reject(new Error('invalid_auth')) }
+      );
+    };
+    const spy = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await saveTeamReport(deps, isMember, member, input)).channel).toBe('unknown');
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await getTeamReport(db, INST, 'Alpha'))?.enabled).toBe(true);
   });
 
   test.each([

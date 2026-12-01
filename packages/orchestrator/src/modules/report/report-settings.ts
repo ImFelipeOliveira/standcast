@@ -31,6 +31,7 @@ import { loadTeamAccess } from '../access/team-access';
 import { isChannelLinked } from '../chat/chat';
 
 const ADMIN_CHECK_TIMEOUT_MS = 3000;
+const CHANNEL_CHECK_TIMEOUT_MS = 3000;
 const WEEKDAYS: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 export type LlmSettingsView =
@@ -196,7 +197,10 @@ export async function saveTeamReport(
   isMember: MembershipCheck,
   member: MemberRow,
   input: SaveTeamReportInput,
-): Promise<{ report: TeamReportView['report']; channel: ChannelCheck | 'not_linked' }> {
+): Promise<{
+  report: TeamReportView['report'];
+  channel: ChannelCheck | 'not_linked' | 'unknown';
+}> {
   const access = await loadTeamAccess(deps, isMember, member, input);
   if (!access.elevated) {
     throw new DomainError('forbidden', 'only a team manager or an organization admin can do this');
@@ -216,12 +220,21 @@ export async function saveTeamReport(
     },
     deps.now(),
   );
-  let channel: ChannelCheck | 'not_linked';
+  let channel: ChannelCheck | 'not_linked' | 'unknown';
   if (!(await isChannelLinked(deps, input.installationId, provider, input.channel))) {
     channel = 'not_linked';
   } else {
     const chat = await deps.chatFor(input.installationId, provider);
-    channel = chat ? await chat.checkChannel(input.channel) : 'not_found';
+    // the report is already saved: a failed check must not read as a failed save
+    channel = chat
+      ? await guarded<ChannelCheck | 'unknown'>(
+          chat.checkChannel(input.channel),
+          'unknown',
+          CHANNEL_CHECK_TIMEOUT_MS,
+          'report channel check failed',
+          { installationId: String(input.installationId) },
+        )
+      : 'not_found';
   }
   return { report: reportView(row), channel };
 }

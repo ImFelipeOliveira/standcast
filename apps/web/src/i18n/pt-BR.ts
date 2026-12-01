@@ -631,6 +631,8 @@ export const ptBR = {
   'report.orphans.title': 'Reports de times que não estão mais no standcast.yml',
   'report.orphans.remove': 'Excluir report de {team}',
   'report.saved': 'Salvo.',
+  'report.savedUnchecked':
+    'Salvo. O Standcast não conseguiu verificar o canal agora; ele é verificado de novo no próximo report.',
   'report.failed': 'Não foi possível salvar. Confira os valores e tente de novo.',
   'report.day.mon': 'segunda',
   'report.day.tue': 'terça',
