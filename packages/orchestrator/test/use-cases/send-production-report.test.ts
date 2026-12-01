@@ -9,13 +9,11 @@ import {
 import {
   claimDelivery,
   getDelivery,
-  getLlmSettings,
   getProductionReport,
   getTeamReport,
   markDeliverySent,
   recordProductionPullRequests,
   saveProductionReport,
-  upsertLlmSettings,
   upsertTeamReport,
 } from '@standcast/db';
 import type { PullRequestText } from '@standcast/github';
@@ -447,7 +445,7 @@ describe('sendProductionReport', () => {
     expect(posted[1]?.msg.fallbackText).not.toContain('Second');
   });
 
-  test('rejected key marks the settings rejected and the report still goes out raw', async () => {
+  test('a rejected key leaves the report raw', async () => {
     const model = rewriter(() => {
       throw new TextModelError('rejected_key', 'bad key');
     });
@@ -455,13 +453,7 @@ describe('sendProductionReport', () => {
       [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
       { textModel: model.textModel },
     );
-    await upsertLlmSettings(
-      db,
-      { installationId: INST, provider: 'deepseek', model: 'deepseek-chat', apiKey: 'sk-test' },
-      deps.encryptionKey,
-    );
     await sendProductionReport(deps, job);
-    expect((await getLlmSettings(db, INST))?.rejectedAt).toEqual(NOW);
     expect((await storedItems()).map((i) => i.title)).toEqual(['export', 'import']);
     expect(posted).toHaveLength(1);
   });

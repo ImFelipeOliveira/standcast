@@ -36,12 +36,14 @@ export async function getLlmApiKey(
   db: Db,
   installationId: number,
   key: Uint8Array,
-): Promise<string | null> {
+): Promise<{ apiKey: string; keyCiphertext: string } | null> {
   const [row] = await db
     .select({ keyCiphertext: llmSettings.keyCiphertext })
     .from(llmSettings)
     .where(eq(llmSettings.installationId, installationId));
-  return row ? decryptSecret(row.keyCiphertext, key) : null;
+  return row
+    ? { apiKey: decryptSecret(row.keyCiphertext, key), keyCiphertext: row.keyCiphertext }
+    : null;
 }
 
 export async function upsertLlmSettings(
@@ -85,11 +87,22 @@ export async function deleteLlmSettings(db: Db, installationId: number): Promise
   return rows.length > 0;
 }
 
-export async function markLlmKeyRejected(db: Db, installationId: number, at: Date): Promise<void> {
+// Only while keyCiphertext is still stored: a key saved since then is not the one that failed.
+export async function markLlmKeyRejected(
+  db: Db,
+  installationId: number,
+  at: Date,
+  keyCiphertext: string,
+): Promise<void> {
   await db
     .update(llmSettings)
     .set({ rejectedAt: at })
-    .where(eq(llmSettings.installationId, installationId));
+    .where(
+      and(
+        eq(llmSettings.installationId, installationId),
+        eq(llmSettings.keyCiphertext, keyCiphertext),
+      ),
+    );
 }
 
 export type TeamReportRow = {

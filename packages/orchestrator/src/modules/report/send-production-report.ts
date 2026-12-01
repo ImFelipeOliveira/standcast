@@ -24,7 +24,6 @@ import {
   listProductionReportsSince,
   listTeamReports,
   MAX_DELIVERY_ATTEMPTS,
-  markLlmKeyRejected,
   operationalConfig,
   type ProductionPullRequestRow,
   type ProductionReportRow,
@@ -219,7 +218,6 @@ async function describeAll(
 ): Promise<ReportItem[]> {
   if (sources.length === 0) return [];
   let model = await deps.textModelFor(installationId);
-  let rejected = false;
   const items: (ReportItem | null)[] = [];
   const pending = [...sources.entries()];
   const lane = async () => {
@@ -234,7 +232,6 @@ async function describeAll(
         items[index] = null;
       } else if ('error' in described) {
         model = null;
-        rejected = true;
         items[index] = rawItem(source);
       } else {
         items[index] = described;
@@ -242,7 +239,6 @@ async function describeAll(
     }
   };
   await Promise.all(Array.from({ length: Math.min(DESCRIBE_CONCURRENCY, sources.length) }, lane));
-  if (rejected) await markLlmKeyRejected(deps.db, installationId, deps.now());
   return items.filter((item): item is ReportItem => item !== null);
 }
 

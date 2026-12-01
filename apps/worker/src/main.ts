@@ -130,7 +130,7 @@ const deps: WorkerDeps = {
     getPullRequestText,
   },
   textModelFor: createTextModelFor(
-    { db, encryptionKey: env.STANDCAST_ENCRYPTION_KEY },
+    { db, encryptionKey: env.STANDCAST_ENCRYPTION_KEY, now: () => new Date() },
     { deepseek: (key, model) => createDeepSeekModel(key, model) },
   ),
   email: resendApiKey ? { send: (message) => sendEmail(resendApiKey, message) } : null,

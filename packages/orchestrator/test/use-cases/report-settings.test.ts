@@ -161,7 +161,7 @@ describe('llm settings', () => {
     expect(JSON.stringify(await getReportSettings(deps, isMember, member, INST))).not.toContain(
       'sk-',
     );
-    expect(await getLlmApiKey(db, INST, deps.encryptionKey)).toBe(KEY);
+    expect((await getLlmApiKey(db, INST, deps.encryptionKey))?.apiKey).toBe(KEY);
     await removeLlmSettings(deps, isMember, member, INST);
     expect((await getReportSettings(deps, isMember, member, INST)).llm).toEqual({
       manage: true,

@@ -64,8 +64,9 @@ describe('production report repo', () => {
     );
     expect(row.keyLast4).toBe('abcd');
     expect(JSON.stringify(row)).not.toContain('secret');
-    expect(await getLlmApiKey(db, INST, KEY)).toBe('sk-secretabcd');
-    await markLlmKeyRejected(db, INST, T0);
+    const stored = await getLlmApiKey(db, INST, KEY);
+    expect(stored?.apiKey).toBe('sk-secretabcd');
+    await markLlmKeyRejected(db, INST, T0, stored?.keyCiphertext ?? '');
     await upsertLlmSettings(
       db,
       { installationId: INST, provider: 'deepseek', model: 'deepseek-reasoner' },
@@ -74,7 +75,7 @@ describe('production report repo', () => {
     const kept = await getLlmSettings(db, INST);
     expect(kept?.rejectedAt).not.toBeNull();
     expect(kept?.model).toBe('deepseek-reasoner');
-    expect(await getLlmApiKey(db, INST, KEY)).toBe('sk-secretabcd');
+    expect((await getLlmApiKey(db, INST, KEY))?.apiKey).toBe('sk-secretabcd');
     await upsertLlmSettings(
       db,
       { installationId: INST, provider: 'deepseek', model: 'deepseek-chat', apiKey: 'sk-new1234' },
@@ -83,6 +84,8 @@ describe('production report repo', () => {
     const fresh = await getLlmSettings(db, INST);
     expect(fresh?.rejectedAt).toBeNull();
     expect(fresh?.keyLast4).toBe('1234');
+    await markLlmKeyRejected(db, INST, T1, stored?.keyCiphertext ?? '');
+    expect((await getLlmSettings(db, INST))?.rejectedAt).toBeNull();
   });
 
   test('first llm save without a key throws', async () => {
