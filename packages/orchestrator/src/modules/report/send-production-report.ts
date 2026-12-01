@@ -32,7 +32,8 @@ import {
   type TeamReportRow,
 } from '@standcast/db';
 import type { WorkerDeps } from '../../deps';
-import { resolveMemberTeams } from '../../teams';
+import { logError } from '../../log-error';
+import { resolveTeamMembership } from '../../teams';
 import { isChannelLinked } from '../chat/chat';
 import { describeDeliveryError, spaceNotLinked } from '../delivery/delivery-error';
 import type { CardText } from '../linear/project-tracker';
@@ -97,11 +98,22 @@ type WindowPullRequests = { team: ItemPullRequest[]; outsideReverts: ItemPullReq
 
 async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<WindowPullRequests> {
   const { installation, team, report } = ctx;
-  const [resolved] = await resolveMemberTeams(deps, installation.id, installation.accountLogin, {
-    ...ctx.config,
-    teams: [team],
-  });
-  const members = new Set(resolved?.memberLogins.map((login) => login.toLowerCase()));
+  const { logins, missing, truncated } = await resolveTeamMembership(
+    deps,
+    installation.id,
+    installation.accountLogin,
+    ctx.config,
+    team,
+  );
+  // Partial teams are used as in the digest (the setup page lists them); the log says whose pull requests may be missing.
+  if (missing.length > 0 || truncated.length > 0) {
+    logError('production report team members incomplete', new Error('team members incomplete'), {
+      team: team.name,
+      missing: missing.join(','),
+      truncated: truncated.join(','),
+    });
+  }
+  const members = new Set(logins.map((login) => login.toLowerCase()));
   const isMember = (row: ProductionPullRequestRow) => members.has(row.authorLogin.toLowerCase());
   const rows = (
     await listProductionPullRequests(deps.db, {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import {
   ChatDeliveryError,
   parseConfig,
@@ -479,6 +479,29 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(await storedItems()).toHaveLength(2);
     expect(posted).toHaveLength(1);
+  });
+
+  test('a team reference that cannot be read in full is logged and the known members are reported', async () => {
+    const { deps } = await setup([{ text: pr(1, 'feat: export') }], {
+      cfg: config('[alice, "@acme/ghosts"]'),
+    });
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      await sendProductionReport(deps, job);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(
+      logged.find((l) => l[0] === 'production report team members incomplete')?.[1],
+    ).toMatchObject({
+      team: 'Alpha',
+      missing: '@acme/ghosts',
+      truncated: '',
+    });
+    expect(await storedItems()).toHaveLength(1);
   });
 
   test('no chat connection or unlinked Google Chat space fails the delivery without posting', async () => {
