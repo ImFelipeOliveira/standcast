@@ -1,7 +1,14 @@
 import { type Language, type ReportItem, type TextModel, TextModelError } from '@standcast/core';
 import { z } from 'zod';
 import { errorFields, logError } from '../../log-error';
-import { hasEmail, type ItemSource, itemLinks, rawItem, stripContacts } from './report-items';
+import {
+  hasEmail,
+  type ItemSource,
+  itemLinks,
+  rawItem,
+  stripContacts,
+  trimEnd,
+} from './report-items';
 
 export const MAX_SOURCE_CHARS = 4000;
 export const FIELD_MAX = 400;
@@ -95,7 +102,7 @@ function isTicketUrl(value: string): boolean {
 const SOURCE_URL = /https?:\/\/[^\s‹›"'`()[\]]+/g;
 
 const sourceUrls = (data: string): string[] =>
-  (data.match(SOURCE_URL) ?? []).map((url) => url.replace(/[.,;:!?]+$/, ''));
+  (data.match(SOURCE_URL) ?? []).map((url) => trimEnd(url, /[.,;:!?]/));
 
 function ticketFrom(
   value: string | undefined,
