@@ -13,6 +13,7 @@ import {
   getIssue,
   getIssueText,
   LinearAuthError,
+  LinearGraphqlError,
   type LinearIssue,
   type LinearUser,
   listAssignedOpen,
@@ -99,6 +100,8 @@ class LinearTracker implements ProjectTracker {
     } catch (error) {
       logError('linear card text failed', error, { installationId: String(this.installationId) });
       if (error instanceof LinearAuthError) await this.invalidateQuietly();
+      // a rate limit, 5xx or network failure can succeed later: the report job retries
+      if (!(error instanceof LinearAuthError || error instanceof LinearGraphqlError)) throw error;
       return null;
     }
     return card && this.ownsCard(card.identifier) ? card : null;

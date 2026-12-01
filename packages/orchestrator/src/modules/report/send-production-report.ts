@@ -31,9 +31,7 @@ import {
   setTeamReportCutoff,
   type TeamReportRow,
 } from '@standcast/db';
-import type { Octokit, PullRequestText } from '@standcast/github';
 import type { WorkerDeps } from '../../deps';
-import { logError } from '../../log-error';
 import { resolveMemberTeams } from '../../teams';
 import { isChannelLinked } from '../chat/chat';
 import { describeDeliveryError, spaceNotLinked } from '../delivery/delivery-error';
@@ -95,25 +93,6 @@ export async function enqueueProductionReportsIfDue(
   }
 }
 
-async function pullRequestText(
-  deps: WorkerDeps,
-  octokit: Octokit,
-  owner: string,
-  row: ProductionPullRequestRow,
-): Promise<PullRequestText | null> {
-  try {
-    return await deps.githubProduction.getPullRequestText(
-      octokit,
-      owner,
-      row.repository,
-      row.number,
-    );
-  } catch (error) {
-    logError('production report pull request failed', error, { repository: row.repository });
-    return { number: row.number, url: row.url, title: '', body: '', labels: [], headRef: '' };
-  }
-}
-
 type WindowPullRequests = { team: ItemPullRequest[]; outsideReverts: ItemPullRequest[] };
 
 async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<WindowPullRequests> {
@@ -136,7 +115,13 @@ async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<Windo
   if (rows.length === 0) return found;
   const octokit = await deps.github.installationOctokit(installation.id);
   for (const row of rows) {
-    const text = await pullRequestText(deps, octokit, installation.accountLogin, row);
+    // a failure other than 404 fails the report so the job retries it, before anything is saved
+    const text = await deps.githubProduction.getPullRequestText(
+      octokit,
+      installation.accountLogin,
+      row.repository,
+      row.number,
+    );
     if (!text || isInternal(text.title, row.authorLogin)) continue;
     const pull = { ...text, repository: row.repository, reachedAt: row.reachedAt };
     (isMember(row) ? found.team : found.outsideReverts).push(pull);

@@ -458,9 +458,9 @@ describe('sendProductionReport', () => {
     expect(posted).toHaveLength(1);
   });
 
-  test('a GitHub failure on one pull request degrades it to a raw link', async () => {
+  test('a GitHub failure on one pull request fails the delivery and saves nothing, so a retry rebuilds it', async () => {
     const model = rewriter();
-    const { deps } = await setup(
+    const { deps, posted } = await setup(
       [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
       {
         textModel: model.textModel,
@@ -471,9 +471,14 @@ describe('sendProductionReport', () => {
       if (n === 2) throw new Error('github down');
       return found(o, owner, repo, n);
     };
+    await expect(sendProductionReport(deps, job)).rejects.toThrow('github down');
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('failed');
+    deps.githubProduction.getPullRequestText = found;
     await sendProductionReport(deps, job);
-    expect(model.calls).toHaveLength(1);
-    expect((await storedItems()).map((i) => i.title)).toEqual(['Rewritten', 'api#2']);
+    expect(await storedItems()).toHaveLength(2);
+    expect(posted).toHaveLength(1);
   });
 
   test('no chat connection or unlinked Google Chat space fails the delivery without posting', async () => {

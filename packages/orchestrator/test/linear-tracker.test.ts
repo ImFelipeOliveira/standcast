@@ -198,13 +198,13 @@ describe('cardText', () => {
     expect((await getConnection(db, INST, 'linear', KEY))?.invalidatedAt).toBeInstanceOf(Date);
   });
 
-  test('any other error is logged and returns null without invalidating', async () => {
+  test('a 5xx is logged and thrown so the report retries, without invalidating', async () => {
     const fake = await setup();
     const tracker = await fake.build();
     fake.linear.state.graphqlStatus = 500;
     const spy = quiet();
     try {
-      expect(await tracker.cardText('ENG-1')).toBeNull();
+      await expect(tracker.cardText('ENG-1')).rejects.toThrow('linear http 500');
       expect(spy).toHaveBeenCalled();
     } finally {
       spy.mockRestore();
