@@ -133,7 +133,7 @@ describe('handleGitHubEvent', () => {
     expect(queue.enqueued.filter((j) => j.name === 'record-production-push')).toEqual([]);
   });
 
-  test('a failing production enqueue is logged and does not fail the push', async () => {
+  test('a failing production enqueue fails the webhook so GitHub can redeliver it', async () => {
     await upsertInstallation(db, { id: INST, accountLogin: 'acme', accountType: 'Organization' });
     await upsertTeamReport(
       db,
@@ -155,13 +155,12 @@ describe('handleGitHubEvent', () => {
       if (name === 'record-production-push') throw new Error('queue down');
       return enqueue(name, data, opts);
     }) as typeof queue.enqueue;
-    const log = spyOn(console, 'error').mockImplementation(() => {});
-    await handleGitHubEvent(deps, 'push', {
-      ...push('api', 'refs/heads/main', { modified: ['src/x.ts'] }),
-      before: 'sha-before',
-    });
-    expect(log).toHaveBeenCalledWith('production push enqueue failed', expect.anything());
-    log.mockRestore();
+    await expect(
+      handleGitHubEvent(deps, 'push', {
+        ...push('api', 'refs/heads/main', { modified: ['src/x.ts'] }),
+        before: 'sha-before',
+      }),
+    ).rejects.toThrow('queue down');
     expect(queue.enqueued).toEqual([]);
   });
 
