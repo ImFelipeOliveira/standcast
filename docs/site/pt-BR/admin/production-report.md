@@ -11,10 +11,10 @@ Cada time tem uma branch de produção, `main` por padrão. Quando um push chega
 - Só entram os pushes que chegarem depois de você ligar o relatório. Nada de antes é reportado.
 - Um pull request mergeado na `dev` não aparece no relatório até chegar à branch de produção.
 - Cada relatório cobre o período desde o relatório anterior até 60 segundos antes da execução, para não perder um push que ainda está sendo registrado.
-- Só entram pull requests de membros do time. Times do GitHub contam.
+- Só entram pull requests de membros do time. Times do GitHub contam. Quando o Standcast não consegue ler um time do GitHub por inteiro (não foi encontrado ou é grande demais), o relatório usa os membros que conseguiu ler, e as Configurações mostram esse time.
 - Reverts feitos por pessoas de fora do time, como quem está de plantão, também contam: o item do time que eles revertem sai do relatório, ou vai para **Retirado do ar** quando já foi reportado. Os outros pull requests dessas pessoas não entram.
 - Quando nada novo chegou à produção, nada é publicado.
-- Um relatório que falha não perde itens: o próximo recolhe tudo.
+- Um relatório que falha não perde itens: o próximo recolhe tudo. Quando o GitHub ou o Linear está fora do ar, o relatório falha e é tentado de novo.
 
 ## 1. Configure a chave do DeepSeek
 
@@ -44,6 +44,8 @@ Ao salvar, o Standcast confere o canal e avisa quando não consegue publicar nel
 
 - Slack: adicione o bot do Standcast ao canal.
 - Google Chat: o espaço precisa estar vinculado à sua organização. Veja [Google Chat](/pt-BR/admin/google-chat).
+
+Quando a verificação não consegue rodar, as configurações são salvas mesmo assim e a página avisa.
 
 Um time removido do `standcast.yml` mantém as configurações, mas o relatório dele para.
 

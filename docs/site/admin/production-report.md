@@ -11,10 +11,10 @@ Each team has a production branch, `main` by default. When a push reaches that b
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
 - A pull request merged into `dev` is not in the report until it reaches the production branch.
 - A report covers the time since the previous report, up to 60 seconds before it runs, so a push still being recorded is not missed.
-- Only pull requests by members of the team are listed. GitHub teams count.
+- Only pull requests by members of the team are listed. GitHub teams count. When Standcast cannot read a GitHub team in full (it was not found or is too large), the report uses the members it could read, and Settings shows that team.
 - Reverts by people outside the team, such as whoever is on call, are also considered: the team item they revert drops out of the report, or goes under **Removed** when it was already reported. Their other pull requests are not listed.
 - When nothing new reached production, nothing is posted.
-- A report that fails loses no items: the next one picks them up.
+- A report that fails loses no items: the next one picks them up. When GitHub or Linear is unavailable, the report fails and is retried.
 
 ## 1. Set the DeepSeek key
 
@@ -44,6 +44,8 @@ Saving checks the channel and shows a warning when it cannot post there:
 
 - Slack: add the Standcast bot to the channel.
 - Google Chat: the space must be linked to your organization. See [Google Chat](/admin/google-chat).
+
+When the check cannot run, the settings are still saved and the page says so.
 
 A team removed from `standcast.yml` keeps its settings, but its report stops.
 
