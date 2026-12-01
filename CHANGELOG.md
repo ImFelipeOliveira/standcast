@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.20.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.19.0...standcast-v0.20.0) (2026-12-01)
+
+
+### Features
+
+* **report:** production report for sales and support ([#246](https://github.com/ImFelipeOliveira/standcast/issues/246)) ([a5971d3](https://github.com/ImFelipeOliveira/standcast/commit/a5971d36334e9479fc1297a49d9b94a7dce5b366))
+
+
+### Bug Fixes
+
+* **report:** keep contact and URL trimming regexes linear on long runs ([#255](https://github.com/ImFelipeOliveira/standcast/issues/255)) ([93339d7](https://github.com/ImFelipeOliveira/standcast/commit/93339d79ca934d7e0a1d2ccb0e20875cb81a0224))
+
 ## [0.19.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.18.0...standcast-v0.19.0) (2026-11-17)
 
 
