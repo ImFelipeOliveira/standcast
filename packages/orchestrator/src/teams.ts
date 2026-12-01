@@ -341,6 +341,26 @@ export async function resolveMemberTeams(
   return config.teams.map((team) => ({ ...team, memberLogins: memberLogins(team, lookups) }));
 }
 
+// One team's members plus the team references read only in part, for a caller that must report them.
+export async function resolveTeamMembership(
+  deps: ResolveDeps,
+  installationId: number,
+  owner: string,
+  config: StandcastConfig,
+  team: TeamConfig,
+): Promise<{ logins: string[]; missing: string[]; truncated: string[] }> {
+  const lookups = await lookupTeams(
+    deps,
+    installationId,
+    owner,
+    { ...config, teams: [team] },
+    false,
+  );
+  const { failure, ...members } = resolveMembers(team, lookups);
+  if (failure) throw failure.error;
+  return members;
+}
+
 export async function resolveTeams(
   deps: ResolveDeps,
   installationId: number,
