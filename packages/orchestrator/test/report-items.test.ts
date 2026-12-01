@@ -45,6 +45,18 @@ test('card identifiers come from branch, title, body and Linear URLs, at most th
   ).toEqual([{ identifier: 'PAG-88' }, { identifier: 'PAG-91', workspace: 'acme' }]);
 });
 
+test('the same card key in two workspaces is kept once per workspace', () => {
+  expect(
+    cardIdentifiers(
+      'https://linear.app/other/issue/ENG-12/x',
+      'https://linear.app/acme/issue/ENG-12/y https://linear.app/ACME/issue/ENG-12/z',
+    ),
+  ).toEqual([
+    { identifier: 'ENG-12', workspace: 'other' },
+    { identifier: 'ENG-12', workspace: 'acme' },
+  ]);
+});
+
 test('a card key inside a Linear URL keeps that URL workspace', () => {
   expect(cardIdentifiers('see https://linear.app/other/issue/ENG-12/x')).toEqual([
     { identifier: 'ENG-12', workspace: 'other' },

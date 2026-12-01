@@ -37,7 +37,8 @@ export type CardRef = { identifier: string; workspace?: string };
 export function cardIdentifiers(...texts: string[]): CardRef[] {
   const found = new Map<string, CardRef>();
   const add = (ref: CardRef) => {
-    if (!found.has(ref.identifier)) found.set(ref.identifier, ref);
+    const key = `${ref.workspace?.toLowerCase() ?? ''}/${ref.identifier}`;
+    if (!found.has(key)) found.set(key, ref);
   };
   for (const text of texts) {
     for (const url of text.match(LINEAR_URL) ?? []) {
