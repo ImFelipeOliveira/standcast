@@ -56,14 +56,16 @@ describe('createDeepSeekModel', () => {
   });
 
   test('timeout is timeout; network failure is request_failed', async () => {
-    const timeoutFetch = (async () => {
-      throw new DOMException('t', 'TimeoutError');
-    }) as unknown as typeof fetch;
+    // hangs until the request's own signal aborts, so the deadline must come from the adapter
+    const timeoutFetch = ((_url: RequestInfo | URL, init?: RequestInit) =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
     const netFetch = (async () => {
       throw new TypeError('down');
     }) as unknown as typeof fetch;
     const timeout = await failure(() =>
-      createDeepSeekModel(KEY, 'm', { fetch: timeoutFetch }).completeJson(request),
+      createDeepSeekModel(KEY, 'm', { fetch: timeoutFetch, timeoutMs: 10 }).completeJson(request),
     );
     const net = await failure(() =>
       createDeepSeekModel(KEY, 'm', { fetch: netFetch }).completeJson(request),
