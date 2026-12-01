@@ -5,6 +5,7 @@ import {
   invalidateResolvedTeams,
   resolveManagerTeams,
   resolveMemberTeams,
+  resolveTeamMembership,
   resolveTeams,
   TEAM_FAILURE_TTL_MS,
   TEAM_READ_TIMEOUT_MS,
@@ -499,6 +500,22 @@ describe('resolveTeams managers', () => {
       errors.mockRestore();
     }
   }, 10000);
+
+  test('resolveTeamMembership returns the members with the missing and truncated references', async () => {
+    const { deps } = managerDeps({
+      '@acme/backend': { logins: ['bob'], truncated: true },
+      '@acme/ghosts': { logins: [], missing: true },
+    });
+    const config = managerConfig('[boss]');
+    const [alpha] = config.teams;
+    if (!alpha) throw new Error('teams');
+    const team = { ...alpha, members: ['alice', '@acme/backend', '@acme/ghosts'] };
+    expect(await resolveTeamMembership(deps, 7, 'acme', config, team)).toEqual({
+      logins: ['alice', 'bob'],
+      missing: ['@acme/ghosts'],
+      truncated: ['@acme/backend'],
+    });
+  });
 
   test('resolveMemberTeams reads only member teams', async () => {
     const { deps, calls } = managerDeps({

@@ -9,11 +9,19 @@ import {
   issueGoogleChatSignInToken,
   listRecentWebhookDeliveries,
   markDeliverySent,
+  recordProductionPullRequests,
+  saveProductionReport,
   upsertBetaRequest,
 } from '@standcast/db';
-import { googleChatSignInTokens, googleChatSpaces } from '../../../db/src/schema';
+import {
+  googleChatSignInTokens,
+  googleChatSpaces,
+  productionPullRequests,
+  productionReports,
+} from '../../../db/src/schema';
 import {
   ageDeliveries,
+  ageProductionReport,
   insertAgedSessions,
   insertAgedSuggestion,
   listSessionTokens,
@@ -239,5 +247,46 @@ describe('pruneData', () => {
     expect((await pruneData(deps)).googleChatSignInTokens).toBe(1);
     const rows = await db.select().from(googleChatSignInTokens);
     expect(rows.map((r) => r.chatUserId).sort()).toEqual(['users/after', 'users/at', 'users/live']);
+  });
+
+  test('prune removes production rows older than 90 days and keeps the boundary', async () => {
+    await seedOrg();
+    const pr = (number: number, reachedAt: Date) => ({
+      repository: 'acme/api',
+      number,
+      url: `https://github.com/acme/api/pull/${number}`,
+      authorLogin: 'alice',
+      branch: 'main',
+      reachedAt,
+    });
+    await recordProductionPullRequests(db, INST, [
+      pr(1, daysAgo(91)),
+      pr(2, daysAgo(90)),
+      pr(3, daysAgo(89)),
+    ]);
+    const report = (date: string, windowEnd: Date) => ({
+      teamName: 'Alpha',
+      date,
+      windowStart: daysAgo(100),
+      windowEnd,
+      items: [],
+    });
+    for (const [date, days] of [
+      ['2026-07-01', 91],
+      ['2026-07-30', 90],
+      ['2026-10-01', 89],
+    ] as const) {
+      await saveProductionReport(db, INST, report(date, daysAgo(days)));
+      await ageProductionReport(date, daysAgo(days));
+    }
+    const { deps } = fakeDeps();
+    deps.now = () => NOW;
+    const result = await pruneData(deps);
+    expect(result.productionPullRequests).toBe(1);
+    expect(result.productionReports).toBe(1);
+    const pulls = await db.select().from(productionPullRequests);
+    expect(pulls.map((r) => r.number).sort()).toEqual([2, 3]);
+    const reports = await db.select().from(productionReports);
+    expect(reports.map((r) => r.date).sort()).toEqual(['2026-07-30', '2026-10-01']);
   });
 });

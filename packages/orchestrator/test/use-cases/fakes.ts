@@ -7,6 +7,7 @@ import {
   parseConfig,
   parseTeamReference,
   type StandcastConfig,
+  type TextModel,
 } from '@standcast/core';
 import {
   createAwayPeriod,
@@ -78,6 +79,8 @@ export type FakeOptions = {
   truncatedTeams?: string[];
   merged?: Record<string, { merged: boolean; mergedAt: string | null } | null | Error>;
   channels?: Record<string, ChannelCheck>;
+  production?: Partial<WorkerDeps['githubProduction']>;
+  textModel?: TextModel | null;
 };
 
 export function fakeLinear() {
@@ -96,6 +99,7 @@ export function fakeLinear() {
     exchangeError: null as Error | null,
     refreshError: null as Error | null,
     graphqlStatus: 200,
+    graphqlErrorCode: null as string | null,
     users: new Map<string, string>(),
     issues: new Map<string, unknown>(),
     activity: [] as unknown[],
@@ -113,13 +117,18 @@ export function fakeLinear() {
   const fetchImpl = (async (_url: RequestInfo | URL, init?: RequestInit) => {
     calls.bearer.push(new Headers(init?.headers).get('authorization') ?? '');
     if (state.graphqlStatus !== 200) return new Response('', { status: state.graphqlStatus });
+    if (state.graphqlErrorCode) {
+      return Response.json({
+        errors: [{ message: 'failed', extensions: { code: state.graphqlErrorCode } }],
+      });
+    }
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       query?: string;
       variables?: { email?: string; identifier?: string };
     };
     const name = /query (\w+)/.exec(body.query ?? '')?.[1] ?? '';
     calls.queries.push({ name, variables: { ...body.variables } });
-    if (name === 'Issue') {
+    if (name === 'Issue' || name === 'IssueText') {
       const issue = state.issues.get(body.variables?.identifier ?? '');
       if (issue) return Response.json({ data: { issue } });
       return Response.json({
@@ -224,7 +233,10 @@ export function fakeDeps(opts: FakeOptions = {}) {
     }
     throw new Error(route);
   };
-  const deps: Deps & Pick<WorkerDeps, 'email'> & { env: { betaEmailFrom: string } } = {
+  const deps: Deps &
+    Pick<WorkerDeps, 'email' | 'githubProduction' | 'textModelFor'> & {
+      env: { betaEmailFrom: string };
+    } = {
     db,
     queue,
     now: () => now,
@@ -324,6 +336,14 @@ export function fakeDeps(opts: FakeOptions = {}) {
       }) as never,
     trackerFor: (...args) => createTrackerFor(deps)(...args),
     email: null,
+    githubProduction: {
+      compareCommitShas: async () => ({ shas: [], truncated: false }),
+      mergedPullRequestsForCommits: async () => [],
+      listPullRequestCommitShas: async () => ({ shas: [], truncated: false }),
+      getPullRequestText: async () => null,
+      ...opts.production,
+    },
+    textModelFor: async () => opts.textModel ?? null,
     env: {
       betaEmailFrom: 'Standcast <beta@sw.test>',
       publicUrl: 'https://sw.test',

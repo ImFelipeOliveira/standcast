@@ -11,7 +11,9 @@ import {
 import { getIdentityByLogin } from '@standcast/db';
 import {
   getIssue,
+  getIssueText,
   LinearAuthError,
+  LinearGraphqlError,
   type LinearIssue,
   type LinearUser,
   listAssignedOpen,
@@ -24,6 +26,7 @@ import { logError } from '../../log-error';
 import { type LinearAccess, type LinearAccessDeps, linearClientFor } from './linear-access';
 import {
   type CardOwners,
+  type CardText,
   nullTracker,
   type ProjectTracker,
   type StaleCards,
@@ -38,6 +41,8 @@ export type TrackerFor = (
   config: StandcastConfig,
   team: TeamConfig,
 ) => Promise<ProjectTracker>;
+
+const FINAL_GRAPHQL_CODES = new Set(['FORBIDDEN', 'INVALID_INPUT']);
 
 class LinearTracker implements ProjectTracker {
   readonly connected = true;
@@ -55,9 +60,7 @@ class LinearTracker implements ProjectTracker {
   async cardOwners(ref: Ref): Promise<CardOwners | null> {
     const parsed = parseLinearIssueUrl(ref.url);
     if (!parsed) return null;
-    if (parsed.workspace.toLowerCase() !== this.access.organization.urlKey.toLowerCase()) {
-      return null;
-    }
+    if (!this.inWorkspace(parsed.workspace)) return null;
     const extra = { installationId: String(this.installationId) };
     let issue: LinearIssue | null;
     try {
@@ -88,6 +91,33 @@ class LinearTracker implements ProjectTracker {
       logError('tracker people resolution failed', error, extra);
       return null;
     }
+  }
+
+  async cardText(identifier: string, workspace?: string): Promise<CardText | null> {
+    if (!this.ownsCard(identifier)) return null;
+    if (workspace !== undefined && !this.inWorkspace(workspace)) return null;
+    let card: CardText | null;
+    try {
+      card = await getIssueText(this.access.client, identifier);
+    } catch (error) {
+      logError('linear card text failed', error, { installationId: String(this.installationId) });
+      if (error instanceof LinearAuthError) await this.invalidateQuietly();
+      // only auth and forbidden or invalid input are final; anything else can succeed later, so the report job retries
+      const final =
+        error instanceof LinearAuthError ||
+        (error instanceof LinearGraphqlError && FINAL_GRAPHQL_CODES.has(error.code ?? ''));
+      if (!final) throw error;
+      return null;
+    }
+    return card && this.ownsCard(card.identifier) ? card : null;
+  }
+
+  private inWorkspace(workspace: string): boolean {
+    return workspace.toLowerCase() === this.access.organization.urlKey.toLowerCase();
+  }
+
+  private ownsCard(identifier: string): boolean {
+    return identifier.toUpperCase().startsWith(`${this.teamKey.toUpperCase()}-`);
   }
 
   async listActivity(login: string, since: Date): Promise<ActivityItem[]> {
