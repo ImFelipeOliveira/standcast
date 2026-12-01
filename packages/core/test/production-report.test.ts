@@ -66,6 +66,30 @@ describe('buildProductionReport', () => {
     expect(chunks.flatMap((c) => c.items).sort((a, b) => a - b)).toEqual(items.map((_, i) => i));
     expect(toPlainText(chunks[1]?.message.blocks ?? [])).toContain('(continued)');
   });
+
+  const report = (items: ReportItem[]) =>
+    buildProductionReport({ lang: 'en', team: 'T', from: '2026-11-17', to: '2026-11-21', items });
+
+  test('no items is no message', () => {
+    expect(report([])).toEqual([]);
+  });
+
+  test('an item that fills the budget exactly is sent whole; a longer one drops its links and cuts its title', () => {
+    const base = report([item('new', 'x')])[0]?.message.fallbackText.length ?? 0;
+    const exact = item('new', 'x'.repeat(1 + REPORT_MESSAGE_BUDGET - base));
+    const [whole] = report([exact]);
+    expect(whole?.message.fallbackText.length).toBe(REPORT_MESSAGE_BUDGET);
+    expect(whole?.message.fallbackText).toContain('api#412');
+
+    const over = { ...exact, title: `${exact.title}${'x'.repeat(50)}` };
+    const chunks = report([item('fixed', 'Before'), over, item('fixed', 'After')]);
+    for (const c of chunks)
+      expect(c.message.fallbackText.length).toBeLessThanOrEqual(REPORT_MESSAGE_BUDGET);
+    const cut = chunks.find((c) => c.items.includes(1))?.message.fallbackText ?? '';
+    expect(cut).not.toContain('api#412');
+    expect(cut).toContain('x…');
+    expect(chunks.flatMap((c) => c.items).sort()).toEqual([0, 1, 2]);
+  });
 });
 
 describe('buildProductionReportItem', () => {

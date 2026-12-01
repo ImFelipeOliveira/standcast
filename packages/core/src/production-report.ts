@@ -67,6 +67,19 @@ export function buildProductionReport(input: {
     ]),
   ];
 
+  const fits = (heading: string, sections: Section[]): boolean =>
+    toPlainText(render(heading, sections)).length <= REPORT_MESSAGE_BUDGET;
+
+  // An item too long for a message of its own loses its links (its reply keeps them), then title text.
+  const fitted = (heading: string, kind: ReportItemKind, item: ReportItem): Inline[] => {
+    const alone = (l: Inline[]): Section[] => [{ kind, lines: [l], indexes: [] }];
+    if (fits(heading, alone(line(item)))) return line(item);
+    const over = toPlainText(render(heading, alone([item.title]))).length - REPORT_MESSAGE_BUDGET;
+    return over > 0
+      ? [`${item.title.slice(0, Math.max(0, item.title.length - over - 1))}…`]
+      : [item.title];
+  };
+
   const chunks: { message: Message; items: number[] }[] = [];
   let sections: Section[] = [];
   const flush = () => {
@@ -94,12 +107,10 @@ export function buildProductionReport(input: {
         return [...sections, { kind, lines: [line(item)], indexes: [index] }];
       };
       const next = add();
-      if (
-        sections.length > 0 &&
-        toPlainText(render(heading, next)).length > REPORT_MESSAGE_BUDGET
-      ) {
+      if (!fits(heading, next)) {
         flush();
-        sections = [{ kind, lines: [line(item)], indexes: [index] }];
+        const own = chunks.length === 0 ? first : continued;
+        sections = [{ kind, lines: [fitted(own, kind, item)], indexes: [index] }];
         return;
       }
       sections = next;
