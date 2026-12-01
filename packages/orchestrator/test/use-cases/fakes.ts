@@ -99,6 +99,7 @@ export function fakeLinear() {
     exchangeError: null as Error | null,
     refreshError: null as Error | null,
     graphqlStatus: 200,
+    graphqlErrorCode: null as string | null,
     users: new Map<string, string>(),
     issues: new Map<string, unknown>(),
     activity: [] as unknown[],
@@ -116,6 +117,11 @@ export function fakeLinear() {
   const fetchImpl = (async (_url: RequestInfo | URL, init?: RequestInit) => {
     calls.bearer.push(new Headers(init?.headers).get('authorization') ?? '');
     if (state.graphqlStatus !== 200) return new Response('', { status: state.graphqlStatus });
+    if (state.graphqlErrorCode) {
+      return Response.json({
+        errors: [{ message: 'failed', extensions: { code: state.graphqlErrorCode } }],
+      });
+    }
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       query?: string;
       variables?: { email?: string; identifier?: string };

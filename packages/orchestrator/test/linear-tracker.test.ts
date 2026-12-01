@@ -198,6 +198,20 @@ describe('cardText', () => {
     expect((await getConnection(db, INST, 'linear', KEY))?.invalidatedAt).toBeInstanceOf(Date);
   });
 
+  test('a forbidden card is null; another GraphQL error is thrown so the report retries', async () => {
+    const fake = await setup();
+    const tracker = await fake.build();
+    const spy = quiet();
+    try {
+      fake.linear.state.graphqlErrorCode = 'FORBIDDEN';
+      expect(await tracker.cardText('ENG-1')).toBeNull();
+      fake.linear.state.graphqlErrorCode = 'INTERNAL_SERVER_ERROR';
+      await expect(tracker.cardText('ENG-1')).rejects.toThrow();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   test('a 5xx is logged and thrown so the report retries, without invalidating', async () => {
     const fake = await setup();
     const tracker = await fake.build();

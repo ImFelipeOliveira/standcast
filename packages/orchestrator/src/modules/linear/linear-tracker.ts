@@ -42,6 +42,8 @@ export type TrackerFor = (
   team: TeamConfig,
 ) => Promise<ProjectTracker>;
 
+const FINAL_GRAPHQL_CODES = new Set(['FORBIDDEN', 'INVALID_INPUT']);
+
 class LinearTracker implements ProjectTracker {
   readonly connected = true;
   private people: Promise<Set<string>> | null = null;
@@ -100,8 +102,11 @@ class LinearTracker implements ProjectTracker {
     } catch (error) {
       logError('linear card text failed', error, { installationId: String(this.installationId) });
       if (error instanceof LinearAuthError) await this.invalidateQuietly();
-      // a rate limit, 5xx or network failure can succeed later: the report job retries
-      if (!(error instanceof LinearAuthError || error instanceof LinearGraphqlError)) throw error;
+      // only auth and forbidden or invalid input are final; anything else can succeed later, so the report job retries
+      const final =
+        error instanceof LinearAuthError ||
+        (error instanceof LinearGraphqlError && FINAL_GRAPHQL_CODES.has(error.code ?? ''));
+      if (!final) throw error;
       return null;
     }
     return card && this.ownsCard(card.identifier) ? card : null;
