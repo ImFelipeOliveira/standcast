@@ -68,7 +68,14 @@ test('the prompt marks source text as data and names the language', async () => 
 
 test('source text is cut at MAX_SOURCE_CHARS', async () => {
   const big = structuredClone(source);
-  big.pullRequests[0].body = 'x'.repeat(MAX_SOURCE_CHARS * 3);
+  // each body fits BODY_MAX; only the aggregate passes MAX_SOURCE_CHARS
+  const pull = { ...source.pullRequests[0], body: 'x'.repeat(1400) };
+  big.pullRequests = [
+    pull,
+    { ...pull, number: 8 },
+    { ...pull, number: 9 },
+    { ...pull, number: 10 },
+  ];
   const { model, requests } = fake(ok({}));
   await describeItem(model, big, 'en');
   const user = requests[0]?.user ?? '';
@@ -122,6 +129,8 @@ test('a ticket URL is dropped when its query or fragment carries contact data or
     [`${base}?phone=%2B55%2011%2091234-5678`]: false,
     [`${base}#ana@x.com`]: false,
     [`${base}?q=%E0%A4%A`]: false,
+    [`${base}?phone=55+11+91234+5678`]: false,
+    'https://acme.zendesk.com/requesters/ana%40cliente.com': false,
     'https://agent:secret@localhost:8080/tickets/1': false,
   };
   const withUrls = structuredClone(source);
@@ -131,6 +140,18 @@ test('a ticket URL is dropped when its query or fragment carries contact data or
     if (kept) expect(item).toHaveProperty('ticket', ticket);
     else expect(item).not.toHaveProperty('ticket');
   }
+});
+
+test('a ticket must be a whole source URL, not a prefix of one', async () => {
+  const withUrl = structuredClone(source);
+  withUrl.pullRequests[0].body = 'See https://acme.zendesk.com/tickets/12345.';
+  const ticket = async (value: string) =>
+    describeItem(fake(ok({ ticket: value })).model, withUrl, 'en');
+  expect(await ticket('https://acme.zendesk.com/tickets/123')).not.toHaveProperty('ticket');
+  expect(await ticket('https://acme.zendesk.com/tickets/12345')).toHaveProperty(
+    'ticket',
+    'https://acme.zendesk.com/tickets/12345',
+  );
 });
 
 test('a ticket URL with an email or longer than FIELD_MAX is dropped, not cut', async () => {
@@ -196,6 +217,31 @@ test('timeout falls back to raw; rejected_key returns the error', async () => {
   );
   const rejected = new TextModelError('rejected_key', 'k');
   expect(await describeItem(fake(rejected).model, source, 'en')).toEqual({ error: rejected });
+});
+
+test('an invalid model reply is logged by error name only', async () => {
+  const logged: unknown[][] = [];
+  const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    logged.push(args);
+  });
+  try {
+    await describeItem(fake('Totals were wrong').model, source, 'en');
+    await describeItem(
+      fake(JSON.stringify({ kind: 'huge', title: 'Totals were wrong' })).model,
+      source,
+      'en',
+    );
+  } finally {
+    spy.mockRestore();
+  }
+  expect(logged.map((l) => l[0])).toEqual([
+    'production report model reply invalid',
+    'production report model reply invalid',
+  ]);
+  const text = JSON.stringify(logged);
+  expect(text).toContain('SyntaxError');
+  expect(text).toContain('ZodError');
+  expect(text).not.toContain('Totals were wrong');
 });
 
 test('a model failure other than rejected_key is logged with its code and name only', async () => {

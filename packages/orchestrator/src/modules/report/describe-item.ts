@@ -70,8 +70,9 @@ function sourceText({ pullRequests, card }: ItemSource): string {
   return parts.join('\n\n').slice(0, MAX_SOURCE_CHARS);
 }
 
+// `+` is a space in a query, so `55+11+9999+8888` is one digit run.
 const contactFree = (part: string): boolean => {
-  const decoded = decodeURIComponent(part);
+  const decoded = decodeURIComponent(part).replaceAll('+', ' ');
   return stripContacts(decoded) === decoded;
 };
 
@@ -82,6 +83,7 @@ function isTicketUrl(value: string): boolean {
       ['http:', 'https:'].includes(url.protocol) &&
       !url.username &&
       !url.password &&
+      !hasEmail(decodeURIComponent(url.pathname)) &&
       contactFree(url.search) &&
       contactFree(url.hash)
     );
@@ -89,6 +91,11 @@ function isTicketUrl(value: string): boolean {
     return false;
   }
 }
+
+const SOURCE_URL = /https?:\/\/[^\s‹›"'`()[\]]+/g;
+
+const sourceUrls = (data: string): string[] =>
+  (data.match(SOURCE_URL) ?? []).map((url) => url.replace(/[.,;:!?]+$/, ''));
 
 function ticketFrom(
   value: string | undefined,
@@ -100,7 +107,7 @@ function ticketFrom(
     ticket.length <= FIELD_MAX &&
     !hasEmail(ticket) &&
     isTicketUrl(ticket) &&
-    data.includes(ticket) &&
+    sourceUrls(data).includes(ticket) &&
     !links.some((l) => l.url === ticket);
   return allowed ? ticket : undefined;
 }
@@ -133,7 +140,9 @@ export async function describeItem(
   let parsed: z.infer<typeof answerSchema>;
   try {
     parsed = answerSchema.parse(JSON.parse(answer));
-  } catch {
+  } catch (error) {
+    // name only: the message of a parse or schema error quotes the model output
+    logError('production report model reply invalid', { name: errorFields(error).name });
     return raw;
   }
   if (parsed.kind === 'internal') return 'internal';
