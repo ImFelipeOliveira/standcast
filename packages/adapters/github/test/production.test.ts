@@ -110,7 +110,7 @@ describe('mergedPullRequestsForCommits', () => {
     expect(result[1]?.author).toBe('');
   });
 
-  test('keeps the aliases that succeeded when others fail', async () => {
+  test('a failed alias fails the lookup so the push is retried', async () => {
     const { octokit } = octokitWith({
       'POST /graphql': {
         body: JSON.stringify({
@@ -124,8 +124,9 @@ describe('mergedPullRequestsForCommits', () => {
         }),
       },
     });
-    const result = await mergedPullRequestsForCommits(octokit, 'acme', 'api', ['a', 'b']);
-    expect(result.map((item) => item.number)).toEqual([1]);
+    await expect(mergedPullRequestsForCommits(octokit, 'acme', 'api', ['a', 'b'])).rejects.toThrow(
+      'commit lookup failed for 1 of 2 commits',
+    );
   });
 
   test('no shas makes no call', async () => {
@@ -145,6 +146,22 @@ describe('listPullRequestCommitShas', () => {
     const { shas, truncated } = await listPullRequestCommitShas(octokit, 'acme', 'api', 7);
     expect(calls).toHaveLength(3);
     expect(shas).toHaveLength(300);
+    expect(truncated).toBe(true);
+  });
+
+  test('reaching the 250-commit limit is truncated', async () => {
+    const { octokit, calls } = octokitWith({
+      'GET /repos/acme/api/pulls/7/commits': (url) => ({
+        body: JSON.stringify(
+          Array.from({ length: url.searchParams.get('page') === '3' ? 50 : 100 }, (_, index) => ({
+            sha: `s${index}`,
+          })),
+        ),
+      }),
+    });
+    const { shas, truncated } = await listPullRequestCommitShas(octokit, 'acme', 'api', 7);
+    expect(calls).toHaveLength(3);
+    expect(shas).toHaveLength(250);
     expect(truncated).toBe(true);
   });
 

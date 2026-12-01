@@ -5,6 +5,8 @@ import { queryGraphql } from './graphql';
 const PER_PAGE = 100;
 const REQUEST_TIMEOUT_MS = 5000;
 const MAX_PULL_COMMIT_PAGES = 3;
+// GitHub lists at most 250 commits of a pull request
+const PULL_COMMIT_LIMIT = 250;
 
 export const MAX_COMPARE_PAGES = 10;
 export const COMMIT_BATCH = 50;
@@ -103,11 +105,15 @@ export async function mergedPullRequestsForCommits(
     batch.forEach((sha, index) => {
       variables[`s${index}`] = sha;
     });
-    const { data } = await queryGraphql<{ repository?: CommitData | null }>(
+    const { data, errors } = await queryGraphql<{ repository?: CommitData | null }>(
       octokit,
       commitsQuery(batch.length),
       variables,
     );
+    // a failed alias would lose its pull requests for good; failing lets the job retry the push
+    if (errors.length > 0) {
+      throw new Error(`commit lookup failed for ${errors.length} of ${batch.length} commits`);
+    }
     for (const commit of Object.values(data.repository ?? {})) {
       for (const node of commit?.associatedPullRequests?.nodes ?? []) {
         if (!node?.merged || found.has(node.number)) continue;
@@ -133,7 +139,6 @@ export async function listPullRequestCommitShas(
   number: number,
 ): Promise<{ shas: string[]; truncated: boolean }> {
   const shas: string[] = [];
-  let full = false;
   for (let page = 1; page <= MAX_PULL_COMMIT_PAGES; page++) {
     const response = await octokit.request(
       'GET /repos/{owner}/{repo}/pulls/{pull_number}/commits',
@@ -148,10 +153,9 @@ export async function listPullRequestCommitShas(
     );
     const batch = response.data as { sha: string }[];
     for (const commit of batch) shas.push(commit.sha);
-    full = batch.length >= PER_PAGE;
-    if (!full) break;
+    if (batch.length < PER_PAGE) break;
   }
-  return { shas, truncated: full };
+  return { shas, truncated: shas.length >= PULL_COMMIT_LIMIT };
 }
 
 export async function getPullRequestText(
