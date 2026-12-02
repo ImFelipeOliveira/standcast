@@ -689,20 +689,21 @@ teams:
 
   test('team members are resolved once per report', async () => {
     const { deps } = await setup(
-      [
-        { text: pr(1, 'feat: pix'), branch: 'homolog' },
-        { text: pr(2, 'feat: export'), author: 'dave' },
-      ],
-      { cfg: config('[alice, "@acme/devs"]'), teams: { '@acme/devs': ['dave'] }, report: BOTH },
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { cfg: config('[alice, "@acme/ghosts"]'), report: BOTH },
     );
-    let calls = 0;
-    const resolve = deps.github.resolveTeamMembers;
-    deps.github.resolveTeamMembers = async (...args) => {
-      calls += 1;
-      return resolve(...args);
-    };
-    await sendProductionReport(deps, job);
-    expect(calls).toBe(1);
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      await sendProductionReport(deps, job);
+    } finally {
+      spy.mockRestore();
+    }
+    // Team lookups are cached, so the incomplete-team log (one per resolution) is what counts them.
+    const incomplete = logged.filter((l) => l[0] === 'production report team members incomplete');
+    expect(incomplete).toHaveLength(1);
     expect((await storedItems()).map((i) => i.environment)).toEqual(['staging', 'production']);
   });
 });
