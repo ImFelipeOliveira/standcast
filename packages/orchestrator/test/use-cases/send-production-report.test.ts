@@ -588,7 +588,7 @@ teams:
   });
 
   const BOTH = { environments: 'both', stagingBranch: 'homolog' } as const;
-  const earlierReport = (environment?: 'production') =>
+  const earlierReport = (environment?: 'production' | 'staging') =>
     saveProductionReport(db, INST, {
       teamName: 'Alpha',
       date: '2026-11-20',
@@ -673,6 +673,50 @@ teams:
         links: [{ label: 'api#8', url: 'https://github.com/acme/api/pull/8' }],
       },
     ]);
+  });
+
+  test('a production revert ignores an earlier staging item', async () => {
+    const { deps } = await setup(
+      [{ text: pr(8, 'Revert "feat: export"', { body: 'Reverts acme/api#7' }) }],
+      { report: BOTH },
+    );
+    await earlierReport('staging');
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).filter((i) => i.kind === 'removed')).toEqual([]);
+  });
+
+  test('staging only with the production branch as staging branch lists its pull requests', async () => {
+    const { deps } = await setup([{ text: pr(1, 'feat: pix') }], {
+      report: { environments: 'staging', stagingBranch: 'main' },
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['pix', 'staging'],
+    ]);
+  });
+
+  test('a retried report renders with the environments it was built with', async () => {
+    const { deps, posted } = await setup([], { report: { environments: 'production' } });
+    // Built while the team was on both, the post failed, then the admin switched to production.
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: DATE,
+      windowStart: CUTOFF,
+      windowEnd: SETTLED,
+      items: [
+        {
+          kind: 'new',
+          environment: 'staging',
+          title: 'Pix checkout',
+          liveSince: INSIDE,
+          links: [],
+        },
+      ],
+    });
+    await sendProductionReport(deps, job);
+    const text = posted[0]?.msg.fallbackText ?? '';
+    expect(text).toContain('In staging');
+    expect(text).not.toContain('Live in production');
   });
 
   test('staging only reads only the staging branch', async () => {

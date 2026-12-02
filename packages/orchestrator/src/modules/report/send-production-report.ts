@@ -139,8 +139,9 @@ async function windowPullRequests(
     })
   ).filter((row) => isMember(row) || row.isRevert);
   // A pull request already in production (in this window or before, as after a back-merge) is not listed under staging.
+  // A staging branch that is also the production branch has nothing to subtract: its rows are the candidates.
   const live =
-    environment === 'staging'
+    environment === 'staging' && branch !== report.productionBranch
       ? await pullRequestsOnBranch(deps.db, {
           installationId: installation.id,
           branch: report.productionBranch,
@@ -354,13 +355,17 @@ export async function sendProductionReport(
       await completeDelivery(deps.db, key, claim.token, null);
       return;
     }
+    // A retry renders with the environments its items were built under, not today's settings.
+    const envs = new Set(stored.items.map((i) => i.environment ?? 'production'));
+    const environments =
+      report.environments === 'both' || envs.size > 1 ? 'both' : ([...envs][0] ?? 'production');
     const chunks = buildProductionReport({
       lang: team.language,
       team: team.name,
       from: localDate(stored.windowStart, team.timezone),
       to: job.date,
       items: stored.items,
-      environments: report.environments,
+      environments,
     });
     const threads: { ref: MessageRef; items: number[] }[] = [];
     for (const [index, chunk] of chunks.entries()) {
