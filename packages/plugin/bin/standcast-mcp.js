@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const { spawn, spawnSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
 const isWindows = process.platform === 'win32';
@@ -41,7 +42,8 @@ const run = () => {
   const manifest = join(__dirname, '..', '.claude-plugin', 'plugin.json');
   const pluginVersion = JSON.parse(readFileSync(manifest, 'utf8')).version;
   const { command, args } = chooseCommand(readPathVersion(), pluginVersion);
-  const child = spawn(command, args, { stdio: 'inherit', shell: isWindows });
+  const cwd = command === 'standcast' ? undefined : tmpdir();
+  const child = spawn(command, args, { stdio: 'inherit', shell: isWindows, cwd });
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
   child.on('error', (error) => {
     process.stderr.write(`standcast launcher: ${error.message}\n`);
