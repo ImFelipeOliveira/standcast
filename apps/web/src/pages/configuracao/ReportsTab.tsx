@@ -43,6 +43,9 @@ const DAY_KEYS = Object.fromEntries(WEEKDAYS.map((day) => [day, `report.day.${da
   MessageKey
 >;
 
+const FREQUENCIES = ['daily', 'weekly'] as const;
+const ENVIRONMENTS = ['production', 'staging', 'both'] as const;
+
 type Channel = TeamReportSaved['channel'];
 
 export function llmBody(model: string, apiKey: string): LlmSettingsInput {
@@ -59,7 +62,7 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
     productionBranch: form.productionBranch.trim(),
     frequency: form.frequency,
     environments: form.environments,
-    stagingBranch: form.stagingBranch,
+    stagingBranch: form.environments === 'production' ? null : form.stagingBranch?.trim() || null,
   };
 }
 
@@ -309,23 +312,43 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-weekday`}>{t('report.team.weekday')}</Label>
+          <Label htmlFor={`${id}-frequency`}>{t('report.team.frequency')}</Label>
           <Select
-            value={form.weekday}
-            onValueChange={(value) => patch({ weekday: value as TeamReportInput['weekday'] })}
+            value={form.frequency}
+            onValueChange={(value) => patch({ frequency: value as TeamReportInput['frequency'] })}
           >
-            <SelectTrigger id={`${id}-weekday`}>
+            <SelectTrigger id={`${id}-frequency`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {WEEKDAYS.map((day) => (
-                <SelectItem key={day} value={day}>
-                  {t(DAY_KEYS[day])}
+              {FREQUENCIES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`report.frequency.${value}`)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
+        {form.frequency === 'weekly' ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-weekday`}>{t('report.team.weekday')}</Label>
+            <Select
+              value={form.weekday}
+              onValueChange={(value) => patch({ weekday: value as TeamReportInput['weekday'] })}
+            >
+              <SelectTrigger id={`${id}-weekday`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WEEKDAYS.map((day) => (
+                  <SelectItem key={day} value={day}>
+                    {t(DAY_KEYS[day])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-time`}>{t('report.team.time')}</Label>
           <Input
@@ -337,16 +360,51 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-branch`}>{t('report.team.branch')}</Label>
-          <Input
-            id={`${id}-branch`}
-            value={form.productionBranch}
-            onChange={(event) => patch({ productionBranch: event.target.value })}
-            required
-            maxLength={200}
-            autoComplete="off"
-          />
+          <Label htmlFor={`${id}-environments`}>{t('report.team.environments')}</Label>
+          <Select
+            value={form.environments}
+            onValueChange={(value) =>
+              patch({ environments: value as TeamReportInput['environments'] })
+            }
+          >
+            <SelectTrigger id={`${id}-environments`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ENVIRONMENTS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`report.environments.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+        {form.environments !== 'production' ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-staging-branch`}>{t('report.team.stagingBranch')}</Label>
+            <Input
+              id={`${id}-staging-branch`}
+              value={form.stagingBranch ?? ''}
+              onChange={(event) => patch({ stagingBranch: event.target.value })}
+              required
+              maxLength={200}
+              autoComplete="off"
+            />
+          </div>
+        ) : null}
+        {form.environments !== 'staging' ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-branch`}>{t('report.team.branch')}</Label>
+            <Input
+              id={`${id}-branch`}
+              value={form.productionBranch}
+              onChange={(event) => patch({ productionBranch: event.target.value })}
+              required
+              maxLength={200}
+              autoComplete="off"
+            />
+          </div>
+        ) : null}
         {problem ? (
           <p role="alert" className="m-0 text-[13px] text-bad-ink">
             {problem}

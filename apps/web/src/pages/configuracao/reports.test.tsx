@@ -92,6 +92,44 @@ describe('reports tab', () => {
     });
   });
 
+  test('teamReportBody trims the staging branch and clears it for production only', () => {
+    const form = { ...report };
+    expect(
+      teamReportBody({ ...form, environments: 'both', stagingBranch: ' homolog ' }).stagingBranch,
+    ).toBe('homolog');
+    expect(
+      teamReportBody({ ...form, environments: 'production', stagingBranch: 'homolog' })
+        .stagingBranch,
+    ).toBeNull();
+    expect(
+      teamReportBody({ ...form, environments: 'staging', stagingBranch: '  ' }).stagingBranch,
+    ).toBeNull();
+  });
+
+  test('the weekday shows only for weekly and the staging branch only when staging is included', () => {
+    const forTeam = (patch: Partial<typeof report> | Record<string, string>) =>
+      render({
+        llm: { manage: false },
+        teams: [
+          {
+            team: 'backend',
+            provider: 'slack',
+            editable: true,
+            report: { ...report, ...patch } as typeof report,
+          },
+        ],
+        orphans: [],
+      });
+    const daily = forTeam({ frequency: 'daily', environments: 'production' });
+    expect(daily).not.toContain('Day of the week');
+    expect(daily).not.toContain('Staging branch');
+    expect(daily).toContain('Production branch');
+    const staging = forTeam({ frequency: 'weekly', environments: 'staging' });
+    expect(staging).toContain('Day of the week');
+    expect(staging).toContain('Staging branch');
+    expect(staging).not.toContain('Production branch');
+  });
+
   test('renders the not_member warning with the team channel copy', () => {
     const html = renderToStaticMarkup(
       <ChannelWarning team="backend" provider="slack" channel="#sales" result="not_member" />,
