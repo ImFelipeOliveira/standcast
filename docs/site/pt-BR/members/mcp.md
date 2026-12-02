@@ -190,7 +190,8 @@ Os erros voltam como resultados de tool com `isError: true`. O texto começa com
 
 | Código | Significado |
 | --- | --- |
-| `not_logged_in` | Não há login guardado, ou o login é de outra API. Rode `standcast login`. |
+| `not_logged_in` | Não há login guardado, a sessão expirou ou foi revogada, ou o login é de outra API. No Claude Code, a `/daily` faz você entrar; nos outros casos, rode `standcast login`. |
+| `no_organization` | A sua conta não tem organização com o Standcast instalado. Peça a um admin para instalar e entre de novo. |
 | `ambiguous_org` | Mais de uma organização. Passe `org`. |
 | `confirmation_required` | O cliente não tem elicitation e `confirmed` não era `true`. Nada foi enviado. |
 | `not_confirmed` | Você recusou ou cancelou a confirmação. Nada foi enviado. |

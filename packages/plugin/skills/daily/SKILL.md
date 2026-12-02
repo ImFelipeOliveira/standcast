@@ -79,7 +79,7 @@ Use this when the MCP tools are not available.
 2. Run `standcast draft --sessions` (plain `standcast draft` if the person asked not to use their sessions).
    - Exit code 3 (ambiguous org): ask which org they mean, then repeat the same command with `--org <org>` added (`standcast draft --sessions --org <org>`, or `standcast draft --org <org>` if the person opted out of sessions) and keep using `--org` afterwards.
    - Other non-zero codes: show the CLI's message and stop.
-   - The output is JSON: `{ org, date, since, teams, activity, suggestions }` with `plan`, `pending`, `links`, `warnings`, plus `work` with `--sessions`. Say each entry of `warnings` in one line, then say the link lines from `links` the same way as in the MCP flow.
+   - The output is JSON: `{ org, date, since, teams, activity, suggestions }` with `plan`, `pending`, `warnings`, `links`, plus `work` with `--sessions`. Say each entry of `warnings` in one line, then say the link lines from `links` the same way as in the MCP flow.
 3. **Planned against done.** If `plan` is not null, show it as in step 2 of the MCP flow, to the person only.
 4. Build "yesterday" as a short summary of at most 5 lines, from `work` when present, otherwise from `activity`, show it, and let the person correct it.
    - For each entry in `suggestions` (`{ id, kind, ref, since }`), ask whether it is a real blocker. If yes, add it to `blockers` in the person's words with its `ref`. If no, run `standcast suggestion ignore <id>` (add `--org <org>` if one was chosen). Exit code 1 with `error suggestion_already_decided` means it was already decided; move on.

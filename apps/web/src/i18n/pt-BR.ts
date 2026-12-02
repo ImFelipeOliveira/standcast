@@ -479,7 +479,7 @@ export const ptBR = {
   'people.option.selfGoogleChat':
     'A pessoa clica em Vincular minha conta embaixo do consolidado do time no Google Chat, ou menciona o app do Standcast no espaço do time.',
   'people.option.selfSlack':
-    'O vínculo é automático quando o e-mail principal do GitHub é o mesmo do Slack. A pessoa pode rodar standcast login para tentar de novo.',
+    'O vínculo é automático quando o e-mail principal do GitHub é o mesmo do Slack. A pessoa pode pedir ao Claude Code para entrar de novo, ou rodar standcast login, para tentar de novo.',
   'people.option.admin': 'Admin mapeia',
   'people.option.adminGoogleChat':
     'Informe members.<login>.google_chat (users/…) no standcast.yml quando o e-mail do GitHub for diferente do e-mail do Google.',

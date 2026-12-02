@@ -470,7 +470,7 @@ export const en: Record<MessageKey, string> = {
   'people.option.selfGoogleChat':
     "The person clicks Link my account under the team's digest in Google Chat, or mentions the Standcast app in the team's space.",
   'people.option.selfSlack':
-    'Linking is automatic when the primary GitHub email matches the Slack email. The person can run standcast login to try again.',
+    'Linking is automatic when the primary GitHub email matches the Slack email. The person can ask Claude Code to sign in again, or run standcast login, to try again.',
   'people.option.admin': 'An admin maps it',
   'people.option.adminGoogleChat':
     'Set members.<login>.google_chat (users/…) in standcast.yml when the GitHub email differs from the Google email.',

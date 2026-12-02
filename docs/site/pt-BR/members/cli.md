@@ -16,7 +16,7 @@ Entra com o GitHub pelo device flow. A CLI mostra uma URL e um código, abre o n
 standcast login
 ```
 
-Entrar também liga o seu usuário do Slack para as menções no consolidado. Rode de novo quando entrar numa organização nova, quando o app for instalado em outra organização, ou quando o admin mudar o seu mapeamento de identidade. Você não precisa entrar de novo quando o admin conecta o Slack: o Standcast vincula quem já entrou. No Google Chat, o vínculo é feito pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, não ao entrar.
+Entrar também liga o seu usuário do Slack para as menções no consolidado. Rode de novo (no Claude Code, peça para entrar de novo) quando entrar numa organização nova, quando o app for instalado em outra organização, ou quando o admin mudar o seu mapeamento de identidade. Você não precisa entrar de novo quando o admin conecta o Slack: o Standcast vincula quem já entrou. No Google Chat, o vínculo é feito pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, não ao entrar.
 
 ### `standcast logout`
 

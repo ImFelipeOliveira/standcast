@@ -16,7 +16,7 @@ Signs in with GitHub using the device flow. The CLI shows a URL and a code, open
 standcast login
 ```
 
-Signing in also links your Slack user for mentions in the digest. Run it again when you join a new organization, when the app is installed in a new one, or when your admin changes your identity mapping. You do not need to sign in again when your admin connects Slack: Standcast links the people who already signed in. Google Chat users are linked from the team's space, with **Link my account** or a mention of the app, not by signing in.
+Signing in also links your Slack user for mentions in the digest. Run it again (in Claude Code, ask to sign in again) when you join a new organization, when the app is installed in a new one, or when your admin changes your identity mapping. You do not need to sign in again when your admin connects Slack: Standcast links the people who already signed in. Google Chat users are linked from the team's space, with **Link my account** or a mention of the app, not by signing in.
 
 ### `standcast logout`
 

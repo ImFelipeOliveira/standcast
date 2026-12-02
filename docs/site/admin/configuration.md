@@ -275,7 +275,7 @@ members:
 | `linear` | yes | Email of the person in Linear. Optional: without it, Standcast uses their primary verified GitHub email. It must be an email |
 | `jira` | coming soon | Jira account |
 
-A `slack` mapping is used from the next digest on, even for people who have never signed in. People without a mapping are linked by email when they sign in with `standcast login` or on the setup page. If you connect a different Slack workspace, the email links are cleared and made again at the next sign-in.
+A `slack` mapping is used from the next digest on, even for people who have never signed in. People without a mapping are linked by email when they sign in with `standcast login` or on the setup page. If you connect a different Slack workspace, the email links are cleared and made again right away for the people who already signed in.
 
 A `google_chat` mapping wins over the link made from the chat for digest mentions. When the mapping differs from that link, direct messages use it only if that user is a member of a Google Chat space linked to your organization; otherwise they fail with `no_chat_identity`. See [Google Chat](/admin/google-chat#how-people-are-linked).
 
