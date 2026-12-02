@@ -51,14 +51,35 @@ export async function startSignIn(ctx: Ctx): Promise<StartedSignIn> {
   return { code, apiUrl, githubUrl, clientId: meta.githubClientId, override };
 }
 
-export async function finishSignIn(ctx: Ctx, started: StartedSignIn): Promise<Session> {
+function abortableSleep(
+  sleep: (ms: number) => Promise<void>,
+  signal: AbortSignal,
+): (ms: number) => Promise<void> {
+  return (ms) => {
+    signal.throwIfAborted();
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+      sleep(ms).then(resolve, reject);
+    });
+  };
+}
+
+export async function finishSignIn(
+  ctx: Ctx,
+  started: StartedSignIn,
+  signal?: AbortSignal,
+): Promise<Session> {
+  const sleep = signal ? abortableSleep(ctx.io.sleep, signal) : ctx.io.sleep;
   const githubToken = await pollAccessToken(
     started.githubUrl,
     started.clientId,
     started.code,
-    ctx.io.sleep,
+    sleep,
   );
+  signal?.throwIfAborted();
   const session = await createSession(started.apiUrl, githubToken);
+  signal?.throwIfAborted();
   await writeCredentials(ctx.io.env, {
     apiUrl: started.apiUrl,
     token: session.token,

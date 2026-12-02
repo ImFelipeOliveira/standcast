@@ -333,12 +333,14 @@ async function session(io: Io, orgLogin?: string) {
   return { token: credentials.token, apiUrl, org: resolveOrg(ctx, credentials) };
 }
 
-const SIGN_IN_WAIT_MS = 60_000;
+const SIGN_IN_WAIT_MS = 50_000;
 
 type SignInOutcome = { session: SignedInSession } | { error: unknown };
 
 export function registerTools(server: McpServer, io: Io): void {
-  let pendingSignIn: { started: StartedSignIn; outcome: Promise<SignInOutcome> } | undefined;
+  let pendingSignIn:
+    | { started: StartedSignIn; outcome: Promise<SignInOutcome>; abort: AbortController }
+    | undefined;
 
   server.registerTool(
     'standcast_whoami',
@@ -386,9 +388,13 @@ export function registerTools(server: McpServer, io: Io): void {
         const ctx = toolCtx(io);
         const started = await startSignIn(ctx);
         const { code, override } = started;
+
+        pendingSignIn?.abort.abort();
+        const abort = new AbortController();
         pendingSignIn = {
           started,
-          outcome: finishSignIn(ctx, started).then(
+          abort,
+          outcome: finishSignIn(ctx, started, abort.signal).then(
             (session) => ({ session }),
             (error: unknown) => ({ error }),
           ),
@@ -407,7 +413,7 @@ export function registerTools(server: McpServer, io: Io): void {
     {
       title: 'Finish signing in',
       description:
-        'Waits up to 60 seconds for the person to authorize the sign-in started by standcast_login_start. Returns signed_in with the login, organizations and links; pending when they have not authorized yet (call it again); expired or denied when the sign-in ended (call standcast_login_start again); none when no sign-in was started.',
+        'Waits up to 50 seconds for the person to authorize the sign-in started by standcast_login_start. Returns signed_in with the login, organizations and links; pending when they have not authorized yet (call it again); expired or denied when the sign-in ended (call standcast_login_start again); none when no sign-in was started.',
       inputSchema: {},
       outputSchema: {
         status: z.enum(['signed_in', 'pending', 'expired', 'denied', 'none']),

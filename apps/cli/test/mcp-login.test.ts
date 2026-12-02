@@ -6,7 +6,7 @@ import type { Io } from '../src/io';
 import { createMcpServer } from '../src/mcp/server';
 import { makeIo } from './support';
 
-const WAIT_MS = 60_000;
+const WAIT_MS = 50_000;
 const ORGS = [{ installationId: 1, login: 'acme' }];
 const MY_LINKS = { login: 'alice', teams: [], email: null, chat: [], tracker: [] };
 
@@ -121,7 +121,7 @@ describe('mcp sign-in tools', () => {
     expect(everything(ctx, result)).not.toContain('gho_user');
   });
 
-  test('login_finish returns pending while GitHub says authorization_pending after 60 seconds', async () => {
+  test('login_finish returns pending while GitHub says authorization_pending after the wait', async () => {
     const github = fakeGithub(() => ({ error: 'authorization_pending' }), 5);
     const waits: number[] = [];
     const { client, ctx } = await setup(github, async (ms) => {
@@ -187,6 +187,25 @@ describe('mcp sign-in tools', () => {
     expect(second.structuredContent).toMatchObject({ userCode: 'CODE-2' });
     const result = await call(client, 'standcast_login_finish');
     expect(result.structuredContent).toMatchObject({ status: 'signed_in', login: 'alice' });
+    expect((await readCredentials(ctx.io.env))?.token).toBe('sc_second');
+  });
+
+  test('a replaced sign-in stops polling and never writes credentials', async () => {
+    let authorizeFirst = false;
+    const github = fakeGithub((deviceCode) => {
+      if (deviceCode === 'dc2') return { access_token: 'second' };
+      return authorizeFirst ? { access_token: 'first' } : { error: 'authorization_pending' };
+    });
+    const { client, ctx } = await setup(github);
+    await call(client, 'standcast_login_start');
+    await call(client, 'standcast_login_start');
+    const result = await call(client, 'standcast_login_finish');
+    expect(result.structuredContent).toMatchObject({ status: 'signed_in' });
+    const firstPolls = () => github.polls.filter((code) => code === 'dc1').length;
+    const before = firstPolls();
+    authorizeFirst = true;
+    for (let i = 0; i < 50; i++) await Bun.sleep(0);
+    expect(firstPolls()).toBe(before);
     expect((await readCredentials(ctx.io.env))?.token).toBe('sc_second');
   });
 
