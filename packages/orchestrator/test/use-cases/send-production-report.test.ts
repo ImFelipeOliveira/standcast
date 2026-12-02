@@ -77,7 +77,14 @@ const record = (pulls: Pull[]) =>
     })),
   );
 
-const enableReport = (over: { enabled?: boolean; teamName?: string; channel?: string } = {}) =>
+const enableReport = (
+  over: {
+    enabled?: boolean;
+    teamName?: string;
+    channel?: string;
+    frequency?: 'daily' | 'weekly';
+  } = {},
+) =>
   upsertTeamReport(
     db,
     {
@@ -88,7 +95,7 @@ const enableReport = (over: { enabled?: boolean; teamName?: string; channel?: st
       weekday: 'fri',
       time: '09:00',
       productionBranch: 'main',
-      frequency: 'weekly',
+      frequency: over.frequency ?? 'weekly',
       environments: 'production',
       stagingBranch: null,
     },
@@ -144,6 +151,33 @@ describe('enqueueProductionReportsIfDue', () => {
     await runTick(deps);
     await runTick(deps);
     expect(reportJobs()).toEqual([{ name: SEND_PRODUCTION_REPORT_JOB, data: job }]);
+  });
+
+  test('a daily report is due every workday at its time and never on other days', async () => {
+    await seedOrg(config());
+    await enableReport({ frequency: 'daily' });
+    const due = async (iso: string) => {
+      const { deps, queue } = fakeDeps();
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, new Date(iso));
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB);
+    };
+    expect(await due('2026-11-25T12:05:00.000Z')).toEqual([
+      { name: SEND_PRODUCTION_REPORT_JOB, data: { ...job, date: '2026-11-25' } },
+    ]);
+    expect(await due('2026-11-28T12:05:00.000Z')).toEqual([]);
+    expect(await due('2026-11-25T11:55:00.000Z')).toEqual([]);
+  });
+
+  test('a weekly report is still due only on its weekday', async () => {
+    await seedOrg(config());
+    await enableReport({ frequency: 'weekly' });
+    const due = async (iso: string) => {
+      const { deps, queue } = fakeDeps();
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, new Date(iso));
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB).length;
+    };
+    expect(await due('2026-11-27T12:05:00.000Z')).toBe(1);
+    expect(await due('2026-11-25T12:05:00.000Z')).toBe(0);
   });
 
   test('tick skips a disabled report, a report whose team left standcast.yml, and a sent delivery', async () => {

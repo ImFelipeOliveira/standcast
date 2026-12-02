@@ -82,7 +82,9 @@ export async function enqueueProductionReportsIfDue(
     const team = installation.config.teams.find((t) => t.name === report.teamName);
     if (!report.enabled || !team) continue;
     const date = localDate(now, team.timezone);
-    if (weekdayOf(date) !== report.weekday) continue;
+    const day = weekdayOf(date);
+    if (report.frequency === 'daily' ? !team.workdays.includes(day) : day !== report.weekday)
+      continue;
     if (!isDue(now, date, report.time, team.timezone)) continue;
     const job = { installationId: installation.id, teamName: team.name, date };
     const row = await getDelivery(deps.db, reportKey(job));
