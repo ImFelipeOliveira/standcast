@@ -214,5 +214,9 @@ describe('daily skill', () => {
     );
     expect(skill).toContain("to their team's digest");
     expect(skill).not.toContain("posted to their team's Slack digest");
+    expect(skill).toContain('! npm install -g standcast');
+    expect(skill).toContain('! standcast login');
+    expect(skill).not.toContain('then `standcast login`');
+    expect(skill).toContain('`provider` (`slack` or `google-chat`)');
   });
 });

@@ -38,10 +38,10 @@ Use this flow when the tools `standcast_get_draft` and `standcast_submit_daily` 
    5. `expired`: offer to start again from step 1 of this sign-in. `denied`: say the sign-in was denied and stop. `none`: call `standcast_login_start`. A tool error with code `sign_in_failed`: relay the message and stop.
 1. Call `standcast_get_draft`. If the person has more than one org, ask which one and pass it. It reads the person's local AI sessions by default; pass `includeSessions: false` if they asked not to use them. Say each entry of `warnings` in one line.
 
-   **Link lines.** The draft's `links` says where Standcast finds the person: `email`, `chat` and `tracker` entries with a `status` of `linked` or `missing`. Right after the warnings and before "Planned against done", say once, in the person's language, one line per `missing` entry, using these sentences (translate them, and fill in `{email}` from `links.email`, or leave out the part in parentheses when it is null):
-   - Slack: `Standcast looks for you in Slack by your GitHub email ({email}). If your Slack email is different, ask an admin to link you under Settings → People.`
-   - Google Chat: `Click Link my account under your team's digest in Google Chat, or mention the Standcast app in your team's space. For reminders, also send the app a direct message once.`
-   - Linear: `Standcast looks for you in Linear by your GitHub email ({email}). If your Linear email is different, ask an admin to link you under Settings → People.`
+   **Link lines.** The draft's `links` says where Standcast finds the person: `links.email` is a plain string or null; each entry of `links.chat` has a `provider` (`slack` or `google-chat`) and a `status` (`linked` or `missing`); each entry of `links.tracker` has a `provider` (`linear`) and a `status`. Right after the warnings and before "Planned against done", say once, in the person's language, one line per `missing` entry of `links.chat` and `links.tracker`, using these sentences by `provider` (translate them, and fill in `{email}` from `links.email`, or leave out the part in parentheses when it is null):
+   - `slack`: `Standcast looks for you in Slack by your GitHub email ({email}). If your Slack email is different, ask an admin to link you under Settings → People.`
+   - `google-chat`: `Click Link my account under your team's digest in Google Chat, or mention the Standcast app in your team's space. For reminders, also send the app a direct message once.`
+   - `linear`: `Standcast looks for you in Linear by your GitHub email ({email}). If your Linear email is different, ask an admin to link you under Settings → People.`
 
    These lines never block the daily: continue right after them. When everything is linked, say nothing about links.
 2. **Planned against done.** If `plan` is not null, show one line per item of `plan.items`: ✅ when `status` is `moved`, saying what happened from its `evidence` (commits, a review, merged, closed, card state changed, a comment); ⏸️ no activity found when `not_moved`; ❓ when `unknown`, asking the person how it went. Show it to the person only; it is never copied into the daily.
@@ -75,7 +75,7 @@ Use this when the MCP tools are not available.
 
 1. Run `standcast whoami`.
    - If the shell reports command not found (exit code 127), tell them to install it with `! curl -fsSL https://standcast.app/install.sh | sh` (macOS or Linux) or `! npm install -g standcast`, restart Claude Code, then run `/daily` again. Stop.
-   - Exit code 2 (not authenticated): tell them to install and log in (`curl -fsSL https://standcast.app/install.sh | sh`, then `standcast login`). Stop. If the failure is an origin mismatch, relay the CLI's message as is and stop.
+   - Exit code 2 (not authenticated): tell them to sign in with `! standcast login` (it shows a GitHub code to confirm in the browser), then run `/daily` again. Stop. If the failure is an origin mismatch, relay the CLI's message as is and stop.
 2. Run `standcast draft --sessions` (plain `standcast draft` if the person asked not to use their sessions).
    - Exit code 3 (ambiguous org): ask which org they mean, then repeat the same command with `--org <org>` added (`standcast draft --sessions --org <org>`, or `standcast draft --org <org>` if the person opted out of sessions) and keep using `--org` afterwards.
    - Other non-zero codes: show the CLI's message and stop.
@@ -103,7 +103,7 @@ standcast submit --file "$f"
 ## Exit codes of the CLI
 
 - 0: submitted.
-- 2: not authenticated or origin mismatch. Tell them to install and log in (`curl -fsSL https://standcast.app/install.sh | sh`, then `standcast login`); on origin mismatch relay the CLI's message.
+- 2: not authenticated or origin mismatch. Tell them to sign in with `! standcast login` (it shows a GitHub code to confirm in the browser), then run `/daily` again; on origin mismatch relay the CLI's message.
 - 3: ambiguous org. Ask which org, then retry with `--org`.
 - 4: validation failed. Show the issues, fix the affected items together with the person (without changing their meaning), show the JSON again and ask for confirmation again before retrying.
 - 1 or anything else: show the CLI's error message.
