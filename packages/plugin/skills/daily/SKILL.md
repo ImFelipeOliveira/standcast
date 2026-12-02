@@ -30,11 +30,11 @@ Open the person's daily with what they planned against what moved, build yesterd
 
 Use this flow when the tools `standcast_get_draft` and `standcast_submit_daily` are available in this session. The plugin bundles the Standcast MCP server, so they normally are.
 
-0. **Sign in, only when needed.** Do this only when `standcast_get_draft` fails with the error code `not_logged_in`, or with `ambiguous_org` and the message "No organization with Standcast installed for this user." (an `ambiguous_org` error that lists several orgs is not this: the person picks an org, see below). A person who is already signed in sees none of this.
+0. **Sign in, only when needed.** Do this only when `standcast_get_draft` fails with the error code `not_logged_in` or `no_organization` (an `ambiguous_org` error is not this: the person picks an org, see below), or when the person asks to sign in again (for example after joining a new organization or changing their email), starting from sub-step 1. A person who is already signed in sees none of this.
    1. Call `standcast_login_start`. It opens the browser when it can.
    2. Say one line, in the person's language, with `verificationUri` and `userCode`, telling them to confirm the code in the browser.
    3. Call `standcast_login_finish`. While it returns `pending`, call it again.
-   4. `signed_in`: if `orgs` is empty, say that no organization has Standcast installed for this account yet and to ask an admin, then stop. Otherwise call `standcast_get_draft` again and continue with step 1 below.
+   4. `signed_in`: if `orgs` is empty, say that no organization has Standcast installed for this account yet and to ask an admin, then stop. Otherwise call `standcast_get_draft` once more and continue with step 1 below using that draft, without calling `standcast_get_draft` again. If that call fails with the same sign-in error right after `signed_in`, relay the error and stop.
    5. `expired`: offer to start again from step 1 of this sign-in. `denied`: say the sign-in was denied and stop. `none`: call `standcast_login_start`. A tool error with code `sign_in_failed`: relay the message and stop.
 1. Call `standcast_get_draft`. If the person has more than one org, ask which one and pass it. It reads the person's local AI sessions by default; pass `includeSessions: false` if they asked not to use them. Say each entry of `warnings` in one line.
 
@@ -64,7 +64,7 @@ Use this flow when the tools `standcast_get_draft` and `standcast_submit_daily` 
 
 MCP errors:
 
-- Authentication error: `not_logged_in` (not signed in, or the session expired) or no organization: follow step 0 above. An origin mismatch: relay the message and stop.
+- Authentication error: `not_logged_in` (not signed in, the session expired or was revoked, or the saved session belongs to another API, which signing in again against the URL in use fixes) or `no_organization`: follow step 0 above.
 - Validation error: show the issues, fix the affected items together with the person without changing their meaning, then show the daily again and get a fresh confirmation before retrying.
 - Ambiguous org: ask which org they mean, then retry with `org`.
 - A tool is missing or the server did not start (for example, no Node.js, or the first download failed): fall back to the CLI flow below.
@@ -79,7 +79,7 @@ Use this when the MCP tools are not available.
 2. Run `standcast draft --sessions` (plain `standcast draft` if the person asked not to use their sessions).
    - Exit code 3 (ambiguous org): ask which org they mean, then repeat the same command with `--org <org>` added (`standcast draft --sessions --org <org>`, or `standcast draft --org <org>` if the person opted out of sessions) and keep using `--org` afterwards.
    - Other non-zero codes: show the CLI's message and stop.
-   - The output is JSON: `{ org, date, since, teams, activity, suggestions }` with `plan`, `pending`, `warnings`, plus `work` with `--sessions`. Say each entry of `warnings` in one line.
+   - The output is JSON: `{ org, date, since, teams, activity, suggestions }` with `plan`, `pending`, `links`, `warnings`, plus `work` with `--sessions`. Say each entry of `warnings` in one line, then say the link lines from `links` the same way as in the MCP flow.
 3. **Planned against done.** If `plan` is not null, show it as in step 2 of the MCP flow, to the person only.
 4. Build "yesterday" as a short summary of at most 5 lines, from `work` when present, otherwise from `activity`, show it, and let the person correct it.
    - For each entry in `suggestions` (`{ id, kind, ref, since }`), ask whether it is a real blocker. If yes, add it to `blockers` in the person's words with its `ref`. If no, run `standcast suggestion ignore <id>` (add `--org <org>` if one was chosen). Exit code 1 with `error suggestion_already_decided` means it was already decided; move on.

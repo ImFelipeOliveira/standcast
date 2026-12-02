@@ -218,5 +218,10 @@ describe('daily skill', () => {
     expect(skill).toContain('! standcast login');
     expect(skill).not.toContain('then `standcast login`');
     expect(skill).toContain('`provider` (`slack` or `google-chat`)');
+    expect(skill).toContain('`not_logged_in` or `no_organization`');
+    expect(skill).not.toContain('No organization with Standcast installed');
+    expect(skill).toContain('when the person asks to sign in again');
+    expect(skill).toContain('without calling `standcast_get_draft` again');
+    expect(skill).toContain('say the link lines from `links` the same way as in the MCP flow');
   });
 });
