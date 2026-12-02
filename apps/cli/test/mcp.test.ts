@@ -241,6 +241,8 @@ const TOOLS = [
   'standcast_list_blockers',
   'standcast_list_dailies',
   'standcast_list_teams',
+  'standcast_login_finish',
+  'standcast_login_start',
   'standcast_submit_daily',
   'standcast_whoami',
 ];
@@ -285,6 +287,8 @@ describe('mcp server', () => {
       'standcast_decide_suggestion',
       'standcast_away_mark',
       'standcast_away_cancel',
+      'standcast_login_start',
+      'standcast_login_finish',
     ];
     for (const tool of tools.filter((t) => !writes.includes(t.name))) {
       expect(tool.annotations).toMatchObject({
