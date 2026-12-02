@@ -199,4 +199,20 @@ describe('daily skill', () => {
     expect(skill).toContain('standcast suggestion ignore');
     expect(skill).toContain("Never add a suggestion without the person's answer");
   });
+
+  test('the daily skill signs in inside the conversation and lists missing links', () => {
+    expect(skill).toContain('standcast_login_start');
+    expect(skill).toContain('standcast_login_finish');
+    expect(skill).toContain(
+      'Standcast looks for you in Slack by your GitHub email ({email}). If your Slack email is different, ask an admin to link you under Settings → People.',
+    );
+    expect(skill).toContain(
+      "Click Link my account under your team's digest in Google Chat, or mention the Standcast app in your team's space. For reminders, also send the app a direct message once.",
+    );
+    expect(skill).toContain(
+      'Standcast looks for you in Linear by your GitHub email ({email}). If your Linear email is different, ask an admin to link you under Settings → People.',
+    );
+    expect(skill).toContain("to their team's digest");
+    expect(skill).not.toContain("posted to their team's Slack digest");
+  });
 });
