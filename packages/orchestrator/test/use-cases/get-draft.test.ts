@@ -135,7 +135,7 @@ describe('getDraft with linear cards', () => {
     expect(draft.activity[0]?.title).toBe(clampTitle(raw));
   });
 
-  test('a person without a linear identity gets no linear call', async () => {
+  test('a person without a linear identity is only looked up by email', async () => {
     const { deps, isMember, member, linear } = await setup(trackerConfig());
     await connectLinear();
     const draft = await getDraft(deps, isMember, member, 'acme');

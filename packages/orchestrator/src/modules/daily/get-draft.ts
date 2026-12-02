@@ -54,7 +54,7 @@ export async function getDraft(
     listPendingSuggestions(deps.db, ctx.installationId, ctx.member.id),
     tracker.then((t) => loadPlan(deps, ctx, t, warn)),
     tracker.then((t) => loadPending(deps, ctx, t, warn)),
-    getMyLinks(deps, isMember, member, ctx.owner),
+    getMyLinks(deps, isMember, ctx.member, ctx.owner),
   ]);
   const activity = [...github, ...cards]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
