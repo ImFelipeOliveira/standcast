@@ -184,6 +184,16 @@ describe('production report repo', () => {
     expect((await listProductionBranches(db, INST)).sort()).toEqual(['homolog', 'main']);
   });
 
+  test('recorded branches always include the production branch, also for staging-only reports', async () => {
+    await seed();
+    await upsertTeamReport(
+      db,
+      teamInput({ environments: 'staging', productionBranch: 'main', stagingBranch: 'homolog' }),
+      T0,
+    );
+    expect((await listProductionBranches(db, INST)).sort()).toEqual(['homolog', 'main']);
+  });
+
   test('pullRequestsOnBranch finds rows up to upTo with no lower bound', async () => {
     await seed();
     const T2 = new Date('2026-11-15T10:00:00Z');

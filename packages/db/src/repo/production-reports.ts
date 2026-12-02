@@ -221,7 +221,12 @@ export async function listProductionBranches(db: Db, installationId: number): Pr
     })
     .from(teamReports)
     .where(and(eq(teamReports.installationId, installationId), eq(teamReports.enabled, true)));
-  return [...new Set(rows.flatMap((r) => reportBranches(r).map((b) => b.branch)))];
+  // The production branch is always recorded, so staging can subtract what is already live.
+  return [
+    ...new Set(
+      rows.flatMap((r) => [r.productionBranch, ...reportBranches(r).map((b) => b.branch)]),
+    ),
+  ];
 }
 
 export type ProductionPullRequestRow = {
