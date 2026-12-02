@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Defaults keep existing rows unchanged: `frequency` `'weekly'`, `environments` `'production'`, `staging_branch` null.
+- Column defaults (needed by the migration for any existing row): `frequency` `'weekly'`, `environments` `'production'`, `staging_branch` null. The API body has no defaults: no client uses the feature yet, so the three fields are required.
 - `ReportItem.environment` absent means `'production'`. Reports already stored must keep rendering and keep feeding reverts.
 - Staging never produces a `removed` item. Reverts look up only earlier production items.
 - A staging row is dropped when the same repository and number has a production-branch row with `recorded_at <= windowEnd`, in this window or before it.
@@ -174,7 +174,7 @@ git commit -m "feat(report): group report items by staging and production"
 **Interfaces:**
 - Consumes: `TeamReportRow` fields (Task 1).
 - Produces: `SaveTeamReportInput` gains `frequency: ReportFrequency; environments: ReportEnvironments; stagingBranch: string | null`. `TeamReportView['report']` gains the same fields, because it is derived from `TeamReportRow`.
-- Produces: in `teamReportBody`, `frequency: z.enum(['daily','weekly']).default('weekly')`, `environments: z.enum(['production','staging','both']).default('production')` and `stagingBranch: z.string().nullable().default(null)`. Old clients keep working.
+- Produces: `teamReportBody` requires `frequency: z.enum(['daily','weekly'])`, `environments: z.enum(['production','staging','both'])` and `stagingBranch: z.string().nullable()`. No client uses the feature yet, so the body does not stay compatible with the old shape.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -189,7 +189,7 @@ Orchestrator `test.each` invalid cases (`DomainError` code `invalid_request`):
 
 `test('the report view returns frequency, environments and staging branch')`: after saving `{ frequency: 'daily', environments: 'both', stagingBranch: 'homolog' }`, `getReportSettings(...).teams[0].report` matches them.
 
-API: `test('an old body without the new fields saves a weekly production report')`. Post today's body and expect `report.frequency === 'weekly'`, `report.environments === 'production'` and `report.stagingBranch === null`. Also post a body with `frequency: 'monthly'` and expect 400 `invalid_request`.
+API: update the existing report bodies in `app-reports.test.ts` with the three fields. `test('a report body without frequency, environments or stagingBranch, or with an unknown frequency, is rejected')`: a body missing the fields, and a body with `frequency: 'monthly'`, each give 400 `invalid_request`.
 
 - [ ] **Step 2: Run them to see them fail**
 
