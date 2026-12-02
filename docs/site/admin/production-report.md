@@ -1,6 +1,6 @@
 # Production report
 
-The production report tells sales and support what reached production, in plain language. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
+The production report tells sales and support what reached production, staging or both, in plain language. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
 
 The text is rewritten by DeepSeek for people who do not read code. You need a DeepSeek key for that. Without one, the report still goes out with the raw pull request titles.
 
@@ -9,11 +9,13 @@ The text is rewritten by DeepSeek for people who do not read code. You need a De
 Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time is the **Live since** date in the report.
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
+- When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging.
+- A pull request that already reached production, in this report's window or before it, is not listed under staging. This includes merging `main` back into the staging branch.
 - A pull request merged into `dev` is not in the report until it reaches the production branch.
-- A report covers the time since the previous report, up to 60 seconds before it runs, so a push still being recorded is not missed.
+- A report covers the time since the previous report, up to 60 seconds before it runs, so a push still being recorded is not missed. Switching frequency loses nothing. Removing an environment drops that environment's pull requests recorded since the last report.
 - Only pull requests by members of the team are listed. GitHub teams count. When Standcast cannot read a GitHub team in full (it was not found or is too large), the report uses the members it could read, and Settings shows that team.
 - Reverts by people outside the team, such as whoever is on call, are also considered: the team item they revert drops out of the report, or goes under **Removed** when it was already reported. Their other pull requests are not listed.
-- When nothing new reached production, nothing is posted.
+- When nothing new reached the environments the report covers, nothing is posted.
 - A report that fails loses no items: the next one picks them up. When GitHub or Linear is unavailable, the report fails and is retried.
 
 ## 1. Set the DeepSeek key
@@ -36,9 +38,12 @@ Organization admins and the team's managers set each team's report in the same t
 | --- | --- |
 | On or off | Turns the report on for the team. |
 | Channel | The Slack channel or Google Chat space that gets the report. It uses the team's `chat.provider` from `standcast.yml`. |
-| Weekday | The day the report is posted. |
+| Frequency | Daily or Weekly. Daily is posted on the team's `workdays` from `standcast.yml`, Monday to Friday by default. Weekly is posted on the chosen weekday. |
+| Weekday | The day a weekly report is posted. Shown only for weekly. |
 | Time | The time of day, in the team's time zone. |
-| Production branch | The branch that means "in production". Default `main`. |
+| Environments | Production, Staging, or Staging and production. |
+| Production branch | The branch that means "in production". Default `main`. Hidden when only staging is chosen. |
+| Staging branch | The branch that means "in staging". Shown when staging is included. It has no default and is required. With both environments it must differ from the production branch. |
 
 Saving checks the channel and shows a warning when it cannot post there:
 
@@ -51,19 +56,24 @@ A team removed from `standcast.yml` keeps its settings, but its report stops.
 
 ## What the report looks like
 
+The title says "Live in production", "In staging" or "Staging and production", followed by the date. A one-day window shows the date once.
+
 The main message is a short list, one line per item, with links to the pull request and the card. Each item also gets a reply in the thread with details. The text is in the team's language.
 
 | Section | Contents |
 | --- | --- |
 | New | What changes, who it is for, where to find it, and a ticket link. |
 | Fixed | The problem, who was affected, what the customer needs to do, and a ticket link. |
-| Removed | Shown only when something already reported was reverted. Lists the item, its **Removed since** date and the revert pull request. |
+| Removed | Production only. Shown only when something already reported was reverted. Lists the item, its **Removed since** date and the revert pull request. |
+
+With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out. In the thread reply, a staging item says "In staging since".
 
 Every item has a title, the **Live since** date and its links. A detail is left out when the pull request and the card do not say it.
 
 - Pull requests that link the same Linear card are one item.
 - A revert of something already reported goes under **Removed**.
 - A feature and its revert in the same report both disappear.
+- A revert in staging drops the reverted item when both are in the same window. It is never listed under **Removed**.
 - A **Ticket** link is kept only when it is an http(s) URL that appears in the pull request or card text and is not already one of the item's links. It is kept intact, so a long ticket id is not cut.
 - A long report continues in more messages.
 

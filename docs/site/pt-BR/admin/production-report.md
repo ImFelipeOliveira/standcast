@@ -1,6 +1,6 @@
 # Relatório de produção
 
-O relatório de produção conta para vendas e suporte o que chegou à produção, em linguagem simples. O Standcast publica o relatório num canal do Slack ou num espaço do Google Chat escolhido para cada time, em geral o de vendas ou o de suporte. Ele lista novidades e correções, sem nome de ninguém.
+O relatório de produção conta para vendas e suporte o que chegou à produção, à homologação ou a ambas, em linguagem simples. O Standcast publica o relatório num canal do Slack ou num espaço do Google Chat escolhido para cada time, em geral o de vendas ou o de suporte. Ele lista novidades e correções, sem nome de ninguém.
 
 O texto é reescrito pelo DeepSeek para quem não lê código. Para isso você precisa de uma chave do DeepSeek. Sem ela, o relatório sai do mesmo jeito, com os títulos originais dos pull requests.
 
@@ -9,11 +9,13 @@ O texto é reescrito pelo DeepSeek para quem não lê código. Para isso você p
 Cada time tem uma branch de produção, `main` por padrão. Quando um push chega a essa branch, o Standcast registra os pull requests por trás dele e o momento em que o push chegou ao Standcast. Esse momento é a data de **Em produção desde** do relatório.
 
 - Só entram os pushes que chegarem depois de você ligar o relatório. Nada de antes é reportado.
+- Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito, mas só depois que o relatório passa a cobrir a homologação.
+- Um pull request que já chegou à produção, na janela deste relatório ou antes dela, não aparece em homologação. Isso inclui o merge da `main` de volta na branch de homologação.
 - Um pull request mergeado na `dev` não aparece no relatório até chegar à branch de produção.
-- Cada relatório cobre o período desde o relatório anterior até 60 segundos antes da execução, para não perder um push que ainda está sendo registrado.
+- Cada relatório cobre o período desde o relatório anterior até 60 segundos antes da execução, para não perder um push que ainda está sendo registrado. Trocar a frequência não perde nada. Remover um ambiente descarta os pull requests desse ambiente registrados desde o último relatório.
 - Só entram pull requests de membros do time. Times do GitHub contam. Quando o Standcast não consegue ler um time do GitHub por inteiro (não foi encontrado ou é grande demais), o relatório usa os membros que conseguiu ler, e as Configurações mostram esse time.
 - Reverts feitos por pessoas de fora do time, como quem está de plantão, também contam: o item do time que eles revertem sai do relatório, ou vai para **Retirado do ar** quando já foi reportado. Os outros pull requests dessas pessoas não entram.
-- Quando nada novo chegou à produção, nada é publicado.
+- Quando nada novo chegou aos ambientes que o relatório cobre, nada é publicado.
 - Um relatório que falha não perde itens: o próximo recolhe tudo. Quando o GitHub ou o Linear está fora do ar, o relatório falha e é tentado de novo.
 
 ## 1. Configure a chave do DeepSeek
@@ -36,9 +38,12 @@ Admins da organização e gerentes do time configuram o relatório de cada time 
 | --- | --- |
 | Ligado ou desligado | Liga o relatório do time. |
 | Canal | O canal do Slack ou espaço do Google Chat que recebe o relatório. Usa o `chat.provider` do time no `standcast.yml`. |
-| Dia da semana | O dia em que o relatório é publicado. |
+| Frequência | Diário ou Semanal. O diário é publicado nos `workdays` do time no `standcast.yml`, de segunda a sexta por padrão. O semanal é publicado no dia da semana escolhido. |
+| Dia da semana | O dia em que o relatório semanal é publicado. Aparece só no semanal. |
 | Horário | A hora do dia, no fuso do time. |
-| Branch de produção | A branch que significa "em produção". Padrão `main`. |
+| Ambientes | Produção, Homologação ou Homologação e produção. |
+| Branch de produção | A branch que significa "em produção". Padrão `main`. Fica oculta quando só a homologação é escolhida. |
+| Branch de homologação | A branch que significa "em homologação". Aparece quando a homologação está incluída. Não tem padrão e é obrigatória. Com os dois ambientes, precisa ser diferente da branch de produção. |
 
 Ao salvar, o Standcast confere o canal e avisa quando não consegue publicar nele:
 
@@ -51,19 +56,24 @@ Um time removido do `standcast.yml` mantém as configurações, mas o relatório
 
 ## Como o relatório fica
 
+O título diz "Em produção", "Em homologação" ou "Homologação e produção", seguido da data. Uma janela de um dia mostra a data uma vez só.
+
 A mensagem principal é uma lista curta, uma linha por item, com links para o pull request e o card. Cada item também recebe uma resposta na thread com os detalhes. O texto sai no idioma do time.
 
 | Seção | Conteúdo |
 | --- | --- |
 | Novidades | O que muda, para quem é, onde fica e um link de chamado. |
 | Correções | O problema, quem era afetado, o que o cliente precisa fazer e um link de chamado. |
-| Retirado do ar | Aparece só quando algo já reportado foi revertido. Lista o item, a data de **Fora do ar desde** e o pull request do revert. |
+| Retirado do ar | Só produção. Aparece só quando algo já reportado foi revertido. Lista o item, a data de **Fora do ar desde** e o pull request do revert. |
+
+Com os dois ambientes, a mensagem tem primeiro um bloco de homologação ("Em homologação"), depois um divisor e um bloco de produção ("Em produção"). Cada bloco tem suas próprias seções de Novidades, Correções e Retirado do ar. Um bloco sem itens fica de fora. Na resposta da thread, um item de homologação diz "Em homologação desde".
 
 Todo item tem título, a data de **Em produção desde** e os links. Um detalhe fica de fora quando o pull request e o card não o dizem.
 
 - Pull requests que ligam ao mesmo card do Linear viram um item só.
 - O revert de algo já reportado vai em **Retirado do ar**.
 - Uma funcionalidade e o revert dela no mesmo relatório somem os dois.
+- Um revert em homologação tira o item revertido quando os dois estão na mesma janela. Ele nunca aparece em **Retirado do ar**.
 - O link de **Chamado** só é mantido quando é uma URL http(s) que aparece no texto do pull request ou do card e não é um dos links do item. Ele é mantido inteiro, então um número de chamado longo não é cortado.
 - Um relatório longo continua em mais mensagens.
 
