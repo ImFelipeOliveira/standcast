@@ -23,6 +23,7 @@ describe('buildProductionReport', () => {
       team: 'Pagamentos',
       from: '2026-11-17',
       to: '2026-11-21',
+      environments: 'production',
       items: [
         item('fixed', 'Recibo duplicado'),
         item('new', 'Pix agendado'),
@@ -43,6 +44,7 @@ describe('buildProductionReport', () => {
       team: 'T',
       from: '2026-11-17',
       to: '2026-11-21',
+      environments: 'production',
       items: [item('new', 'A')],
     });
     const text = toPlainText(chunk?.message.blocks ?? []);
@@ -59,6 +61,7 @@ describe('buildProductionReport', () => {
       team: 'T',
       from: '2026-11-17',
       to: '2026-11-21',
+      environments: 'production',
       items,
     });
     expect(chunks.length).toBeGreaterThan(1);
@@ -69,7 +72,14 @@ describe('buildProductionReport', () => {
   });
 
   const report = (items: ReportItem[]) =>
-    buildProductionReport({ lang: 'en', team: 'T', from: '2026-11-17', to: '2026-11-21', items });
+    buildProductionReport({
+      lang: 'en',
+      team: 'T',
+      from: '2026-11-17',
+      to: '2026-11-21',
+      items,
+      environments: 'production',
+    });
 
   test('no items is no message', () => {
     expect(report([])).toEqual([]);
@@ -93,7 +103,111 @@ describe('buildProductionReport', () => {
   });
 });
 
+describe('buildProductionReport environments', () => {
+  const item = (kind: ReportItemKind, title: string): ReportItem => ({
+    kind,
+    title,
+    liveSince: '2026-11-18T13:00:00Z',
+    links: [],
+  });
+  const build = (
+    items: ReportItem[],
+    environments: 'production' | 'staging' | 'both',
+    over: { lang?: 'en' | 'pt-BR'; from?: string; to?: string; team?: string } = {},
+  ) =>
+    buildProductionReport({
+      lang: over.lang ?? 'pt-BR',
+      team: over.team ?? 'Pagamentos',
+      from: over.from ?? '2026-11-17',
+      to: over.to ?? '2026-11-21',
+      items,
+      environments,
+    });
+
+  test('both lists staging first under its own heading, a divider, then production', () => {
+    const [chunk] = build(
+      [
+        { ...item('new', 'Pix'), environment: 'production' },
+        { ...item('fixed', 'Recibo'), environment: 'staging' },
+      ],
+      'both',
+    );
+    const text = toPlainText(chunk?.message.blocks ?? []);
+    expect(text).toContain('Homologação e produção · Pagamentos · 17/11/2026 a 21/11/2026');
+    expect(text.indexOf('Em homologação')).toBeLessThan(text.indexOf('Recibo'));
+    expect(text.indexOf('Recibo')).toBeLessThan(text.indexOf('Em produção'));
+    expect(text.indexOf('Em produção')).toBeLessThan(text.indexOf('Pix'));
+    expect(chunk?.message.blocks.some((b) => b.type === 'divider')).toBe(true);
+    expect(chunk?.items).toEqual([1, 0]);
+  });
+
+  test('a block with no items is left out and a single environment has no block heading', () => {
+    const [onlyProd] = build([{ ...item('new', 'Pix'), environment: 'production' }], 'both');
+    const prodText = toPlainText(onlyProd?.message.blocks ?? []);
+    expect(prodText).not.toContain('Em homologação');
+    expect(onlyProd?.message.blocks.some((b) => b.type === 'divider')).toBe(false);
+
+    const [staging] = build([{ ...item('new', 'Pix'), environment: 'staging' }], 'staging');
+    const text = toPlainText(staging?.message.blocks ?? []);
+    expect(text.startsWith('Em homologação ·')).toBe(true);
+    expect(text.split('Em homologação').length - 1).toBe(1);
+  });
+
+  test('an item without environment renders as production', () => {
+    const [chunk] = build([item('new', 'Old')], 'both');
+    const text = toPlainText(chunk?.message.blocks ?? []);
+    expect(text.indexOf('Em produção')).toBeLessThan(text.indexOf('Old'));
+  });
+
+  test('a one-day window shows the date once', () => {
+    const [chunk] = build([item('new', 'A')], 'production', {
+      lang: 'en',
+      team: 'T',
+      from: '2026-11-21',
+      to: '2026-11-21',
+    });
+    expect(toPlainText(chunk?.message.blocks ?? [])).toContain(
+      'Live in production · T · 2026-11-21',
+    );
+  });
+
+  test('a continued message repeats the environment heading and keeps every item once', () => {
+    const items: ReportItem[] = [
+      ...Array.from({ length: 120 }, (_, i) => ({
+        ...item('new', `Item ${i} ${'x'.repeat(40)}`),
+        environment: 'staging' as const,
+      })),
+      { ...item('new', 'P1'), environment: 'production' },
+      { ...item('fixed', 'P2'), environment: 'production' },
+    ];
+    const chunks = build(items, 'both', { lang: 'en', team: 'T' });
+    for (const c of chunks)
+      expect(c.message.fallbackText.length).toBeLessThanOrEqual(REPORT_MESSAGE_BUDGET);
+    const second = toPlainText(chunks[1]?.message.blocks ?? []);
+    expect(second).toContain('(continued)');
+    expect(second).toContain('In staging');
+    expect(chunks.flatMap((c) => c.items).sort((a, b) => a - b)).toEqual(items.map((_, i) => i));
+  });
+});
+
 describe('buildProductionReportItem', () => {
+  test('a staging reply says In staging since', () => {
+    const text = toPlainText(
+      buildProductionReportItem({
+        lang: 'pt-BR',
+        timezone: 'UTC',
+        item: {
+          kind: 'new',
+          environment: 'staging',
+          title: 'Pix',
+          liveSince: '2026-11-20T10:00:00Z',
+          links: [],
+        },
+      }).blocks,
+    );
+    expect(text).toContain('Em homologação desde:');
+  });
+
   test('fix reply shows only the fields present, live since in team time zone, and links', () => {
     const text = toPlainText(
       buildProductionReportItem({

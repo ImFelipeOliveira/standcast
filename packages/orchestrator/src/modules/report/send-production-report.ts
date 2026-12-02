@@ -319,6 +319,7 @@ export async function sendProductionReport(
       from: localDate(stored.windowStart, team.timezone),
       to: job.date,
       items: stored.items,
+      environments: report.environments,
     });
     const threads: { ref: MessageRef; items: number[] }[] = [];
     for (const [index, chunk] of chunks.entries()) {
