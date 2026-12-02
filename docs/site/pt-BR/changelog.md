@@ -10,6 +10,11 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Quem entra começa em dois passos: instalar o plugin e rodar `/daily`. Com o Node.js instalado, o plugin do Claude Code inicia o servidor MCP com uma `standcast` instalada de versão pelo menos igual à do plugin, ou com o `npx`, então não há CLI para instalar nem reinício. Sem o Node.js, a `/daily` usa a CLI.
+- A `/daily` faz você entrar pela própria conversa (link do GitHub e código) e lista os vínculos que faltam (Slack, Google Chat, Linear), uma linha para cada, sem travar a daily. O `standcast whoami` e o rascunho agora trazem `links`, e a API tem o `GET /v1/me/links?org=`.
+- Conectar o Slack agora vincula na hora todos os membros existentes, pelo e-mail do GitHub guardado, então quem já tinha entrado não precisa entrar de novo.
+- O lembrete aponta para o guia da primeira vez, e a aba Pessoas agora diz que o Google Chat é vinculado clicando em **Vincular minha conta** embaixo do consolidado ou mencionando o app no espaço do time.
+
 ### 0.20.0 — 01/12/2026
 
 - Report de produção para comercial e suporte. Cada time pode ligar, em **Configuração → Reports**, um report semanal dos pull requests que chegaram na sua branch de produção (padrão `main`), postado num canal do Slack ou espaço do Google Chat. A mensagem principal lista **Novidades**, **Correções** e, quando algo já reportado foi revertido, **Retirado do ar**; cada item ganha uma resposta na thread com os detalhes. Com uma chave da DeepSeek cadastrada por um admin, os itens são reescritos para quem não lê código, sem dados de clientes nem nomes de pessoas; sem chave, o report usa os títulos dos pull requests. Veja [Report de produção](/pt-BR/admin/production-report).

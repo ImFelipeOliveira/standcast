@@ -1,10 +1,43 @@
 # Write your first daily
 
-Send your first daily in a few minutes. Before you start, your admin must have [installed Standcast](/admin/install) and listed you in a team in `standcast.yml`.
+Send your first daily in a few minutes. Before you start, your admin must have [installed Standcast](/admin/install) and listed you in a team in `standcast.yml`. You need Claude Code and [Node.js](https://nodejs.org) 18 or later.
 
-## 1. Install the CLI
+## 1. Install the plugin
 
-The `standcast` CLI is a single binary. It also runs the MCP server and is what the Claude Code skill calls.
+In Claude Code, add the marketplace and install the plugin:
+
+```text
+/plugin marketplace add ImFelipeOliveira/standcast
+/plugin install standcast@standcast
+```
+
+You do not install the CLI and you do not restart. The plugin starts the Standcast MCP server by itself: it uses an installed `standcast` if it is the plugin's version or newer, and otherwise downloads the CLI through `npx`. The first time, the download can take a moment.
+
+## 2. Run `/daily`
+
+Type `/daily`. The first time:
+
+1. Claude shows a GitHub link and a code, and your browser opens. Enter the code and authorize Standcast. Claude waits until you authorize.
+2. Claude lists what is still missing from your account, one line each with what to do: Slack, Google Chat and Linear. This never blocks the daily; you can fix it later.
+3. You write and confirm the daily as usual. See [Claude Code skill](/members/claude-code).
+
+Standcast builds a draft of yesterday from your GitHub activity since your last daily, plus your own Linear cards if your organization connected Linear. You fix yesterday, then write today, any blockers and, if you need something from someone, a support request. You see the final daily and confirm it. Nothing is sent before that.
+
+The links `/daily` can list:
+
+- **Slack:** Standcast looks for you by your GitHub email. If your Slack email is different, ask an admin to link you under Settings → People.
+- **Linear:** the same, by your GitHub email.
+- **Google Chat:** click **Link my account** under your team's digest, or mention the Standcast app in the team's space. To get reminders, also send the app a direct message once: Google Chat lets the app message you only after that. See [Google Chat](/admin/google-chat#how-people-are-linked).
+
+## Without Node.js or in other MCP clients
+
+The plugin's MCP server needs `node` to start. Without Node.js it cannot start, even with the CLI installed, and `/daily` falls back to the CLI: install the CLI and sign in with `standcast login`. If the `npx` download is blocked (for example by a proxy), the same happens.
+
+In Cursor, Codex, Claude Desktop, VS Code or another MCP client, install the CLI, sign in and add `standcast mcp` to your client. See [MCP server](/members/mcp). In the terminal only, use `standcast draft` and `standcast submit`. See [CLI](/members/cli).
+
+### Install the CLI
+
+The `standcast` CLI is a single binary. It also runs the MCP server.
 
 Download the binary for your system from the [latest release](https://github.com/ImFelipeOliveira/standcast/releases/latest):
 
@@ -43,17 +76,17 @@ grep ' standcast-bun-darwin-arm64$' SHA256SUMS | shasum -a 256 -c \
 
 :::
 
-## 2. Sign in
+### Sign in
 
 ```bash
 standcast login
 ```
 
-The CLI shows a code and opens GitHub in your browser. Enter the code and authorize Standcast. The CLI then prints "Signed in as" and your login.
+The CLI shows a code and opens GitHub in your browser. Enter the code and authorize Standcast. The CLI then prints "Signed in as" and your login. The credentials are saved in the same place where `/daily` saves them when it signs you in.
 
-Signing in also links you to your Slack user, so that the digest can mention you. If your admin connects Slack or changes `standcast.yml` after you sign in, run `standcast login` again. If your team uses Google Chat, also link your Google Chat user once: click **Link my account** under your team's digest in Google Chat, or mention the Standcast app in the team's space. If Standcast does not know your email, the app answers with a sign-in link. To get reminders by direct message, send the app a direct message once anyway: Google Chat lets the app message you only after that. See [Google Chat](/admin/google-chat#how-people-are-linked).
+Signing in also links your Slack and Linear users by your GitHub email, so that the digest can mention you. If your admin connects Slack after you signed in, you do not need to sign in again: Standcast links the people who already signed in. Google Chat is linked from the team's space, as described above.
 
-Check who you are and which organizations you can write dailies for:
+Check who you are, which organizations you can write dailies for and your links:
 
 ```bash
 standcast whoami
@@ -63,21 +96,9 @@ standcast whoami
 {"login":"alice","orgs":[{"installationId":12345678,"login":"acme"}]}
 ```
 
-## 3. Write your daily
+The output also has `links`, your links per organization.
 
-Pick the way that fits your tools:
-
-- **Claude Code:** install the plugin and run `/daily`. See [Claude Code skill](/members/claude-code).
-- **Cursor, Codex, Claude Desktop, VS Code or another MCP client:** add `standcast mcp` to your client and ask for your daily. See [MCP server](/members/mcp).
-- **Only the terminal:** use `standcast draft` and `standcast submit`. See [CLI](/members/cli).
-
-In every case, the flow is the same:
-
-1. Standcast builds a draft of yesterday from your GitHub activity since your last daily, plus your own Linear cards if your organization connected Linear.
-2. You fix yesterday, then write today, any blockers and, if you need something from someone, a support request.
-3. You see the final daily and confirm it. Nothing is sent before that.
-
-## 4. After you send it
+## After you send it
 
 - Your daily is stored for today's standup date. If you send again the same day, the new version replaces the old one.
 - On teams that post each daily (the default), your first send is posted to the team channel right away; a resend replaces the stored daily but is not posted again. Your blockers and support requests appear in the team's digest at `digest_at`. Teams with `chat.post_each_daily: false` post nothing when you send before the digest and show your latest version in the digest instead.

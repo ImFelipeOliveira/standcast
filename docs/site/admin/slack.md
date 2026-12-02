@@ -54,7 +54,7 @@ When Slack is connected, the setup page checks each team's channel and warns on 
 
 ## How people are mentioned
 
-The digest mentions each person with their Slack user when Standcast knows it, and shows `@` followed by their GitHub login as plain text otherwise. A person is linked to their Slack user when they sign in (with `standcast login` or on the setup page), if Slack is already connected and `standcast.yml` has a valid version:
+The digest mentions each person with their Slack user when Standcast knows it, and shows `@` followed by their GitHub login as plain text otherwise. A person is linked to their Slack user when they sign in (with `/daily`, `standcast login` or on the setup page), if Slack is already connected and `standcast.yml` has a valid version. When you connect Slack, Standcast also links every existing member right away, by the GitHub email it has stored, so people who signed in before Slack was connected do not need to sign in again:
 
 1. If `standcast.yml` has `members.<login>.slack`, that id is used.
 2. Otherwise, Standcast looks up the Slack user with the primary verified email of the person's GitHub account.
@@ -74,7 +74,7 @@ When a post fails, the setup page lists it under "Latest failed deliveries" with
 | `missing_scope` | The token lacks a permission Standcast needs. | An admin clicks **Reconnect Slack** and approves all permissions. |
 | `ratelimited` | Slack asked Standcast to slow down. | Nothing to do; it is retried. |
 | `no_chat_connection` | Slack is not connected for this installation. | An admin clicks **Connect Slack** on the setup page. |
-| `no_chat_identity` | A reminder or routed blocker could not be sent because the person, or the manager it fell back to, has no Slack user. The setup page shows their login. | Ask the person to run `standcast login` after Slack is connected, or add `members.<login>.slack` to `standcast.yml`. |
+| `no_chat_identity` | A reminder or routed blocker could not be sent because the person, or the manager it fell back to, has no Slack user. The setup page shows their login. | Check that the person's Slack email matches their GitHub email, ask them to sign in if they never did, or add `members.<login>.slack` to `standcast.yml`. |
 | `no_route_target` | A blocker was reported but there was no recipient at all, for example because the author is the team's only manager. | Add another manager to the team. |
 | `unsupported_provider` | The team's `chat.provider` is not one Standcast knows. | Use `slack` or `google-chat`. |
 | `worker_died` | The worker stopped three times while sending. | Contact support if it repeats. |

@@ -8,7 +8,7 @@ Reminders go only to people who have not sent the daily, at most once per day, a
 
 ## `no_chat_identity`
 
-Standcast has no Slack user for you, so it cannot send you a reminder or a routed blocker. The failed delivery shows on the setup page. Sign in again with `standcast login` after Slack was connected, or ask your admin to add `members.<your-login>.slack` to `standcast.yml`. See [My name shows as @login](#my-name-shows-as-login).
+Standcast has no Slack user for you, so it cannot send you a reminder or a routed blocker. The failed delivery shows on the setup page. Standcast links everyone who already signed in when Slack is connected, by their GitHub email, so check that your Slack email matches it, or ask your admin to add `members.<your-login>.slack` to `standcast.yml`. See [My name shows as @login](#my-name-shows-as-login).
 
 On Google Chat, Standcast has no Google Chat user for you. Click **Link my account** under your team digest, or ask your admin to add `members.<your-login>.google_chat`. Linking does not open a direct message, so send the Standcast app a direct message to receive reminders. See [Google Chat does not link me](#google-chat-does-not-link-me).
 
@@ -25,10 +25,10 @@ A blocker was reported but there was nobody to send it to at all. This happens, 
 
 ## My name shows as @login
 
-The digest shows `@` and your GitHub login, as plain text, when Standcast does not know your Slack user. Your Slack user is linked when you sign in, so check:
+The digest shows `@` and your GitHub login, as plain text, when Standcast does not know your Slack user. Your Slack user is linked when you sign in, and for everyone who already signed in when an admin connects Slack. Check:
 
-1. **You signed in after Slack was connected.** Run `standcast login` again.
-2. **`standcast.yml` had a valid version when you signed in.** If it was missing or had never been valid, run `standcast login` again after it is fixed.
+1. **You signed in to Standcast.** People who signed in before Slack was connected are linked when it is connected, and you do not need to sign in again. If you never signed in, run `/daily` in Claude Code or `standcast login`.
+2. **`standcast.yml` had a valid version.** If it was missing or had never been valid, ask your admin to fix it, then sign in again.
 3. **Your emails match.** Standcast looks up your Slack user by the primary verified email of your GitHub account. If your Slack account uses another email, ask your admin to add `members.<your-login>.slack` with your Slack member id to `standcast.yml` (see [Identity mapping](/admin/configuration#identity-mapping)). The mapping is used from the next digest on.
 
 ## The setup page shows a notice about a GitHub team
@@ -59,7 +59,7 @@ To end the web app in every browser at once (for example on a shared or lost com
 
 ## Slack stopped finding me
 
-When Slack answers `user_not_found` or `user_disabled` for a person, Standcast removes the stored Slack identity automatically, so it does not keep sending messages to the wrong place. Sign in again with `standcast login` to link your current Slack user.
+When Slack answers `user_not_found` or `user_disabled` for a person, Standcast removes the stored Slack identity automatically, so it does not keep sending messages to the wrong place. Sign in again with `/daily` or `standcast login` to link your current Slack user.
 
 ## The setup page says the Linear connection stopped working
 

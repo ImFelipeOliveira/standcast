@@ -1,18 +1,25 @@
 # Claude Code skill
 
-The Standcast plugin for Claude Code adds the `/daily` skill and registers the Standcast MCP server for you.
+The Standcast plugin for Claude Code adds the `/daily` skill and registers the Standcast MCP server for you. It signs you in from the conversation and tells you what is missing from your account.
 
 ## Install
 
-1. [Install the CLI and sign in](/members/getting-started). The plugin uses the `standcast` binary on your `PATH`; it does not install it.
-2. In Claude Code, add the marketplace and install the plugin:
+You need [Node.js](https://nodejs.org) 18 or later. You do not install the CLI first.
+
+In Claude Code, add the marketplace and install the plugin:
 
 ```text
 /plugin marketplace add ImFelipeOliveira/standcast
 /plugin install standcast@standcast
 ```
 
-3. Restart Claude Code so that it loads the skill and the MCP server.
+Nothing else to install and no restart. The plugin starts the MCP server with a `standcast` already installed on your machine if its version is at least the plugin's, and otherwise runs `npx -y standcast@<plugin version> mcp` from your home directory. The first run downloads the CLI and can take a moment. If the download is blocked (for example by a proxy) or Node.js is missing, the MCP server cannot start and `/daily` falls back to the CLI. See [Without Node.js or in other MCP clients](/members/getting-started#without-nodejs-or-in-other-mcp-clients).
+
+## Sign in and links
+
+The first time, `/daily` shows a GitHub link and a code, and your browser opens. Authorize Standcast; `/daily` waits for you and goes on. The credentials are saved in the same place as `standcast login`.
+
+`/daily` then lists the links your account is missing (Slack, Google Chat, Linear), one line each with what to do. It never blocks the daily. See [Write your first daily](/members/getting-started#_2-run-daily).
 
 ## Use
 
@@ -94,8 +101,8 @@ Claude:  Sent for 2026-10-28. It is posted to the backend channel.
 
 | Situation | What the skill does |
 | --- | --- |
-| `standcast` is not installed | Explains how to install the CLI, then stops. |
-| Not signed in, or the session expired | Asks you to run `standcast login`, then stops. |
+| The MCP server cannot start (no Node.js, or the `npx` download is blocked) | Uses the `standcast` CLI. If it is not installed, explains how to install it, then stops. |
+| Not signed in, or the session expired | Shows a GitHub link and a code, waits for you to authorize and goes on. With the CLI, asks you to run `standcast login`, then stops. |
 | More than one organization | Asks which one and retries with it. |
 | A suggestion was already decided | Tells you and moves on. |
 | The daily is invalid | Shows the issues, fixes them with you without changing their meaning, and asks for a new confirmation. |

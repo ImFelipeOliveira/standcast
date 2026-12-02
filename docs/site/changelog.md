@@ -10,6 +10,11 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- Members start in two steps: install the plugin, then run `/daily`. With Node.js installed, the Claude Code plugin starts the MCP server with an installed `standcast` of at least the plugin's version, or with `npx`, so there is no CLI to install and no restart. Without Node.js, `/daily` falls back to the CLI.
+- `/daily` signs you in inside the conversation (GitHub link and code) and lists the links you are missing (Slack, Google Chat, Linear), one line each, without blocking the daily. `standcast whoami` and the draft now include `links`, and the API has `GET /v1/me/links?org=`.
+- Connecting Slack now links every existing member by their stored GitHub email right away, so people who signed in before no longer need to sign in again.
+- The reminder points to the first-time guide, and the People tab now says that Google Chat is linked by clicking **Link my account** under the digest or by mentioning the app in the team's space.
+
 ### 0.20.0 — 2026-12-01
 
 - Production report for sales and support. Each team can turn on, in **Settings → Reports**, a weekly report of the pull requests that reached its production branch (default `main`), posted to a Slack channel or Google Chat space. The main message lists **New**, **Fixed** and, when something already reported was reverted, **Removed**; each item gets a thread reply with details. With a DeepSeek key set by an admin, items are rewritten for people who do not read code, without customer data or people's names; without one, the report uses the pull request titles. See [Production report](/admin/production-report).
