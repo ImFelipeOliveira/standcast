@@ -21,6 +21,23 @@ export type ReportItem = {
   ticket?: string;
 };
 
+export type ReportEnvironment = 'staging' | 'production';
+export type ReportEnvironments = 'production' | 'staging' | 'both';
+export type ReportFrequency = 'daily' | 'weekly';
+
+export function reportBranches(report: {
+  environments: ReportEnvironments;
+  productionBranch: string;
+  stagingBranch: string | null;
+}): { environment: ReportEnvironment; branch: string }[] {
+  const out: { environment: ReportEnvironment; branch: string }[] = [];
+  if (report.environments !== 'production' && report.stagingBranch)
+    out.push({ environment: 'staging', branch: report.stagingBranch });
+  if (report.environments !== 'staging')
+    out.push({ environment: 'production', branch: report.productionBranch });
+  return out;
+}
+
 export const REPORT_MESSAGE_BUDGET = 2800;
 
 const KINDS: ReportItemKind[] = ['new', 'fixed', 'removed'];

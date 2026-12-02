@@ -88,6 +88,9 @@ const enableReport = (over: { enabled?: boolean; teamName?: string; channel?: st
       weekday: 'fri',
       time: '09:00',
       productionBranch: 'main',
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
     },
     CUTOFF,
   );

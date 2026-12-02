@@ -13,6 +13,9 @@ const report = {
   weekday: 'fri',
   time: '17:00',
   productionBranch: 'main',
+  frequency: 'weekly',
+  environments: 'production',
+  stagingBranch: null,
 } as const;
 
 const admin: ReportSettings = {

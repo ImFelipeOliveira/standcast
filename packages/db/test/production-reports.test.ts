@@ -9,12 +9,14 @@ import {
   listProductionPullRequests,
   listProductionReportsSince,
   markLlmKeyRejected,
+  pullRequestsOnBranch,
   recordProductionPullRequests,
   saveProductionReport,
   upsertInstallation,
   upsertLlmSettings,
   upsertTeamReport,
 } from '../src';
+import { teamReports } from '../src/schema';
 import { db, useCleanDb } from './setup';
 
 useCleanDb();
@@ -36,6 +38,9 @@ const teamInput = (over: Partial<Parameters<typeof upsertTeamReport>[1]> = {}) =
   weekday: 'fri' as const,
   time: '09:00',
   productionBranch: 'main',
+  frequency: 'weekly' as const,
+  environments: 'production' as const,
+  stagingBranch: null,
   ...over,
 });
 
@@ -119,6 +124,89 @@ describe('production report repo', () => {
       T0,
     );
     expect((await listProductionBranches(db, INST)).sort()).toEqual(['main', 'release']);
+  });
+
+  test('a team report keeps weekly production defaults and stores frequency, environments and staging branch', async () => {
+    await seed();
+    await db.insert(teamReports).values({
+      installationId: INST,
+      teamName: 'core',
+      enabled: true,
+      channel: '#c',
+      weekday: 'fri',
+      time: '09:00',
+      cutoffAt: T0,
+    });
+    expect(await getTeamReport(db, INST, 'core')).toMatchObject({
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
+    });
+    const saved = await upsertTeamReport(
+      db,
+      {
+        ...teamInput({ teamName: 'core' }),
+        frequency: 'daily',
+        environments: 'both',
+        stagingBranch: 'homolog',
+      },
+      T1,
+    );
+    expect(saved).toMatchObject({
+      frequency: 'daily',
+      environments: 'both',
+      stagingBranch: 'homolog',
+    });
+    expect(await getTeamReport(db, INST, 'core')).toMatchObject({
+      frequency: 'daily',
+      environments: 'both',
+      stagingBranch: 'homolog',
+    });
+  });
+
+  test('recorded branches include the staging branch of reports that cover staging', async () => {
+    await seed();
+    await upsertTeamReport(
+      db,
+      teamInput({ teamName: 'A', environments: 'both', stagingBranch: 'homolog' }),
+      T0,
+    );
+    await upsertTeamReport(
+      db,
+      teamInput({
+        teamName: 'B',
+        environments: 'staging',
+        stagingBranch: 'qa',
+        enabled: false,
+      }),
+      T0,
+    );
+    expect((await listProductionBranches(db, INST)).sort()).toEqual(['homolog', 'main']);
+  });
+
+  test('pullRequestsOnBranch finds rows up to upTo with no lower bound', async () => {
+    await seed();
+    const T2 = new Date('2026-11-15T10:00:00Z');
+    await recordProductionPullRequests(db, INST, [
+      { ...pr(1, T0), repository: 'api', recordedAt: T0 },
+      { ...pr(2, T2), repository: 'api', recordedAt: T2 },
+    ]);
+    expect(
+      await pullRequestsOnBranch(db, {
+        installationId: INST,
+        branch: 'main',
+        upTo: T1,
+        numbers: [1, 2, 3],
+      }),
+    ).toEqual([{ repository: 'api', number: 1 }]);
+    expect(
+      await pullRequestsOnBranch(db, {
+        installationId: INST,
+        branch: 'main',
+        upTo: T2,
+        numbers: [],
+      }),
+    ).toEqual([]);
   });
 
   test('recording the same pull request twice keeps the first reached_at', async () => {

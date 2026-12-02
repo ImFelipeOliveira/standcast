@@ -57,6 +57,9 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
     weekday: form.weekday,
     time: form.time,
     productionBranch: form.productionBranch.trim(),
+    frequency: form.frequency,
+    environments: form.environments,
+    stagingBranch: form.stagingBranch,
   };
 }
 
@@ -251,6 +254,9 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
       weekday: 'mon',
       time: '09:00',
       productionBranch: 'main',
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
     },
   );
   const [result, setResult] = useState<Channel | null>(null);

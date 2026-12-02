@@ -48,6 +48,9 @@ const input = {
   weekday: 'fri' as const,
   time: '16:00',
   productionBranch: 'main',
+  frequency: 'weekly' as const,
+  environments: 'production' as const,
+  stagingBranch: null,
 };
 
 describe('getReportSettings', () => {
@@ -88,6 +91,9 @@ describe('saveTeamReport', () => {
       weekday: 'fri',
       time: '16:00',
       productionBranch: 'main',
+      frequency: 'weekly' as const,
+      environments: 'production' as const,
+      stagingBranch: null,
     });
     const plain = await setup({ login: 'Bob' });
     expect(await codeOf(saveTeamReport(plain.deps, plain.isMember, plain.member, input))).toBe(

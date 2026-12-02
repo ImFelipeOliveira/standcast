@@ -6,6 +6,7 @@ import {
   REPORT_MESSAGE_BUDGET,
   type ReportItem,
   type ReportItemKind,
+  reportBranches,
 } from '../src/production-report';
 
 describe('buildProductionReport', () => {
@@ -166,4 +167,21 @@ describe('buildProductionReportItem', () => {
     expect(text).not.toContain('What changes');
     expect(text).not.toContain('Ticket');
   });
+});
+
+test('reportBranches lists staging first and only the configured environments', () => {
+  const base = { productionBranch: 'main', stagingBranch: 'homolog' };
+  expect(reportBranches({ ...base, environments: 'production' })).toEqual([
+    { environment: 'production', branch: 'main' },
+  ]);
+  expect(reportBranches({ ...base, environments: 'staging' })).toEqual([
+    { environment: 'staging', branch: 'homolog' },
+  ]);
+  expect(reportBranches({ ...base, environments: 'both' })).toEqual([
+    { environment: 'staging', branch: 'homolog' },
+    { environment: 'production', branch: 'main' },
+  ]);
+  expect(reportBranches({ ...base, stagingBranch: null, environments: 'both' })).toEqual([
+    { environment: 'production', branch: 'main' },
+  ]);
 });

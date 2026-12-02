@@ -80,8 +80,26 @@ const invalid = (message: string) => new DomainError('invalid_request', message)
 
 function reportView(row: TeamReportRow | undefined | null): TeamReportView['report'] {
   if (!row) return null;
-  const { enabled, channel, weekday, time, productionBranch } = row;
-  return { enabled, channel, weekday, time, productionBranch };
+  const {
+    enabled,
+    channel,
+    weekday,
+    time,
+    productionBranch,
+    frequency,
+    environments,
+    stagingBranch,
+  } = row;
+  return {
+    enabled,
+    channel,
+    weekday,
+    time,
+    productionBranch,
+    frequency,
+    environments,
+    stagingBranch,
+  };
 }
 
 async function llmView(deps: Deps, installationId: number): Promise<LlmSettingsView> {
@@ -217,6 +235,9 @@ export async function saveTeamReport(
       weekday: input.weekday,
       time: input.time,
       productionBranch: input.productionBranch,
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
     },
     deps.now(),
   );
