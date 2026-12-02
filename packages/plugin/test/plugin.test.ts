@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const pluginRoot = join(import.meta.dir, '..');
@@ -31,9 +31,15 @@ describe('plugin manifests', () => {
     expect(plugin.author.name).toBe('Felipe Oliveira');
   });
 
-  test('mcp server declaration runs standcast mcp', () => {
+  test('mcp server declaration runs the launcher', () => {
     const mcp = readJson(join(pluginRoot, '.mcp.json'));
-    expect(mcp.mcpServers.standcast).toEqual({ command: 'standcast', args: ['mcp'] });
+    expect(mcp.mcpServers.standcast).toEqual({
+      command: 'node',
+      args: [`\${CLAUDE_PLUGIN_ROOT}/bin/standcast-mcp.js`],
+    });
+    const launcher = join(pluginRoot, 'bin', 'standcast-mcp.js');
+    expect(existsSync(launcher)).toBe(true);
+    expect(statSync(launcher).mode & 0o111).not.toBe(0);
   });
 
   test('marketplace.json lists the plugin by the same name', () => {
