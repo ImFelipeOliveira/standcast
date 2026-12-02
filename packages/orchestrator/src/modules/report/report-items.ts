@@ -12,7 +12,6 @@ const INTERNAL = /^(chore|ci|build|test|docs|style|refactor)(\([^)]*\))?!?:/i;
 const CARD_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b/g;
 const LINEAR_URL = /https?:\/\/linear\.app\/\S+/g;
 const REVERT = /^Reverts\s+([\w.-]+)\/([\w.-]+)#(\d+)/m;
-// Bounded (RFC 5321 lengths) so a long run without `@` costs linear time, not quadratic.
 const EMAIL = /[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{1,63}/g;
 const MENTION = /(^|[\s(,"'[])@[A-Za-z0-9][A-Za-z0-9-]*/g;
 const DIGIT_RUN = /\d{4}-\d{2}-\d{2}(?!\d)|\+?\(?\d(?:(?!\d{4}-\d{2}-\d{2})[\d\s.\-()])*/g;
@@ -32,10 +31,8 @@ export function isInternal(title: string, author: string): boolean {
   return INTERNAL.test(title) || author.endsWith('[bot]');
 }
 
-// A card from a Linear URL keeps its workspace, so a card of another workspace is not read as ours.
 export type CardRef = { identifier: string; workspace?: string };
 
-// A loop instead of /[...]+$/, which retries from every position and is quadratic on long runs.
 export function trimEnd(text: string, char: RegExp): string {
   let end = text.length;
   while (end > 0 && char.test(text.charAt(end - 1))) end--;

@@ -111,7 +111,6 @@ async function teamMembers(deps: WorkerDeps, ctx: Context): Promise<Set<string>>
     ctx.config,
     team,
   );
-  // Partial teams are used as in the digest (the setup page lists them); the log says whose pull requests may be missing.
   if (missing.length > 0 || truncated.length > 0) {
     logError('production report team members incomplete', new Error('team members incomplete'), {
       team: team.name,
@@ -138,8 +137,6 @@ async function windowPullRequests(
       upTo: ctx.windowEnd,
     })
   ).filter((row) => isMember(row) || row.isRevert);
-  // A pull request already in production (in this window or before, as after a back-merge) is not listed under staging.
-  // A staging branch that is also the production branch has nothing to subtract: its rows are the candidates.
   const live =
     environment === 'staging' && branch !== report.productionBranch
       ? await pullRequestsOnBranch(deps.db, {
@@ -156,7 +153,6 @@ async function windowPullRequests(
   if (rows.length === 0) return found;
   const octokit = await deps.github.installationOctokit(installation.id);
   for (const row of rows) {
-    // a failure other than 404 fails the report so the job retries it, before anything is saved
     const text = await deps.githubProduction.getPullRequestText(
       octokit,
       installation.accountLogin,
@@ -178,7 +174,6 @@ async function applyReverts(
 ): Promise<{ kept: ItemPullRequest[]; removed: ReportItem[] }> {
   const pulls = [...team, ...outsideReverts];
   const since = new Date(ctx.windowEnd.getTime() - REPORT_LOOKBACK_DAYS * DAY_MS);
-  // Removed means gone from production, so a staging revert only cancels pull requests in its own window.
   const earlier =
     environment === 'production'
       ? (await listProductionReportsSince(deps.db, ctx.installation.id, ctx.team.name, since))
@@ -278,7 +273,6 @@ async function describeAll(
 async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionReportRow> {
   const members = await teamMembers(deps, ctx);
   const items: ReportItem[] = [];
-  // reportBranches lists staging first, which is the stored order.
   for (const branch of reportBranches(ctx.report)) {
     const pulls = await windowPullRequests(deps, ctx, members, branch);
     const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
@@ -355,7 +349,6 @@ export async function sendProductionReport(
       await completeDelivery(deps.db, key, claim.token, null);
       return;
     }
-    // A retry renders with the environments its items were built under, not today's settings.
     const envs = new Set(stored.items.map((i) => i.environment ?? 'production'));
     const environments =
       report.environments === 'both' || envs.size > 1 ? 'both' : ([...envs][0] ?? 'production');

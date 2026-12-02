@@ -262,7 +262,6 @@ export async function saveTeamReport(
     channel = 'not_linked';
   } else {
     const chat = await deps.chatFor(input.installationId, provider);
-    // the report is already saved: a failed check must not read as a failed save
     channel = chat
       ? await guarded<ChannelCheck | 'unknown'>(
           chat.checkChannel(input.channel),

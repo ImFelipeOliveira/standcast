@@ -110,7 +110,6 @@ export function buildProductionReport(input: {
   const fits = (heading: string, sections: Section[]): boolean =>
     toPlainText(render(heading, sections)).length <= REPORT_MESSAGE_BUDGET;
 
-  // An item too long for a message of its own loses its links (its reply keeps them), then title text.
   const fitted = (heading: string, base: Omit<Section, 'lines'>, item: ReportItem): Inline[] => {
     const alone = (l: Inline[]): Section[] => [{ ...base, lines: [l] }];
     if (fits(heading, alone(line(item)))) return line(item);

@@ -102,7 +102,6 @@ class LinearTracker implements ProjectTracker {
     } catch (error) {
       logError('linear card text failed', error, { installationId: String(this.installationId) });
       if (error instanceof LinearAuthError) await this.invalidateQuietly();
-      // only auth and forbidden or invalid input are final; anything else can succeed later, so the report job retries
       const final =
         error instanceof LinearAuthError ||
         (error instanceof LinearGraphqlError && FINAL_GRAPHQL_CODES.has(error.code ?? ''));

@@ -341,7 +341,6 @@ export async function resolveMemberTeams(
   return config.teams.map((team) => ({ ...team, memberLogins: memberLogins(team, lookups) }));
 }
 
-// One team's members plus the team references read only in part, for a caller that must report them.
 export async function resolveTeamMembership(
   deps: ResolveDeps,
   installationId: number,

@@ -697,7 +697,6 @@ teams:
 
   test('a retried report renders with the environments it was built with', async () => {
     const { deps, posted } = await setup([], { report: { environments: 'production' } });
-    // Built while the team was on both, the post failed, then the admin switched to production.
     await saveProductionReport(db, INST, {
       teamName: 'Alpha',
       date: DATE,
@@ -745,7 +744,6 @@ teams:
     } finally {
       spy.mockRestore();
     }
-    // Team lookups are cached, so the incomplete-team log (one per resolution) is what counts them.
     const incomplete = logged.filter((l) => l[0] === 'production report team members incomplete');
     expect(incomplete).toHaveLength(1);
     expect((await storedItems()).map((i) => i.environment)).toEqual(['staging', 'production']);

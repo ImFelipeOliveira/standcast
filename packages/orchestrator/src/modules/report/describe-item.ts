@@ -77,7 +77,6 @@ function sourceText({ pullRequests, card }: ItemSource, bodyMax = BODY_MAX): str
   return parts.join('\n\n');
 }
 
-// `+` is a space in a query, so `55+11+9999+8888` is one digit run.
 const contactFree = (part: string): boolean => {
   const decoded = decodeURIComponent(part).replaceAll('+', ' ');
   return stripContacts(decoded) === decoded;
@@ -132,7 +131,6 @@ export async function describeItem(
   const raw = rawItem(source);
   if (!model) return raw;
   const data = sourceText(source).slice(0, MAX_SOURCE_CHARS);
-  // tickets are matched against the uncut source, so a URL cut short for the model is not taken for another
   const whole = sourceText(source, Number.POSITIVE_INFINITY);
   let answer: string;
   try {
@@ -150,7 +148,6 @@ export async function describeItem(
   try {
     parsed = answerSchema.parse(JSON.parse(answer));
   } catch (error) {
-    // name only: the message of a parse or schema error quotes the model output
     logError('production report model reply invalid', { name: errorFields(error).name });
     return raw;
   }

@@ -271,7 +271,6 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
   );
   const [result, setResult] = useState<Channel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // After a save attempt the branch check runs live, so the message clears as soon as it is fixed.
   const [checked, setChecked] = useState(false);
   const branchProblem = checked ? teamReportProblem(form) : null;
   const patch = (next: Partial<TeamReportInput>) => setForm((current) => ({ ...current, ...next }));

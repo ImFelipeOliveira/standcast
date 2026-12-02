@@ -94,7 +94,6 @@ export async function deleteLlmSettings(db: Db, installationId: number): Promise
   return rows.length > 0;
 }
 
-// Only while keyCiphertext is still stored: a key saved since then is not the one that failed.
 export async function markLlmKeyRejected(
   db: Db,
   installationId: number,
@@ -221,7 +220,6 @@ export async function listProductionBranches(db: Db, installationId: number): Pr
     })
     .from(teamReports)
     .where(and(eq(teamReports.installationId, installationId), eq(teamReports.enabled, true)));
-  // The production branch is always recorded, so staging can subtract what is already live.
   return [
     ...new Set(
       rows.flatMap((r) => [r.productionBranch, ...reportBranches(r).map((b) => b.branch)]),
@@ -259,8 +257,6 @@ const pullRequestColumns = {
   recordedAt: productionPullRequests.recordedAt,
 };
 
-// recorded_at is the transaction start. A report reads rows recorded up to its settle window (60 s)
-// before now and then moves its cutoff past them, so a recording must commit well inside that window.
 export const RECORD_STATEMENT_TIMEOUT_MS = 30_000;
 
 export async function recordProductionPullRequests(
@@ -299,7 +295,6 @@ export async function listProductionPullRequests(
     .orderBy(asc(productionPullRequests.reachedAt), asc(productionPullRequests.number));
 }
 
-// No lower bound: a pull request recorded before the last cutoff can still be a report's subject.
 export async function pullRequestsOnBranch(
   db: Db,
   input: { installationId: number; branch: string; upTo: Date; numbers: number[] },
