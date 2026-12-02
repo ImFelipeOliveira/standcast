@@ -4,7 +4,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createQueryClient, reportSettingsQuery } from '../../api/queries';
 import { applyLang } from '../../i18n';
-import { ChannelWarning, llmBody, ReportsTab, teamReportBody } from './ReportsTab';
+import {
+  ChannelWarning,
+  llmBody,
+  ReportsTab,
+  teamReportBody,
+  teamReportProblem,
+} from './ReportsTab';
 import { tabsFor } from './SettingsTabs';
 
 const report = {
@@ -124,6 +130,18 @@ describe('reports tab', () => {
     expect(
       teamReportBody({ ...form, environments: 'staging', stagingBranch: '  ' }).stagingBranch,
     ).toBeNull();
+  });
+
+  test('both with the same trimmed staging and production branch is caught before saving', () => {
+    const both = { ...report, environments: 'both' } as const;
+    expect(teamReportProblem({ ...both, stagingBranch: ' main ' })).toBe(
+      'report.team.stagingBranchSame',
+    );
+    expect(teamReportProblem({ ...both, stagingBranch: 'homolog' })).toBeNull();
+    expect(
+      teamReportProblem({ ...both, environments: 'staging', stagingBranch: 'main' }),
+    ).toBeNull();
+    expect(teamReportProblem({ ...both, stagingBranch: null })).toBeNull();
   });
 
   test('the weekday shows only for weekly and the staging branch only when staging is included', () => {

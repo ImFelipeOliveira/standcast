@@ -66,6 +66,13 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
   };
 }
 
+export function teamReportProblem(form: TeamReportInput): MessageKey | null {
+  const { environments, stagingBranch, productionBranch } = teamReportBody(form);
+  return environments === 'both' && stagingBranch === productionBranch
+    ? 'report.team.stagingBranchSame'
+    : null;
+}
+
 export function ChannelWarning({
   team,
   provider,
@@ -264,12 +271,20 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
   );
   const [result, setResult] = useState<Channel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // After a save attempt the branch check runs live, so the message clears as soon as it is fixed.
+  const [checked, setChecked] = useState(false);
+  const branchProblem = checked ? teamReportProblem(form) : null;
   const patch = (next: Partial<TeamReportInput>) => setForm((current) => ({ ...current, ...next }));
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setProblem(null);
     setResult(null);
+    setChecked(true);
+    if (teamReportProblem(form)) {
+      document.getElementById(`${id}-staging-branch`)?.focus();
+      return;
+    }
     try {
       const saved = await save.mutateAsync(teamReportBody(form));
       setResult(saved.channel);
@@ -389,7 +404,14 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
               required
               maxLength={200}
               autoComplete="off"
+              aria-describedby={branchProblem ? `${id}-staging-problem` : undefined}
+              aria-invalid={branchProblem ? true : undefined}
             />
+            {branchProblem ? (
+              <p id={`${id}-staging-problem`} role="alert" className="m-0 text-[13px] text-bad-ink">
+                {t(branchProblem)}
+              </p>
+            ) : null}
           </div>
         ) : null}
         {form.environments !== 'staging' ? (

@@ -630,6 +630,8 @@ export const ptBR = {
   'report.environments.staging': 'Homologação',
   'report.environments.both': 'Homologação e produção',
   'report.team.stagingBranch': 'Branch de homologação',
+  'report.team.stagingBranchSame':
+    'A branch de homologação precisa ser diferente da branch de produção.',
   'report.team.save': 'Salvar',
   'report.team.remove': 'Remover report',
   'report.team.removeTitle': 'Remover o report de {team}?',
