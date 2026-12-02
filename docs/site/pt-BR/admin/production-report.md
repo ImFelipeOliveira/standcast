@@ -9,9 +9,9 @@ O texto é reescrito pelo DeepSeek para quem não lê código. Para isso você p
 Cada time tem uma branch de produção, `main` por padrão. Quando um push chega a essa branch, o Standcast registra os pull requests por trás dele e o momento em que o push chegou ao Standcast. Esse momento é a data de **Em produção desde** do relatório.
 
 - Só entram os pushes que chegarem depois de você ligar o relatório. Nada de antes é reportado.
-- Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito, mas só depois que o relatório passa a cobrir a homologação.
+- A branch de produção é sempre registrada, mesmo quando o relatório cobre só homologação. Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito, mas só depois que o relatório passa a cobrir a homologação. Quando o relatório de outro time já registra essa branch, os pushes dela na janela deste relatório entram.
 - Um pull request que já chegou à produção, na janela deste relatório ou antes dela, não aparece em homologação. Isso inclui o merge da `main` de volta na branch de homologação.
-- Um pull request mergeado na `dev` não aparece no relatório até chegar à branch de produção.
+- Um pull request mergeado na `dev` não aparece no relatório até chegar a uma branch que o relatório cobre.
 - Cada relatório cobre o período desde o relatório anterior até 60 segundos antes da execução, para não perder um push que ainda está sendo registrado. Trocar a frequência não perde nada. Remover um ambiente descarta os pull requests desse ambiente registrados desde o último relatório.
 - Só entram pull requests de membros do time. Times do GitHub contam. Quando o Standcast não consegue ler um time do GitHub por inteiro (não foi encontrado ou é grande demais), o relatório usa os membros que conseguiu ler, e as Configurações mostram esse time.
 - Reverts feitos por pessoas de fora do time, como quem está de plantão, também contam: o item do time que eles revertem sai do relatório, ou vai para **Retirado do ar** quando já foi reportado. Os outros pull requests dessas pessoas não entram.
@@ -68,7 +68,7 @@ A mensagem principal é uma lista curta, uma linha por item, com links para o pu
 
 Com os dois ambientes, a mensagem tem primeiro um bloco de homologação ("Em homologação"), depois um divisor e um bloco de produção ("Em produção"). Cada bloco tem suas próprias seções de Novidades, Correções e Retirado do ar. Um bloco sem itens fica de fora. Na resposta da thread, um item de homologação diz "Em homologação desde".
 
-Todo item tem título, a data de **Em produção desde** e os links. Um detalhe fica de fora quando o pull request e o card não o dizem.
+Todo item tem título, a data de **Em produção desde** (**Em homologação desde** nos itens de homologação) e os links. Um detalhe fica de fora quando o pull request e o card não o dizem.
 
 - Pull requests que ligam ao mesmo card do Linear viram um item só.
 - O revert de algo já reportado vai em **Retirado do ar**.

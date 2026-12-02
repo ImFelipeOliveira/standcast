@@ -9,9 +9,9 @@ The text is rewritten by DeepSeek for people who do not read code. You need a De
 Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time is the **Live since** date in the report.
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
-- When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging.
+- The production branch is always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging. When another team's report already records that branch, its pushes in this report's window are included.
 - A pull request that already reached production, in this report's window or before it, is not listed under staging. This includes merging `main` back into the staging branch.
-- A pull request merged into `dev` is not in the report until it reaches the production branch.
+- A pull request merged into `dev` is not in the report until it reaches a branch the report covers.
 - A report covers the time since the previous report, up to 60 seconds before it runs, so a push still being recorded is not missed. Switching frequency loses nothing. Removing an environment drops that environment's pull requests recorded since the last report.
 - Only pull requests by members of the team are listed. GitHub teams count. When Standcast cannot read a GitHub team in full (it was not found or is too large), the report uses the members it could read, and Settings shows that team.
 - Reverts by people outside the team, such as whoever is on call, are also considered: the team item they revert drops out of the report, or goes under **Removed** when it was already reported. Their other pull requests are not listed.
@@ -68,7 +68,7 @@ The main message is a short list, one line per item, with links to the pull requ
 
 With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out. In the thread reply, a staging item says "In staging since".
 
-Every item has a title, the **Live since** date and its links. A detail is left out when the pull request and the card do not say it.
+Every item has a title, the **Live since** date (**In staging since** for staging items) and its links. A detail is left out when the pull request and the card do not say it.
 
 - Pull requests that link the same Linear card are one item.
 - A revert of something already reported goes under **Removed**.
