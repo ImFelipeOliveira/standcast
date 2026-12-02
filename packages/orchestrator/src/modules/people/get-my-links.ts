@@ -5,6 +5,7 @@ import {
   operationalConfig,
 } from '@standcast/db';
 import type { Deps } from '../../deps';
+import { logError } from '../../log-error';
 import { resolveTeams } from '../../teams';
 import { authorizeInstallation } from '../access/authorize-installation';
 import { findMemberOrg, type MembershipCheck } from '../access/org-context';
@@ -33,7 +34,11 @@ async function lookUpLinearInline(
   });
   try {
     await Promise.race([
-      linkTrackerIdentity(deps, installationId, memberId).catch(() => undefined),
+      linkTrackerIdentity(deps, installationId, memberId).catch((error: unknown) => {
+        logError('inline linear lookup failed', error, {
+          installationId: String(installationId),
+        });
+      }),
       timeout,
     ]);
   } finally {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { saveConnection, setIdentity, setMemberInstallations } from '@standcast/db';
 import { db, useCleanDb } from '../../../db/test/setup';
 import { createMembershipCheck, type DomainError, getMyLinks } from '../../src';
@@ -86,6 +86,23 @@ describe('getMyLinks', () => {
     expect((await mine(deps, member, 20)).tracker).toEqual([
       { provider: 'linear', status: 'missing', source: null },
     ]);
+  });
+
+  test('a failing Linear lookup is logged and reports missing', async () => {
+    await seedOrg(withLinear());
+    await connectLinear();
+    const member = await linkedMember();
+    const { deps, linear } = fakeDeps();
+    linear.state.graphqlStatus = 429;
+    const spy = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await mine(deps, member)).tracker).toEqual([
+        { provider: 'linear', status: 'missing', source: null },
+      ]);
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test('a non-member of the org is forbidden', async () => {
