@@ -36,7 +36,7 @@ export function resolveOrg(ctx: Ctx, credentials: Credentials): string {
   if (ctx.flags.org) return ctx.flags.org;
   const [only, ...rest] = credentials.orgs;
   if (only && rest.length === 0) return only.login;
-  if (!only) throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.noOrgs'));
+  if (!only) throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.noOrgs'), 'no_organization');
   const orgs = credentials.orgs.map((org) => org.login).join(', ');
   throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.ambiguousOrg', { orgs }));
 }

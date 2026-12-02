@@ -29,6 +29,8 @@ export type Org = { installationId: number; login: string };
 export type Meta = { githubClientId: string; supportEmail: string };
 export type Session = { token: string; login: string; orgs: Org[] };
 
+const LINKS_TIMEOUT_MS = 4000;
+
 async function request<T>(
   apiUrl: string,
   path: string,
@@ -37,6 +39,7 @@ async function request<T>(
     token?: string;
     body?: unknown;
     headers?: Record<string, string>;
+    timeoutMs?: number;
   } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
@@ -47,6 +50,7 @@ async function request<T>(
     response = await fetch(`${apiUrl.replace(/\/+$/, '')}${path}`, {
       method: options.method ?? 'GET',
       redirect: 'error',
+      signal: options.timeoutMs === undefined ? undefined : AbortSignal.timeout(options.timeoutMs),
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
@@ -82,7 +86,10 @@ export type MyLinks = {
 };
 
 export const getMyLinks = (apiUrl: string, token: string, org: string) =>
-  request<MyLinks>(apiUrl, `/v1/me/links?org=${encodeURIComponent(org)}`, { token });
+  request<MyLinks>(apiUrl, `/v1/me/links?org=${encodeURIComponent(org)}`, {
+    token,
+    timeoutMs: LINKS_TIMEOUT_MS,
+  });
 
 export const postDaily = (
   apiUrl: string,

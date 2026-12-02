@@ -191,9 +191,13 @@ function toolError(error: unknown): CallToolResult {
   });
   if (error instanceof ToolError) return failure(error.code, error.message);
   if (error instanceof ExitError) {
-    return failure(EXIT_CODES[error.exitCode] ?? 'cli_error', error.message);
+    return failure(error.code ?? EXIT_CODES[error.exitCode] ?? 'cli_error', error.message);
   }
-  if (error instanceof ApiError) return failure(error.code, error.message);
+  if (error instanceof ApiError) {
+    return error.status === 401
+      ? failure('not_logged_in', error.message)
+      : failure(error.code, error.message);
+  }
   if (error instanceof NetworkError) {
     return failure('network_error', `could not reach ${stripUnsafeChars(error.url)}`);
   }

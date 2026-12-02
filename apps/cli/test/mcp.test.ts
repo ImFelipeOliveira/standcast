@@ -123,7 +123,10 @@ function fakeApi(overrides: Record<string, unknown> = {}) {
         confirmation: req.headers.get('x-standcast-confirmation'),
         body: await req.text(),
       });
-      if (url.pathname in overrides) return Response.json(overrides[url.pathname]);
+      if (url.pathname in overrides) {
+        const override = overrides[url.pathname];
+        return override instanceof Response ? override : Response.json(override);
+      }
       if (url.pathname === '/v1/today') {
         return Response.json({ org: 'acme', date: '2026-10-29', teams: ['backend'] });
       }
@@ -593,6 +596,25 @@ describe('mcp server', () => {
     });
     expect(chosen.isError).toBeFalsy();
     expect(api.seen.map((s) => s.path)).toEqual(['/v1/draft?org=beta']);
+  });
+
+  test('a rejected session is not_logged_in so the sign-in can start', async () => {
+    const rejected = Response.json(
+      { error: { code: 'unauthorized', message: 'missing or invalid session' } },
+      { status: 401 },
+    );
+    const { client } = await loggedIn(ORGS, undefined, { '/v1/draft': rejected });
+    const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('not_logged_in');
+  });
+
+  test('an account with no organization is no_organization in any language', async () => {
+    const { client, api } = await loggedIn([], undefined, {}, { LANG: 'pt_BR.UTF-8' });
+    const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('no_organization');
+    expect(api.seen).toEqual([]);
   });
 
   test('submit requires confirmation', async () => {
