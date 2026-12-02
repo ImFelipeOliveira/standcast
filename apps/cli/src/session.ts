@@ -1,5 +1,5 @@
 import { stripUnsafeChars, t } from '@standcast/core';
-import { DEFAULT_API_URL } from './api';
+import { DEFAULT_API_URL, getMyLinks, type MyLinks } from './api';
 import { type Credentials, readCredentials } from './credentials';
 import { type Ctx, EXIT, ExitError } from './io';
 import { assertSafeUrl } from './url';
@@ -39,4 +39,19 @@ export function resolveOrg(ctx: Ctx, credentials: Credentials): string {
   if (!only) throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.noOrgs'));
   const orgs = credentials.orgs.map((org) => org.login).join(', ');
   throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.ambiguousOrg', { orgs }));
+}
+
+export async function linksPerOrg(
+  credentials: Credentials,
+): Promise<{ org: string; links: MyLinks }[] | undefined> {
+  try {
+    return await Promise.all(
+      credentials.orgs.map(async ({ login }) => ({
+        org: login,
+        links: await getMyLinks(credentials.apiUrl, credentials.token, login),
+      })),
+    );
+  } catch {
+    return undefined;
+  }
 }

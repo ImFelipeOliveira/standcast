@@ -25,6 +25,13 @@ afterEach(async () => {
   for (const server of servers.splice(0)) server.stop(true);
 });
 
+const MY_LINKS = {
+  login: 'alice',
+  teams: ['backend'],
+  email: null,
+  chat: [{ provider: 'slack', status: 'linked', source: 'identity' }],
+  tracker: [],
+};
 const DRAFT = {
   org: 'acme',
   date: '2026-10-28',
@@ -121,6 +128,7 @@ function fakeApi(overrides: Record<string, unknown> = {}) {
         return Response.json({ org: 'acme', date: '2026-10-29', teams: ['backend'] });
       }
       if (url.pathname === '/v1/draft') return Response.json(DRAFT);
+      if (url.pathname === '/v1/me/links') return Response.json(MY_LINKS);
       if (url.pathname === `/v1/suggestions/${SUGGESTION_ID}/decision`) {
         return new Response(null, { status: 204 });
       }
@@ -319,7 +327,11 @@ describe('mcp server', () => {
     const { client } = await loggedIn();
     const result = await client.callTool({ name: 'standcast_whoami', arguments: {} });
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual({ login: 'alice', orgs: ORGS });
+    expect(result.structuredContent).toEqual({
+      login: 'alice',
+      orgs: ORGS,
+      links: ORGS.map((o) => ({ org: o.login, links: MY_LINKS })),
+    });
   });
 
   test('draft passthrough', async () => {

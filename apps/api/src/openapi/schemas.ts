@@ -245,6 +245,14 @@ export const AwayCancelSchema = z
   })
   .openapi('AwayCancel');
 
+export const MY_LINKS_EXAMPLE = {
+  login: 'ana',
+  teams: ['Alpha'],
+  email: 'ana@acme.com',
+  chat: [{ provider: 'slack' as const, status: 'linked' as const, source: 'identity' as const }],
+  tracker: [{ provider: 'linear' as const, status: 'missing' as const, source: null }],
+};
+
 export const DRAFT_EXAMPLE = {
   org: 'acme',
   date: '2026-10-28',
@@ -305,7 +313,33 @@ export const DRAFT_EXAMPLE = {
     truncated: false,
   },
   warnings: [{ source: 'github_pending' as const, code: 'rate_limited' }],
+  links: MY_LINKS_EXAMPLE,
 };
+
+const LinkStatusSchema = z.enum(['linked', 'missing']);
+const LinkSourceSchema = z.enum(['identity', 'config']).nullable();
+
+export const MyLinksSchema = z
+  .object({
+    login: z.string(),
+    teams: z.array(z.string()),
+    email: z.string().nullable(),
+    chat: z.array(
+      z.object({
+        provider: z.enum(['slack', 'google-chat']),
+        status: LinkStatusSchema,
+        source: LinkSourceSchema,
+      }),
+    ),
+    tracker: z.array(
+      z.object({
+        provider: z.literal('linear'),
+        status: LinkStatusSchema,
+        source: LinkSourceSchema,
+      }),
+    ),
+  })
+  .openapi('MyLinks', { example: MY_LINKS_EXAMPLE });
 
 export const DraftSchema = z
   .object({
@@ -318,6 +352,7 @@ export const DraftSchema = z
     plan: PlanSchema.nullable(),
     pending: PendingSchema,
     warnings: z.array(DraftWarningSchema),
+    links: MyLinksSchema,
   })
   .openapi('Draft', { example: DRAFT_EXAMPLE });
 

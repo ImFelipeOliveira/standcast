@@ -26,7 +26,7 @@ import {
 import { type Draft, draftWithWork } from '../draft/with-sessions';
 import { type Ctx, EXIT, ExitError, type Io } from '../io';
 import { cliLanguage } from '../language';
-import { requireBoundCredentials, requireCredentials, resolveOrg } from '../session';
+import { linksPerOrg, requireBoundCredentials, requireCredentials, resolveOrg } from '../session';
 
 const EXIT_CODES: Record<number, string> = {
   [EXIT.unauthenticated]: 'not_logged_in',
@@ -313,6 +313,32 @@ export function registerTools(server: McpServer, io: Io): void {
       outputSchema: {
         login: z.string(),
         orgs: z.array(z.object({ installationId: z.number(), login: z.string() })),
+        links: z
+          .array(
+            z.object({
+              org: z.string(),
+              links: z.object({
+                login: z.string(),
+                teams: z.array(z.string()),
+                email: z.string().nullable(),
+                chat: z.array(
+                  z.object({
+                    provider: z.string(),
+                    status: z.string(),
+                    source: z.string().nullable(),
+                  }),
+                ),
+                tracker: z.array(
+                  z.object({
+                    provider: z.string(),
+                    status: z.string(),
+                    source: z.string().nullable(),
+                  }),
+                ),
+              }),
+            }),
+          )
+          .optional(),
       },
       annotations: {
         readOnlyHint: true,
@@ -323,8 +349,9 @@ export function registerTools(server: McpServer, io: Io): void {
     },
     () =>
       respond(async () => {
-        const { login, orgs } = await requireCredentials(toolCtx(io));
-        return { login, orgs };
+        const credentials = await requireCredentials(toolCtx(io));
+        const links = await linksPerOrg(credentials);
+        return { login: credentials.login, orgs: credentials.orgs, ...(links ? { links } : {}) };
       }),
   );
 

@@ -99,6 +99,13 @@ async function setupCards() {
 }
 
 describe('getDraft with linear cards', () => {
+  test("the draft carries the person's links", async () => {
+    const { deps, member, isMember } = await setup();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    expect(draft.links.login).toBe(member.login.toLowerCase());
+    expect(draft.links.teams).toEqual(draft.teams);
+  });
+
   test('merges cards with pull requests newest first', async () => {
     const { deps, isMember, member, linear } = await setupCards();
     deps.github.listActivity = async () => [
@@ -133,7 +140,7 @@ describe('getDraft with linear cards', () => {
     await connectLinear();
     const draft = await getDraft(deps, isMember, member, 'acme');
     expect(draft.activity).toEqual([]);
-    expect(linear.calls.queries).toEqual([]);
+    expect(linear.calls.queries.map((q) => q.name)).toEqual(['UserByEmail']);
   });
 
   test('without a connection there is no linear call', async () => {
@@ -215,6 +222,13 @@ describe('getDraft', () => {
       plan: null,
       pending: { items: [], truncated: false },
       warnings: [],
+      links: {
+        login: 'alice',
+        teams: ['Alpha'],
+        email: 'alice@acme.com',
+        chat: [{ provider: 'slack', status: 'missing', source: null }],
+        tracker: [],
+      },
     });
     expect(calls.activity[0]?.toISOString()).toBe('2026-10-27T03:00:00.000Z');
   });

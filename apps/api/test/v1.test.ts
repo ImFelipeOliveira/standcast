@@ -581,6 +581,53 @@ describe('draft', () => {
   });
 });
 
+describe('my links', () => {
+  const mineOf = async (res: Response) =>
+    (await res.json()) as {
+      login: string;
+      teams: string[];
+      chat: { provider: string; status: string }[];
+      tracker: unknown[];
+    };
+
+  test("GET /v1/me/links returns the caller's own links", async () => {
+    await seed();
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/me/links?org=acme');
+    expect(res.status).toBe(200);
+    const body = await mineOf(res);
+    expect(body.login).toBe('alice');
+    expect(body.teams.length).toBeGreaterThan(0);
+    expect(body.chat[0]?.provider).toBe('slack');
+  });
+
+  test('GET /v1/me/links works for a member in no team', async () => {
+    await seed(outsider());
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/me/links?org=acme');
+    expect(res.status).toBe(200);
+    const body = await mineOf(res);
+    expect(body.teams).toEqual([]);
+    expect(body.tracker).toEqual([]);
+  });
+
+  test('GET /v1/me/links without org is 422 invalid_request', async () => {
+    await seed();
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/me/links');
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('invalid_request');
+  });
+
+  test('GET /v1/me/links requires a session', async () => {
+    await seed();
+    expect((await get(harness(), null, '/v1/me/links?org=acme')).status).toBe(401);
+  });
+});
+
 describe('dailies', () => {
   test('records how the daily was confirmed from the confirmation header', async () => {
     await seed();

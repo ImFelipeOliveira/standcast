@@ -73,6 +73,17 @@ export const createSession = (apiUrl: string, githubToken: string) =>
 export const getDraft = (apiUrl: string, token: string, org: string) =>
   request<unknown>(apiUrl, `/v1/draft?org=${encodeURIComponent(org)}`, { token });
 
+export type MyLinks = {
+  login: string;
+  teams: string[];
+  email: string | null;
+  chat: { provider: string; status: string; source: string | null }[];
+  tracker: { provider: string; status: string; source: string | null }[];
+};
+
+export const getMyLinks = (apiUrl: string, token: string, org: string) =>
+  request<MyLinks>(apiUrl, `/v1/me/links?org=${encodeURIComponent(org)}`, { token });
+
 export const postDaily = (
   apiUrl: string,
   token: string,

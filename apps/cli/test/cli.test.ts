@@ -145,6 +145,38 @@ describe('logout and whoami', () => {
     expect(await run(['whoami'], ctx.io)).toBe(0);
     expect(JSON.parse(ctx.out.join(''))).toEqual({ login: 'alice', orgs: ORGS });
   });
+
+  test('whoami prints link status per org when the API answers', async () => {
+    const links = {
+      login: 'alice',
+      teams: ['Alpha'],
+      email: null,
+      chat: [{ provider: 'slack', status: 'linked', source: 'identity' }],
+      tracker: [{ provider: 'linear', status: 'missing', source: null }],
+    };
+    const api = serve(() => json(links));
+    const ctx = await loggedIn(api.url);
+    expect(await run(['whoami'], ctx.io)).toBe(0);
+    expect(JSON.parse(ctx.out.join(''))).toEqual({
+      login: 'alice',
+      orgs: ORGS,
+      links: [
+        { org: 'acme', links },
+        { org: 'beta', links },
+      ],
+    });
+    expect(api.seen.map((s) => s.path).sort()).toEqual([
+      '/v1/me/links?org=acme',
+      '/v1/me/links?org=beta',
+    ]);
+  });
+
+  test('whoami still prints login and orgs when the API is unreachable', async () => {
+    const api = serve(() => json({ error: { code: 'boom', message: 'boom' } }, 500));
+    const ctx = await loggedIn(api.url);
+    expect(await run(['whoami'], ctx.io)).toBe(0);
+    expect(JSON.parse(ctx.out.join(''))).toEqual({ login: 'alice', orgs: ORGS });
+  });
 });
 
 describe('draft', () => {
