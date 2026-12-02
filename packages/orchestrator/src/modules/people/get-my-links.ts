@@ -1,0 +1,82 @@
+import {
+  getConnectionExternalId,
+  listMemberIdentities,
+  type MemberRow,
+  operationalConfig,
+} from '@standcast/db';
+import type { Deps } from '../../deps';
+import { resolveTeams } from '../../teams';
+import { authorizeInstallation } from '../access/authorize-installation';
+import { findMemberOrg, type MembershipCheck } from '../access/org-context';
+import { linkTrackerIdentity } from '../linear/tracker-identity';
+import { type PersonChatLink, type PersonTrackerLink, personLinks } from './get-people-links';
+
+export const INLINE_LINEAR_LOOKUP_MS = 5000;
+
+export type MyLinks = {
+  login: string;
+  teams: string[];
+  email: string | null;
+  chat: PersonChatLink[];
+  tracker: PersonTrackerLink[];
+};
+
+async function lookUpLinearInline(
+  deps: Deps,
+  installationId: number,
+  memberId: string,
+  timeoutMs: number,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, timeoutMs);
+  });
+  try {
+    await Promise.race([
+      linkTrackerIdentity(deps, installationId, memberId).catch(() => undefined),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getMyLinks(
+  deps: Deps,
+  isMember: MembershipCheck,
+  member: MemberRow,
+  org: string,
+  timeoutMs = INLINE_LINEAR_LOOKUP_MS,
+): Promise<MyLinks> {
+  const entry = await findMemberOrg(deps, member, org);
+  const { member: current, installation } = await authorizeInstallation(
+    deps,
+    isMember,
+    member,
+    entry.installationId,
+  );
+  const login = current.login.toLowerCase();
+  const config = operationalConfig(installation);
+  if (!config) return { login, teams: [], email: current.email, chat: [], tracker: [] };
+  const teams = await resolveTeams(deps, installation.id, installation.accountLogin, config);
+  const compute = async () => {
+    const identities = await listMemberIdentities(deps.db, installation.id, [current.id]);
+    const linked = new Set(identities.map((row) => row.provider));
+    return personLinks(config, teams, login, (provider) => linked.has(provider));
+  };
+  let links = await compute();
+  if (
+    links.tracker[0]?.status === 'missing' &&
+    (await getConnectionExternalId(deps.db, installation.id, 'linear'))
+  ) {
+    await lookUpLinearInline(deps, installation.id, current.id, timeoutMs);
+    links = await compute();
+  }
+  return {
+    login,
+    teams: links.teams,
+    email: current.email,
+    chat: links.chat,
+    tracker: links.tracker,
+  };
+}
