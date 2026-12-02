@@ -83,6 +83,8 @@ const enableReport = (
     teamName?: string;
     channel?: string;
     frequency?: 'daily' | 'weekly';
+    environments?: 'production' | 'staging' | 'both';
+    stagingBranch?: string | null;
   } = {},
 ) =>
   upsertTeamReport(
@@ -96,8 +98,8 @@ const enableReport = (
       time: '09:00',
       productionBranch: 'main',
       frequency: over.frequency ?? 'weekly',
-      environments: 'production',
-      stagingBranch: null,
+      environments: over.environments ?? 'production',
+      stagingBranch: over.stagingBranch ?? null,
     },
     CUTOFF,
   );
@@ -115,9 +117,12 @@ function rewriter(
   return { calls, textModel };
 }
 
-async function setup(pulls: Pull[], opts: FakeOptions & { cfg?: StandcastConfig } = {}) {
+async function setup(
+  pulls: Pull[],
+  opts: FakeOptions & { cfg?: StandcastConfig; report?: Parameters<typeof enableReport>[0] } = {},
+) {
   await seedOrg(opts.cfg ?? config());
-  await enableReport();
+  await enableReport(opts.report);
   await record(pulls);
   const texts = new Map(pulls.map((p) => [p.text.number, p.text]));
   const fake = fakeDeps({
@@ -304,6 +309,7 @@ describe('sendProductionReport', () => {
     expect(await storedItems()).toEqual([
       {
         kind: 'removed',
+        environment: 'production',
         title: 'Export to CSV',
         liveSince: INSIDE,
         links: [{ label: 'api#10', url: 'https://github.com/acme/api/pull/10' }],
@@ -345,12 +351,14 @@ describe('sendProductionReport', () => {
     expect(await storedItems()).toEqual([
       {
         kind: 'new',
+        environment: 'production',
         title: 'import',
         liveSince: '2026-11-24T12:00:00.000Z',
         links: [{ label: 'api#11', url: 'https://github.com/acme/api/pull/11' }],
       },
       {
         kind: 'removed',
+        environment: 'production',
         title: 'Export to CSV',
         liveSince: INSIDE,
         links: [{ label: 'api#10', url: 'https://github.com/acme/api/pull/10' }],
@@ -577,6 +585,125 @@ teams:
     const row = await getDelivery(db, reportKey);
     expect(row?.status).toBe('failed');
     expect(row?.error?.startsWith('space_not_linked')).toBe(true);
+  });
+
+  const BOTH = { environments: 'both', stagingBranch: 'homolog' } as const;
+  const earlierReport = (environment?: 'production') =>
+    saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [
+        {
+          kind: 'new',
+          ...(environment ? { environment } : {}),
+          title: 'Export to CSV',
+          liveSince: '2026-11-18T12:00:00.000Z',
+          links: [{ label: 'api#7', url: 'https://github.com/acme/api/pull/7' }],
+        },
+      ],
+    });
+
+  test('both lists staging and production items in one message, staging first', async () => {
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { report: BOTH },
+    );
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toMatchObject([
+      { title: 'pix', environment: 'staging' },
+      { title: 'export', environment: 'production' },
+    ]);
+    expect(posted).toHaveLength(1);
+    const text = posted[0]?.msg.fallbackText ?? '';
+    const at = (s: string) => text.indexOf(s);
+    expect(at('In staging')).toBeGreaterThan(-1);
+    expect(at('In staging')).toBeLessThan(at('pix'));
+    expect(at('pix')).toBeLessThan(at('Live in production'));
+    expect(at('Live in production')).toBeLessThan(at('export'));
+  });
+
+  test('a pull request already in production is not listed under staging', async () => {
+    const before = '2026-11-19T12:00:00.000Z';
+    const { deps } = await setup(
+      [
+        { text: pr(3, 'feat: hotfix'), reachedAt: before, recordedAt: before },
+        { text: pr(3, 'feat: hotfix'), branch: 'homolog' },
+        { text: pr(4, 'feat: release'), branch: 'homolog' },
+        { text: pr(4, 'feat: release') },
+      ],
+      { report: BOTH },
+    );
+    await sendProductionReport(deps, job);
+    const items = await storedItems();
+    expect(items.filter((i) => i.environment === 'staging')).toEqual([]);
+    expect(items.map((i) => [i.title, i.environment])).toEqual([['release', 'production']]);
+  });
+
+  test('a staging revert never makes a Removed item', async () => {
+    const { deps } = await setup(
+      [
+        { text: pr(8, 'Revert "feat: export"', { body: 'Reverts acme/api#7' }), branch: 'homolog' },
+        { text: pr(9, 'feat: import'), branch: 'homolog' },
+      ],
+      { report: BOTH },
+    );
+    await earlierReport('production');
+    await sendProductionReport(deps, job);
+    const items = await storedItems();
+    expect(items.filter((i) => i.kind === 'removed')).toEqual([]);
+    expect(items.flatMap((i) => i.links.map((l) => l.label))).not.toContain('api#8');
+    expect(items.map((i) => [i.title, i.environment])).toEqual([['import', 'staging']]);
+  });
+
+  test('a stored report without environment still feeds Removed', async () => {
+    const { deps } = await setup(
+      [{ text: pr(8, 'Revert "feat: export"', { body: 'Reverts acme/api#7' }) }],
+      { report: BOTH },
+    );
+    await earlierReport();
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toEqual([
+      {
+        kind: 'removed',
+        environment: 'production',
+        title: 'Export to CSV',
+        liveSince: INSIDE,
+        links: [{ label: 'api#8', url: 'https://github.com/acme/api/pull/8' }],
+      },
+    ]);
+  });
+
+  test('staging only reads only the staging branch', async () => {
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { report: { environments: 'staging', stagingBranch: 'homolog' } },
+    );
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['pix', 'staging'],
+    ]);
+    expect(posted[0]?.msg.fallbackText.startsWith('In staging ·')).toBe(true);
+  });
+
+  test('team members are resolved once per report', async () => {
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'feat: pix'), branch: 'homolog' },
+        { text: pr(2, 'feat: export'), author: 'dave' },
+      ],
+      { cfg: config('[alice, "@acme/devs"]'), teams: { '@acme/devs': ['dave'] }, report: BOTH },
+    );
+    let calls = 0;
+    const resolve = deps.github.resolveTeamMembers;
+    deps.github.resolveTeamMembers = async (...args) => {
+      calls += 1;
+      return resolve(...args);
+    };
+    await sendProductionReport(deps, job);
+    expect(calls).toBe(1);
+    expect((await storedItems()).map((i) => i.environment)).toEqual(['staging', 'production']);
   });
 });
 

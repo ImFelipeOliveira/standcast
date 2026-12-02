@@ -6,7 +6,9 @@ import {
   type Language,
   localDate,
   type MessageRef,
+  type ReportEnvironment,
   type ReportItem,
+  reportBranches,
   type StandcastConfig,
   type TeamConfig,
   weekdayOf,
@@ -27,6 +29,7 @@ import {
   operationalConfig,
   type ProductionPullRequestRow,
   type ProductionReportRow,
+  pullRequestsOnBranch,
   saveProductionReport,
   setTeamReportCutoff,
   type TeamReportRow,
@@ -97,9 +100,10 @@ export async function enqueueProductionReportsIfDue(
 }
 
 type WindowPullRequests = { team: ItemPullRequest[]; outsideReverts: ItemPullRequest[] };
+type ReportBranch = { environment: ReportEnvironment; branch: string };
 
-async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<WindowPullRequests> {
-  const { installation, team, report } = ctx;
+async function teamMembers(deps: WorkerDeps, ctx: Context): Promise<Set<string>> {
+  const { installation, team } = ctx;
   const { logins, missing, truncated } = await resolveTeamMembership(
     deps,
     installation.id,
@@ -115,16 +119,38 @@ async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<Windo
       truncated: truncated.join(','),
     });
   }
-  const members = new Set(logins.map((login) => login.toLowerCase()));
+  return new Set(logins.map((login) => login.toLowerCase()));
+}
+
+async function windowPullRequests(
+  deps: WorkerDeps,
+  ctx: Context,
+  members: Set<string>,
+  { environment, branch }: ReportBranch,
+): Promise<WindowPullRequests> {
+  const { installation, report } = ctx;
   const isMember = (row: ProductionPullRequestRow) => members.has(row.authorLogin.toLowerCase());
-  const rows = (
+  const candidates = (
     await listProductionPullRequests(deps.db, {
       installationId: installation.id,
-      branch: report.productionBranch,
+      branch,
       after: report.cutoffAt,
       upTo: ctx.windowEnd,
     })
   ).filter((row) => isMember(row) || row.isRevert);
+  // A pull request already in production (in this window or before, as after a back-merge) is not listed under staging.
+  const live =
+    environment === 'staging'
+      ? await pullRequestsOnBranch(deps.db, {
+          installationId: installation.id,
+          branch: report.productionBranch,
+          upTo: ctx.windowEnd,
+          numbers: candidates.map((row) => row.number),
+        })
+      : [];
+  const rows = candidates.filter(
+    (row) => !live.some((l) => l.repository === row.repository && l.number === row.number),
+  );
   const found: WindowPullRequests = { team: [], outsideReverts: [] };
   if (rows.length === 0) return found;
   const octokit = await deps.github.installationOctokit(installation.id);
@@ -146,16 +172,22 @@ async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<Windo
 async function applyReverts(
   deps: WorkerDeps,
   ctx: Context,
+  environment: ReportEnvironment,
   { team, outsideReverts }: WindowPullRequests,
 ): Promise<{ kept: ItemPullRequest[]; removed: ReportItem[] }> {
   const pulls = [...team, ...outsideReverts];
   const since = new Date(ctx.windowEnd.getTime() - REPORT_LOOKBACK_DAYS * DAY_MS);
-  const earlier = (
-    await listProductionReportsSince(deps.db, ctx.installation.id, ctx.team.name, since)
-  )
-    .filter((r) => r.date !== ctx.date)
-    .flatMap((r) => r.items)
-    .filter((item) => item.kind !== 'removed');
+  // Removed means gone from production, so a staging revert only cancels pull requests in its own window.
+  const earlier =
+    environment === 'production'
+      ? (await listProductionReportsSince(deps.db, ctx.installation.id, ctx.team.name, since))
+          .filter((r) => r.date !== ctx.date)
+          .flatMap((r) => r.items)
+          .filter(
+            (item) =>
+              item.kind !== 'removed' && (item.environment ?? 'production') === 'production',
+          )
+      : [];
   const reverts = pulls.flatMap((pr) => {
     const t = revertTarget(pr.body);
     const url = t && `https://github.com/${t.owner}/${t.repo}/pull/${t.number}`.toLowerCase();
@@ -243,12 +275,19 @@ async function describeAll(
 }
 
 async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionReportRow> {
-  const { kept, removed } = await applyReverts(deps, ctx, await windowPullRequests(deps, ctx));
-  const sources = await groupByCard(deps, ctx, kept);
-  const described = await describeAll(deps, ctx.installation.id, sources, ctx.team.language);
-  const items = [...described, ...removed].sort(
-    (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
-  );
+  const members = await teamMembers(deps, ctx);
+  const items: ReportItem[] = [];
+  // reportBranches lists staging first, which is the stored order.
+  for (const branch of reportBranches(ctx.report)) {
+    const pulls = await windowPullRequests(deps, ctx, members, branch);
+    const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
+    const sources = await groupByCard(deps, ctx, kept);
+    const described = await describeAll(deps, ctx.installation.id, sources, ctx.team.language);
+    const sorted = [...described, ...removed].sort(
+      (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
+    );
+    items.push(...sorted.map((item) => ({ ...item, environment: branch.environment })));
+  }
   return saveProductionReport(deps.db, ctx.installation.id, {
     teamName: ctx.team.name,
     date: ctx.date,
