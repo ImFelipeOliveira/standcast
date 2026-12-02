@@ -108,6 +108,9 @@ const report = {
   weekday: 'fri',
   time: '16:00',
   productionBranch: 'main',
+  frequency: 'weekly',
+  environments: 'production',
+  stagingBranch: null,
 };
 
 describe('/v1/app production report routes', () => {
@@ -170,6 +173,15 @@ describe('/v1/app production report routes', () => {
     ];
     for (const body of reportBad) {
       expect((await call(app, alice, 'POST', `${INST}/teams/Alpha/report`, body)).status).toBe(422);
+    }
+  });
+
+  test('a report body without frequency, environments or stagingBranch, or with an unknown frequency, is rejected', async () => {
+    const { app, alice } = await harness();
+    const { frequency: _f, environments: _e, stagingBranch: _s, ...old } = report;
+    for (const body of [old, { ...report, frequency: 'monthly' }]) {
+      const res = await call(app, alice, 'POST', `${INST}/teams/Alpha/report`, body);
+      expect(res.status).toBe(422);
     }
   });
 

@@ -5,6 +5,8 @@ import {
   LLM_PROVIDERS,
   type LlmProvider,
   managesTeam,
+  type ReportEnvironments,
+  type ReportFrequency,
   type Weekday,
 } from '@standcast/core';
 import {
@@ -33,6 +35,8 @@ import { isChannelLinked } from '../chat/chat';
 const ADMIN_CHECK_TIMEOUT_MS = 3000;
 const CHANNEL_CHECK_TIMEOUT_MS = 3000;
 const WEEKDAYS: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const FREQUENCIES: ReportFrequency[] = ['daily', 'weekly'];
+const ENVIRONMENTS: ReportEnvironments[] = ['production', 'staging', 'both'];
 
 export type LlmSettingsView =
   | { manage: false }
@@ -74,6 +78,9 @@ export type SaveTeamReportInput = {
   weekday: Weekday;
   time: string;
   productionBranch: string;
+  frequency: ReportFrequency;
+  environments: ReportEnvironments;
+  stagingBranch: string | null;
 };
 
 const invalid = (message: string) => new DomainError('invalid_request', message);
@@ -195,6 +202,9 @@ export async function removeLlmSettings(
   await deleteLlmSettings(deps.db, installationId);
 }
 
+const validBranch = (name: string) =>
+  name.length >= 1 && name.length <= 200 && !/\s/.test(name) && !name.startsWith('refs/');
+
 function validateTeamReport(input: SaveTeamReportInput, provider: ChatProvider): void {
   if (input.channel.length < 1 || input.channel.length > 200) {
     throw invalid('channel must have between 1 and 200 characters');
@@ -204,9 +214,15 @@ function validateTeamReport(input: SaveTeamReportInput, provider: ChatProvider):
   }
   if (!WEEKDAYS.includes(input.weekday)) throw invalid('weekday is not valid');
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw invalid('time must be HH:MM');
-  const branch = input.productionBranch;
-  if (branch.length < 1 || branch.length > 200 || /\s/.test(branch) || branch.startsWith('refs/')) {
-    throw invalid('production branch is not valid');
+  if (!validBranch(input.productionBranch)) throw invalid('production branch is not valid');
+  if (!FREQUENCIES.includes(input.frequency)) throw invalid('frequency is not valid');
+  if (!ENVIRONMENTS.includes(input.environments)) throw invalid('environments is not valid');
+  if (input.environments === 'production') return;
+  if (input.stagingBranch === null || !validBranch(input.stagingBranch)) {
+    throw invalid('staging branch is not valid');
+  }
+  if (input.environments === 'both' && input.stagingBranch === input.productionBranch) {
+    throw invalid('staging branch must differ from the production branch');
   }
 }
 
@@ -235,9 +251,9 @@ export async function saveTeamReport(
       weekday: input.weekday,
       time: input.time,
       productionBranch: input.productionBranch,
-      frequency: 'weekly',
-      environments: 'production',
-      stagingBranch: null,
+      frequency: input.frequency,
+      environments: input.environments,
+      stagingBranch: input.environments === 'production' ? null : input.stagingBranch,
     },
     deps.now(),
   );

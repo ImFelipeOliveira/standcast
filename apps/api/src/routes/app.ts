@@ -94,6 +94,9 @@ const teamReportBody = z.strictObject({
   weekday: z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']),
   time: z.string(),
   productionBranch: z.string(),
+  frequency: z.enum(['daily', 'weekly']),
+  environments: z.enum(['production', 'staging', 'both']),
+  stagingBranch: z.string().nullable(),
 });
 
 const ORG = '/v1/app/orgs/:installationId';
