@@ -627,6 +627,7 @@ export const en: Record<MessageKey, string> = {
   'report.team.removeTitle': 'Remove the {team} report?',
   'report.team.removeBody': 'The report stops and its settings are deleted.',
   'report.readonly.on': 'On, every {day} at {time}, channel {channel}',
+  'report.readonly.onDaily': 'On, every workday at {time}, channel {channel}',
   'report.readonly.off': 'Off',
   'report.orphans.title': 'Reports of teams no longer in standcast.yml',
   'report.orphans.remove': 'Delete report of {team}',

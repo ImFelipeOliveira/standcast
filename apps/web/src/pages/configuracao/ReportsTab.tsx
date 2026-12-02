@@ -449,11 +449,16 @@ function ReadOnlyTeam({ view }: { view: TeamReportView }) {
         <CardTitle>{t('report.team.title', { team: view.team })}</CardTitle>
         <CardDescription>
           {view.report?.enabled
-            ? t('report.readonly.on', {
-                day: t(DAY_KEYS[view.report.weekday]),
-                time: view.report.time,
-                channel: view.report.channel,
-              })
+            ? view.report.frequency === 'daily'
+              ? t('report.readonly.onDaily', {
+                  time: view.report.time,
+                  channel: view.report.channel,
+                })
+              : t('report.readonly.on', {
+                  day: t(DAY_KEYS[view.report.weekday]),
+                  time: view.report.time,
+                  channel: view.report.channel,
+                })
             : t('report.readonly.off')}
         </CardDescription>
       </CardHeader>

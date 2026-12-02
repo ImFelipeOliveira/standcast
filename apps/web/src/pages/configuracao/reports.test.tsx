@@ -75,6 +75,26 @@ describe('reports tab', () => {
     expect(html.match(/type="time"/g)).toHaveLength(1);
   });
 
+  test('the read-only summary says every workday for a daily report and the day for a weekly one', () => {
+    const readonly = (frequency: 'daily' | 'weekly') =>
+      render({
+        llm: { manage: false },
+        teams: [
+          {
+            team: 'mobile',
+            provider: 'google-chat',
+            editable: false,
+            report: { ...report, frequency },
+          },
+        ],
+        orphans: [],
+      });
+    const daily = readonly('daily');
+    expect(daily).toContain('every workday at 17:00, channel #sales');
+    expect(daily).not.toContain('Friday');
+    expect(readonly('weekly')).toContain('every Friday at 17:00');
+  });
+
   test('every input has a visible label', () => {
     const html = render(admin);
     const ids = [...html.matchAll(/<(?:input|button)[^>]* id="([^"]+)"/g)].map((m) => m[1]);

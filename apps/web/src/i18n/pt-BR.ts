@@ -635,6 +635,7 @@ export const ptBR = {
   'report.team.removeTitle': 'Remover o report de {team}?',
   'report.team.removeBody': 'O report para e as configurações dele são apagadas.',
   'report.readonly.on': 'Ligado, toda semana: {day} às {time}, canal {channel}',
+  'report.readonly.onDaily': 'Ligado, todo dia útil às {time}, canal {channel}',
   'report.readonly.off': 'Desligado',
   'report.orphans.title': 'Reports de times que não estão mais no standcast.yml',
   'report.orphans.remove': 'Excluir report de {team}',
