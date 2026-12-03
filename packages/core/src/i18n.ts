@@ -269,7 +269,7 @@ const ptBR = {
   'setup.teams.channelNotMember':
     'Time {team}: o bot do Standcast não está no canal {reference} do Slack. Convide-o com /invite @Standcast no canal.',
   'setup.teams.spaceNotLinked':
-    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço, depois abra o link que ele publica ou cole o código no card do Google Chat desta página. Mencione o app no espaço para receber um código novo.',
+    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço, depois abra o link que ele publica ou cole o código no card do Google Chat da página de setup. Mencione o app no espaço para receber um código novo.',
   'setup.teams.spaceNotFound':
     'Time {team}: o espaço {reference} do Google Chat não foi encontrado. Confira o nome do espaço e adicione o app do Standcast a ele.',
   'setup.teams.spaceNotMember':
@@ -305,7 +305,7 @@ const ptBR = {
   'googleChat.dmLinked':
     'Lembretes e mensagens de impedimento do Standcast vão chegar aqui. Você está vinculado como {logins}.',
   'googleChat.dmNotLinked':
-    'Lembretes e mensagens de impedimento do Standcast vão chegar aqui quando a sua conta estiver vinculada. Para vincular, clique em Vincular minha conta embaixo do consolidado do time, ou me mencione no espaço do time.',
+    'Lembretes e mensagens de impedimento do Standcast vão chegar aqui quando a sua conta estiver vinculada. Para vincular, clique em Vincular minha conta embaixo do consolidado do time, ou me mencione no espaço do time. Se um admin definiu o seu id do Google Chat no standcast.yml, você já está configurado.',
   'googleChat.replaced':
     'Outra conta do Google Chat foi vinculada a @{login} em {org}, então esta não está mais. Se não foi você, avise um admin.',
   'googleChat.mapHint':
@@ -581,7 +581,7 @@ const en = {
   'setup.teams.channelNotMember':
     'Team {team}: the Standcast bot is not in the Slack channel {reference}. Invite it with /invite @Standcast in the channel.',
   'setup.teams.spaceNotLinked':
-    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space, then open the link it posts or paste its code in the Google Chat card on this page. Mention the app in the space to get a new code.',
+    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space, then open the link it posts or paste its code in the Google Chat card of the setup page. Mention the app in the space to get a new code.',
   'setup.teams.spaceNotFound':
     'Team {team}: the Google Chat space {reference} was not found. Check the space name, and add the Standcast app to the space.',
   'setup.teams.spaceNotMember':
@@ -617,7 +617,7 @@ const en = {
   'googleChat.dmLinked':
     "Reminders and blocker messages from Standcast will reach you here. You're linked as {logins}.",
   'googleChat.dmNotLinked':
-    "Reminders and blocker messages from Standcast will reach you here once your account is linked. To link it, click Link my account under your team's digest, or mention me in your team's space.",
+    "Reminders and blocker messages from Standcast will reach you here once your account is linked. To link it, click Link my account under your team's digest, or mention me in your team's space. If an admin set your Google Chat id in standcast.yml, you are already set.",
   'googleChat.replaced':
     "Another Google Chat account was linked to @{login} in {org}, so this one no longer is. If that wasn't you, tell an admin.",
   'googleChat.mapHint':

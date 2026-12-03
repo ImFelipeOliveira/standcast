@@ -178,7 +178,7 @@ export const ptBR = {
   'setup.start.chat.title': 'Conecte o Slack ou o Google Chat',
   'setup.start.chat.description': 'Lembretes e consolidados são postados no chat dos seus times.',
   'setup.start.chat.google':
-    'No Google Chat, adicione o app do Standcast ao espaço do time; ele posta um código. Cole o código no card do Google Chat abaixo.',
+    'No Google Chat, adicione o app do Standcast ao espaço do time; ele posta um link e um código. Abra o link, ou cole o código no card do Google Chat abaixo.',
   'setup.start.chat.adminOnly': 'Um admin da sua organização faz isso.',
   'setup.start.config.title': 'Crie o standcast.yml',
   'setup.start.config.description':
@@ -291,7 +291,7 @@ export const ptBR = {
   'setup.teams.channelNotMember':
     'Time {team}: o bot do Standcast não está no canal {reference} do Slack. Convide-o com /invite @Standcast no canal.',
   'setup.teams.spaceNotLinked':
-    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço, depois abra o link que ele publica ou cole o código no card do Google Chat desta página. Mencione o app no espaço para receber um código novo.',
+    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço, depois abra o link que ele publica ou cole o código no card do Google Chat da página de setup. Mencione o app no espaço para receber um código novo.',
   'setup.teams.spaceNotFound':
     'Time {team}: o espaço {reference} do Google Chat não foi encontrado. Confira o nome do espaço e adicione o app do Standcast a ele.',
   'setup.teams.spaceNotMember':

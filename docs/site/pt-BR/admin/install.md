@@ -54,7 +54,7 @@ Cada time publica no Slack ou no Google Chat, conforme o `standcast.yml`. Conect
 
 **Slack.** Um admin clica em **Conectar Slack** e aprova o app no workspace do Slack. O card do Slack passa a mostrar o selo **Conectado** e "Conectado a" com o nome do workspace, e um botão **Reconectar Slack** para conectar de novo. Os outros membros veem a conexão só para leitura. Enquanto o Slack ainda não está conectado, eles veem "Só um admin pode conectar ou reconectar o Slack." Veja [Slack](/pt-BR/admin/slack) para as permissões e os canais privados.
 
-**Google Chat.** Adicione o app do Standcast ao espaço do Google Chat; ele publica um código de vínculo. Um admin cola o código no card do Google Chat do [app web](/pt-BR/admin/web-app), e clica em **Vincular espaço**. Depois, cada pessoa clica em **Vincular minha conta** embaixo do consolidado do time, ou menciona o app no espaço, para vincular o usuário dela no Google Chat. Veja [Google Chat](/pt-BR/admin/google-chat).
+**Google Chat.** Adicione o app do Standcast ao espaço do Google Chat; ele publica um link e um código. Um admin abre o link, ou cola o código no card do Google Chat do [app web](/pt-BR/admin/web-app), e clica em **Vincular espaço**. Depois, cada pessoa clica em **Vincular minha conta** embaixo do consolidado do time, ou menciona o app no espaço, para vincular o usuário dela no Google Chat. Veja [Google Chat](/pt-BR/admin/google-chat).
 
 ## 3. Crie o `standcast.yml`
 

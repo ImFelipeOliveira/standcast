@@ -177,7 +177,7 @@ export const en: Record<MessageKey, string> = {
   'setup.start.chat.title': 'Connect Slack or Google Chat',
   'setup.start.chat.description': "Reminders and digests are posted in your team's chat.",
   'setup.start.chat.google':
-    "For Google Chat, add the Standcast app to your team's space; it posts a code. Paste it in the Google Chat card below.",
+    "For Google Chat, add the Standcast app to your team's space; it posts a link and a code. Open the link, or paste the code in the Google Chat card below.",
   'setup.start.chat.adminOnly': 'An admin of your organization does this.',
   'setup.start.config.title': 'Create standcast.yml',
   'setup.start.config.description':
@@ -286,7 +286,7 @@ export const en: Record<MessageKey, string> = {
   'setup.teams.channelNotMember':
     'Team {team}: the Standcast bot is not in the Slack channel {reference}. Invite it with /invite @Standcast in the channel.',
   'setup.teams.spaceNotLinked':
-    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space, then open the link it posts or paste its code in the Google Chat card on this page. Mention the app in the space to get a new code.',
+    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space, then open the link it posts or paste its code in the Google Chat card of the setup page. Mention the app in the space to get a new code.',
   'setup.teams.spaceNotFound':
     'Team {team}: the Google Chat space {reference} was not found. Check the space name, and add the Standcast app to the space.',
   'setup.teams.spaceNotMember':

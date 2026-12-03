@@ -24,10 +24,10 @@ Se o card do Google Chat no app web diz "O Google Chat não está disponível ne
 O app publica uma mensagem no espaço com um link e um código. Ela vem no `language` dos times cujo `chat.channel` é este espaço no `standcast.yml`, e em inglês quando nenhum time usa o espaço ainda ou os times dele têm idiomas diferentes:
 
 > O Standcast está neste espaço. Para receber os consolidados aqui, um admin da sua organização do GitHub no Standcast abre este link e clica em Vincular espaço:
-> https://seu-endereco-do-standcast/link/google-chat-space?code=K7QF3MZP
+> https://app.standcast.app/link/google-chat-space?code=K7QF3MZP
 > Ou cola este código no card do Google Chat da página de setup: K7QF3MZP. O código vale por 24 horas. Para receber outro, me mencione aqui.
 
-O link é `/link/google-chat-space` no app web do Standcast, com o código nele. Num servidor sem endereço público definido (`PUBLIC_URL`), a mensagem não traz o link e diz "um admin da sua organização do GitHub cola este código no card do Google Chat da página de setup do Standcast".
+O link é `/link/google-chat-space` no app web do Standcast, com o código nele; um servidor próprio mostra o seu endereço. Num servidor sem endereço público definido (`PUBLIC_URL`), a mensagem não traz o link e diz "um admin da sua organização do GitHub cola este código no card do Google Chat da página de setup do Standcast".
 
 O código tem 8 caracteres, vale por 24 horas e só funciona uma vez. Para receber um código novo, mencione o app no espaço, por exemplo `@Standcast oi`: enquanto o espaço não está vinculado a uma organização, uma menção publica uma mensagem nova com um código novo, e o código novo substitui o anterior. Não precisa remover o app e adicionar de novo.
 
@@ -37,7 +37,7 @@ Só um admin da organização pode vincular um espaço: um admin da organizaçã
 
 Abra o link da mensagem. Ele abre o app web do Standcast, depois do login com o GitHub quando for preciso:
 
-- Com uma organização em que você é admin, vai direto para a **Configuração** dela.
+- Com uma organização, vai direto para a **Configuração** dela.
 - Com várias, pergunta em qual organização o espaço deve entrar. Escolha a dona do espaço.
 - Se o link não tem código, a página diz "Este link está incompleto. Mencione o app Standcast no espaço para receber um novo."
 
@@ -70,7 +70,7 @@ chat:
   channel: spaces/AAAAbbbbCCC
 ```
 
-Em `chat.channel` do time, o editor do standcast.yml no app web tem um seletor com os seus espaços vinculados, mostrados com o nome de exibição e o nome do espaço, e **Outro nome de espaço…** para digitar um nome que ainda não está vinculado. Fora do editor, copie o nome do card do Google Chat. O nome do espaço começa com `spaces/`. Você também pode pegar a última parte do endereço do espaço no Google Chat e coloque `spaces/` antes. Veja a [referência do standcast.yml](/pt-BR/admin/configuration#chat).
+Em `chat.channel` do time, o editor do standcast.yml no app web tem um seletor com os seus espaços vinculados, mostrados com o nome de exibição e o nome do espaço, e **Outro nome de espaço…** para digitar um nome que ainda não está vinculado. Fora do editor, copie o nome do card do Google Chat. O nome do espaço começa com `spaces/`. Você também pode pegar a última parte do endereço do espaço no Google Chat e colocar `spaces/` antes. Veja a [referência do standcast.yml](/pt-BR/admin/configuration#chat).
 
 O app web avisa no card do time quando o espaço não está vinculado à sua organização, não foi encontrado ou não tem o app.
 
@@ -100,7 +100,7 @@ Os dois jeitos fazem a mesma coisa. Se você já entrou antes, o Standcast compa
 | Vínculo feito, @seu-login. | Pronto. |
 | Nenhuma conta do Standcast nesta organização usa o e-mail voce@empresa.com. Se a sua conta do GitHub usa outro e-mail, entre pelo link abaixo. A resposta também traz um link de entrada privado, "Entrar com GitHub para vincular a sua conta". | Nenhum membro desta organização tem este e-mail. Abra o link, entre com o GitHub e confirme. Ele vale por 15 minutos e só funciona uma vez. Você também pode entrar no app web, com `/daily` no Claude Code ou com `standcast login`, e clicar de novo. Se você não consegue entrar, veja abaixo. |
 | Lembretes e mensagens de impedimento do Standcast vão chegar aqui. Você está vinculado como @seu-login. | Você mandou uma mensagem direta para o app e a sua conta está vinculada. Quando você está vinculado em mais de uma organização, ele lista cada login uma vez. |
-| Lembretes e mensagens de impedimento do Standcast vão chegar aqui quando a sua conta estiver vinculada. Para vincular, clique em Vincular minha conta embaixo do consolidado do time, ou me mencione no espaço do time. | Você mandou uma mensagem direta para o app e a sua conta ainda não está vinculada. Vincule pelo espaço do time. |
+| Lembretes e mensagens de impedimento do Standcast vão chegar aqui quando a sua conta estiver vinculada. Para vincular, clique em Vincular minha conta embaixo do consolidado do time, ou me mencione no espaço do time. Se um admin definiu o seu id do Google Chat no standcast.yml, você já está configurado. | Você mandou uma mensagem direta para o app e a sua conta ainda não está vinculada. Vincule pelo espaço do time. |
 | Este espaço ainda não está vinculado a uma organização no Standcast. Peça a um admin para vinculá-lo e depois clique em Vincular minha conta de novo. | O espaço não está vinculado a uma organização, ou a organização não tem mais o Google Chat conectado. Um admin vincula o espaço com um código; depois clique em **Vincular minha conta** ou mencione o app de novo. |
 | Este e-mail pertence a mais de uma conta do GitHub no Standcast, então não vinculei nenhuma. Peça a um admin para definir `google_chat` para você em `members` no standcast.yml, ou deixe o e-mail certo só na sua conta do GitHub e entre no Standcast de novo (peça ao Claude Code para entrar de novo, ou rode `standcast login`). | Duas ou mais contas do GitHub que entraram no Standcast têm este e-mail, então o Standcast não vincula nenhuma. Na organização do espaço, ele também apaga os vínculos do Google Chat dessas contas e qualquer vínculo com este usuário do Google Chat. Mapeie a pessoa à mão, como abaixo, ou tire o e-mail das outras contas. |
 

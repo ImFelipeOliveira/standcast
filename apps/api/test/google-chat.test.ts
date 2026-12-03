@@ -500,6 +500,7 @@ describe('google chat link button', () => {
     );
     expect(body.text).toContain('google_chat: users/123');
     expect(body.text).not.toContain('Nenhuma conta do Standcast nesta organização usa este e-mail');
+    expect(body.text).not.toContain('usa o e-mail');
     expect(await db.select().from(memberIdentities)).toEqual([]);
     expect(await db.select().from(googleChatSignInTokens)).toHaveLength(1);
   });
