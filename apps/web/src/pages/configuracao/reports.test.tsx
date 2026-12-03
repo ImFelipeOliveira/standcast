@@ -8,6 +8,7 @@ import {
   ChannelWarning,
   llmBody,
   ReportsTab,
+  submitTeamReport,
   teamReportBody,
   teamReportProblem,
 } from './ReportsTab';
@@ -144,7 +145,51 @@ describe('reports tab', () => {
     expect(teamReportProblem({ ...both, stagingBranch: null })).toBeNull();
   });
 
-  test('the weekday shows only for weekly and the staging branch only when staging is included', () => {
+  test('an empty production branch is caught before saving in every environment, also staging only', () => {
+    for (const environments of ['production', 'staging', 'both'] as const) {
+      expect(
+        teamReportProblem({
+          ...report,
+          environments,
+          stagingBranch: 'homolog',
+          productionBranch: ' ',
+        }),
+      ).toBe('report.team.branchRequired');
+    }
+  });
+
+  test('submitting both environments with equal branches saves nothing, a different staging branch saves', async () => {
+    const saved: unknown[] = [];
+    const save = async (body: unknown) => {
+      saved.push(body);
+      return { report, channel: 'ok' as const };
+    };
+    const both = { ...report, environments: 'both', stagingBranch: 'main' } as const;
+    expect(await submitTeamReport(both, save)).toEqual({
+      problem: 'report.team.stagingBranchSame',
+    });
+    expect(saved).toEqual([]);
+    const fixed = { ...both, stagingBranch: ' homolog ' };
+    expect(await submitTeamReport(fixed, save)).toEqual({ saved: { report, channel: 'ok' } });
+    expect(saved).toEqual([{ ...both, stagingBranch: 'homolog' }]);
+  });
+
+  test('a staging-only report with a cleared production branch is not sent, and saves once it is filled', async () => {
+    const saved: unknown[] = [];
+    const save = async (body: unknown) => {
+      saved.push(body);
+      return { report, channel: 'ok' as const };
+    };
+    const staging = { ...report, environments: 'staging', stagingBranch: 'homolog' } as const;
+    expect(await submitTeamReport({ ...staging, productionBranch: '' }, save)).toEqual({
+      problem: 'report.team.branchRequired',
+    });
+    expect(saved).toEqual([]);
+    await submitTeamReport({ ...staging, productionBranch: ' main ' }, save);
+    expect(saved).toEqual([staging]);
+  });
+
+  test('the weekday shows only for weekly and the staging branch only when staging is included and the production branch always', () => {
     const forTeam = (patch: Partial<typeof report> | Record<string, string>) =>
       render({
         llm: { manage: false },
@@ -165,7 +210,7 @@ describe('reports tab', () => {
     const staging = forTeam({ frequency: 'weekly', environments: 'staging' });
     expect(staging).toContain('Day of the week');
     expect(staging).toContain('Staging branch');
-    expect(staging).not.toContain('Production branch');
+    expect(staging).toContain('Production branch');
   });
 
   test('renders the not_member warning with the team channel copy', () => {

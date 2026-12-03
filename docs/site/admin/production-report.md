@@ -42,7 +42,7 @@ Organization admins and the team's managers set each team's report in the same t
 | Weekday | The day a weekly report is posted. Shown only for weekly. |
 | Time | The time of day, in the team's time zone. |
 | Environments | Production, Staging, or Staging and production. |
-| Production branch | The branch that means "in production". Default `main`. Hidden when only staging is chosen. |
+| Production branch | The branch that means "in production". Default `main`. Always shown and required. With only staging chosen, it is still used to leave out pull requests that are already live in production. |
 | Staging branch | The branch that means "in staging". Shown when staging is included. It has no default and is required. With both environments it must differ from the production branch. |
 
 Saving checks the channel and shows a warning when it cannot post there:
@@ -56,7 +56,7 @@ A team removed from `standcast.yml` keeps its settings, but its report stops.
 
 ## What the report looks like
 
-The title says "Live in production", "In staging" or "Staging and production", followed by the date. A one-day window shows the date once.
+The title says "Live in production", "In staging" or "Staging and production", followed by the date. A one-day window shows the date once. When both environments are chosen but only one has items, the title names that environment.
 
 The main message is a short list, one line per item, with links to the pull request and the card. Each item also gets a reply in the thread with details. The text is in the team's language.
 

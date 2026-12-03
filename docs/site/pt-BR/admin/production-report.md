@@ -42,7 +42,7 @@ Admins da organização e gerentes do time configuram o relatório de cada time 
 | Dia da semana | O dia em que o relatório semanal é publicado. Aparece só no semanal. |
 | Horário | A hora do dia, no fuso do time. |
 | Ambientes | Produção, Homologação ou Homologação e produção. |
-| Branch de produção | A branch que significa "em produção". Padrão `main`. Fica oculta quando só a homologação é escolhida. |
+| Branch de produção | A branch que significa "em produção". Padrão `main`. Sempre aparece e é obrigatória. Com só a homologação escolhida, ela ainda serve para deixar de fora pull requests que já estão em produção. |
 | Branch de homologação | A branch que significa "em homologação". Aparece quando a homologação está incluída. Não tem padrão e é obrigatória. Com os dois ambientes, precisa ser diferente da branch de produção. |
 
 Ao salvar, o Standcast confere o canal e avisa quando não consegue publicar nele:
@@ -56,7 +56,7 @@ Um time removido do `standcast.yml` mantém as configurações, mas o relatório
 
 ## Como o relatório fica
 
-O título diz "Em produção", "Em homologação" ou "Homologação e produção", seguido da data. Uma janela de um dia mostra a data uma vez só.
+O título diz "Em produção", "Em homologação" ou "Homologação e produção", seguido da data. Uma janela de um dia mostra a data uma vez só. Quando os dois ambientes estão escolhidos mas só um tem itens, o título nomeia esse ambiente.
 
 A mensagem principal é uma lista curta, uma linha por item, com links para o pull request e o card. Cada item também recebe uma resposta na thread com os detalhes. O texto sai no idioma do time.
 

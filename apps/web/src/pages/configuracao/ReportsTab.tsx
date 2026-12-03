@@ -68,9 +68,18 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
 
 export function teamReportProblem(form: TeamReportInput): MessageKey | null {
   const { environments, stagingBranch, productionBranch } = teamReportBody(form);
+  if (!productionBranch) return 'report.team.branchRequired';
   return environments === 'both' && stagingBranch === productionBranch
     ? 'report.team.stagingBranchSame'
     : null;
+}
+
+export async function submitTeamReport(
+  form: TeamReportInput,
+  save: (body: TeamReportInput) => Promise<TeamReportSaved>,
+): Promise<{ problem: MessageKey } | { saved: TeamReportSaved }> {
+  const problem = teamReportProblem(form);
+  return problem ? { problem } : { saved: await save(teamReportBody(form)) };
 }
 
 export function ChannelWarning({
@@ -272,7 +281,9 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
   const [result, setResult] = useState<Channel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
-  const branchProblem = checked ? teamReportProblem(form) : null;
+  const found = checked ? teamReportProblem(form) : null;
+  const productionProblem = found === 'report.team.branchRequired' ? found : null;
+  const branchProblem = found && found !== productionProblem ? found : null;
   const patch = (next: Partial<TeamReportInput>) => setForm((current) => ({ ...current, ...next }));
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -280,13 +291,15 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
     setProblem(null);
     setResult(null);
     setChecked(true);
-    if (teamReportProblem(form)) {
-      document.getElementById(`${id}-staging-branch`)?.focus();
-      return;
-    }
     try {
-      const saved = await save.mutateAsync(teamReportBody(form));
-      setResult(saved.channel);
+      const outcome = await submitTeamReport(form, (body) => save.mutateAsync(body));
+      if ('problem' in outcome) {
+        const field =
+          outcome.problem === 'report.team.branchRequired' ? 'branch' : 'staging-branch';
+        document.getElementById(`${id}-${field}`)?.focus();
+        return;
+      }
+      setResult(outcome.saved.channel);
     } catch (error) {
       setProblem(errorMessage(t, error));
     }
@@ -413,19 +426,24 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
             ) : null}
           </div>
         ) : null}
-        {form.environments !== 'staging' ? (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}-branch`}>{t('report.team.branch')}</Label>
-            <Input
-              id={`${id}-branch`}
-              value={form.productionBranch}
-              onChange={(event) => patch({ productionBranch: event.target.value })}
-              required
-              maxLength={200}
-              autoComplete="off"
-            />
-          </div>
-        ) : null}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-branch`}>{t('report.team.branch')}</Label>
+          <Input
+            id={`${id}-branch`}
+            value={form.productionBranch}
+            onChange={(event) => patch({ productionBranch: event.target.value })}
+            required
+            maxLength={200}
+            autoComplete="off"
+            aria-describedby={productionProblem ? `${id}-branch-problem` : undefined}
+            aria-invalid={productionProblem ? true : undefined}
+          />
+          {productionProblem ? (
+            <p id={`${id}-branch-problem`} role="alert" className="m-0 text-[13px] text-bad-ink">
+              {t(productionProblem)}
+            </p>
+          ) : null}
+        </div>
         {problem ? (
           <p role="alert" className="m-0 text-[13px] text-bad-ink">
             {problem}

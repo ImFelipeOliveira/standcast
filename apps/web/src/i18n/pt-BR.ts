@@ -629,6 +629,7 @@ export const ptBR = {
   'report.environments.production': 'Produção',
   'report.environments.staging': 'Homologação',
   'report.environments.both': 'Homologação e produção',
+  'report.team.branchRequired': 'A branch de produção é obrigatória para salvar.',
   'report.team.stagingBranch': 'Branch de homologação',
   'report.team.stagingBranchSame':
     'A branch de homologação precisa ser diferente da branch de produção.',

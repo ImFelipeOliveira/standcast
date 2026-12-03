@@ -621,6 +621,7 @@ export const en: Record<MessageKey, string> = {
   'report.environments.production': 'Production',
   'report.environments.staging': 'Staging',
   'report.environments.both': 'Staging and production',
+  'report.team.branchRequired': 'The production branch is required to save.',
   'report.team.stagingBranch': 'Staging branch',
   'report.team.stagingBranchSame': 'The staging branch must differ from the production branch.',
   'report.team.save': 'Save',
