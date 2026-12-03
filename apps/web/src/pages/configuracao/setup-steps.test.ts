@@ -52,6 +52,26 @@ describe('setupSteps', () => {
     expect(state(status({ teams, slack, googleChat }), 'chat')).toBe('done');
   });
 
+  test('chat ignores a linked space that is not the team one', () => {
+    const teams = [team({ chat: 'google-chat', channel: 'spaces/A' })];
+    const googleChat = { available: true, spaces: [{ name: 'spaces/B', displayName: 'B' }] };
+    expect(state(status({ teams, googleChat }), 'chat')).toBe('todo');
+  });
+
+  test('chat is todo for a Google Chat team without a channel', () => {
+    const teams = [team({ chat: 'google-chat', channel: null })];
+    const googleChat = { available: true, spaces: [{ name: 'spaces/A', displayName: 'A' }] };
+    expect(state(status({ teams, googleChat }), 'chat')).toBe('todo');
+  });
+
+  test('linked spaces do not count while Google Chat is unavailable', () => {
+    const spaces = [{ name: 'spaces/A', displayName: 'A' }];
+    const googleChat = { available: false, spaces };
+    expect(state(status({ googleChat }), 'chat')).toBe('todo');
+    const teams = [team({ chat: 'google-chat', channel: 'spaces/A' })];
+    expect(state(status({ teams, googleChat }), 'chat')).toBe('todo');
+  });
+
   test('config maps its status', () => {
     expect(state(status({ config: { status: 'configured' } }), 'config')).toBe('done');
     const invalid: SetupStatus['config'] = { status: 'invalid', errors: [], lastValid: false };

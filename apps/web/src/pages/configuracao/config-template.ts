@@ -15,7 +15,7 @@ export function browserTimezone(): string {
 }
 
 export function templateChat(status: SetupStatus): TemplateChat {
-  const space = status.googleChat.spaces[0];
+  const space = status.googleChat.available ? status.googleChat.spaces[0] : undefined;
   return !status.slack.connected && space
     ? { provider: 'google-chat', channel: space.name }
     : { provider: 'slack', channel: '#daily' };

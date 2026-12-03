@@ -44,6 +44,14 @@ describe('templateChat', () => {
     expect(templateChat(status(true, spaces))).toEqual({ provider: 'slack', channel: '#daily' });
     expect(templateChat(status(false, []))).toEqual({ provider: 'slack', channel: '#daily' });
   });
+
+  test('ignores linked spaces while Google Chat is unavailable', () => {
+    const off = {
+      ...status(false, spaces),
+      googleChat: { available: false, spaces },
+    } as SetupStatus;
+    expect(templateChat(off)).toEqual({ provider: 'slack', channel: '#daily' });
+  });
 });
 
 describe('browserTimezone', () => {

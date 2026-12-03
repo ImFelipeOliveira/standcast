@@ -13,9 +13,9 @@ export const linearState = (status: SetupStatus): SetupStepState => {
 };
 
 const chatReady = (status: SetupStatus) => {
-  if (status.teams.length === 0)
-    return status.slack.connected || status.googleChat.spaces.length > 0;
-  const spaces = new Set(status.googleChat.spaces.map((space) => space.name));
+  const googleSpaces = status.googleChat.available ? status.googleChat.spaces : [];
+  if (status.teams.length === 0) return status.slack.connected || googleSpaces.length > 0;
+  const spaces = new Set(googleSpaces.map((space) => space.name));
   return status.teams.every((team) =>
     team.chat === 'slack'
       ? status.slack.connected

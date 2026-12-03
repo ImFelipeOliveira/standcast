@@ -77,7 +77,16 @@ const record = (pulls: Pull[]) =>
     })),
   );
 
-const enableReport = (over: { enabled?: boolean; teamName?: string; channel?: string } = {}) =>
+const enableReport = (
+  over: {
+    enabled?: boolean;
+    teamName?: string;
+    channel?: string;
+    frequency?: 'daily' | 'weekly';
+    environments?: 'production' | 'staging' | 'both';
+    stagingBranch?: string | null;
+  } = {},
+) =>
   upsertTeamReport(
     db,
     {
@@ -88,6 +97,9 @@ const enableReport = (over: { enabled?: boolean; teamName?: string; channel?: st
       weekday: 'fri',
       time: '09:00',
       productionBranch: 'main',
+      frequency: over.frequency ?? 'weekly',
+      environments: over.environments ?? 'production',
+      stagingBranch: over.stagingBranch ?? null,
     },
     CUTOFF,
   );
@@ -105,9 +117,12 @@ function rewriter(
   return { calls, textModel };
 }
 
-async function setup(pulls: Pull[], opts: FakeOptions & { cfg?: StandcastConfig } = {}) {
+async function setup(
+  pulls: Pull[],
+  opts: FakeOptions & { cfg?: StandcastConfig; report?: Parameters<typeof enableReport>[0] } = {},
+) {
   await seedOrg(opts.cfg ?? config());
-  await enableReport();
+  await enableReport(opts.report);
   await record(pulls);
   const texts = new Map(pulls.map((p) => [p.text.number, p.text]));
   const fake = fakeDeps({
@@ -141,6 +156,37 @@ describe('enqueueProductionReportsIfDue', () => {
     await runTick(deps);
     await runTick(deps);
     expect(reportJobs()).toEqual([{ name: SEND_PRODUCTION_REPORT_JOB, data: job }]);
+  });
+
+  test('a daily report is due every workday at its time and never on other days', async () => {
+    await seedOrg(config());
+    await enableReport({ frequency: 'daily' });
+    const due = async (iso: string) => {
+      const { deps, queue } = fakeDeps();
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, new Date(iso));
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB);
+    };
+    expect(await due('2026-11-25T12:05:00.000Z')).toEqual([
+      { name: SEND_PRODUCTION_REPORT_JOB, data: { ...job, date: '2026-11-25' } },
+    ]);
+    expect(await due('2026-11-28T12:05:00.000Z')).toEqual([]);
+    expect(await due('2026-11-25T11:55:00.000Z')).toEqual([]);
+    expect(await due('2026-11-25T11:59:59.999Z')).toEqual([]);
+    expect(await due('2026-11-25T12:00:00.000Z')).toEqual([
+      { name: SEND_PRODUCTION_REPORT_JOB, data: { ...job, date: '2026-11-25' } },
+    ]);
+  });
+
+  test('a weekly report is still due only on its weekday', async () => {
+    await seedOrg(config());
+    await enableReport({ frequency: 'weekly' });
+    const due = async (iso: string) => {
+      const { deps, queue } = fakeDeps();
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, new Date(iso));
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB).length;
+    };
+    expect(await due('2026-11-27T12:05:00.000Z')).toBe(1);
+    expect(await due('2026-11-25T12:05:00.000Z')).toBe(0);
   });
 
   test('tick skips a disabled report, a report whose team left standcast.yml, and a sent delivery', async () => {
@@ -267,6 +313,7 @@ describe('sendProductionReport', () => {
     expect(await storedItems()).toEqual([
       {
         kind: 'removed',
+        environment: 'production',
         title: 'Export to CSV',
         liveSince: INSIDE,
         links: [{ label: 'api#10', url: 'https://github.com/acme/api/pull/10' }],
@@ -308,12 +355,14 @@ describe('sendProductionReport', () => {
     expect(await storedItems()).toEqual([
       {
         kind: 'new',
+        environment: 'production',
         title: 'import',
         liveSince: '2026-11-24T12:00:00.000Z',
         links: [{ label: 'api#11', url: 'https://github.com/acme/api/pull/11' }],
       },
       {
         kind: 'removed',
+        environment: 'production',
         title: 'Export to CSV',
         liveSince: INSIDE,
         links: [{ label: 'api#10', url: 'https://github.com/acme/api/pull/10' }],
@@ -540,6 +589,206 @@ teams:
     const row = await getDelivery(db, reportKey);
     expect(row?.status).toBe('failed');
     expect(row?.error?.startsWith('space_not_linked')).toBe(true);
+  });
+
+  const BOTH = { environments: 'both', stagingBranch: 'homolog' } as const;
+  const earlierReport = (environment?: 'production' | 'staging') =>
+    saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [
+        {
+          kind: 'new',
+          ...(environment ? { environment } : {}),
+          title: 'Export to CSV',
+          liveSince: '2026-11-18T12:00:00.000Z',
+          links: [{ label: 'api#7', url: 'https://github.com/acme/api/pull/7' }],
+        },
+      ],
+    });
+
+  test('both lists staging and production items in one message, staging first', async () => {
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { report: BOTH },
+    );
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toMatchObject([
+      { title: 'pix', environment: 'staging' },
+      { title: 'export', environment: 'production' },
+    ]);
+    expect(posted).toHaveLength(1);
+    const text = posted[0]?.msg.fallbackText ?? '';
+    const at = (s: string) => text.indexOf(s);
+    expect(at('In staging')).toBeGreaterThan(-1);
+    expect(at('In staging')).toBeLessThan(at('pix'));
+    expect(at('pix')).toBeLessThan(at('Live in production'));
+    expect(at('Live in production')).toBeLessThan(at('export'));
+  });
+
+  test('a pull request already in production is not listed under staging', async () => {
+    const before = '2026-11-19T12:00:00.000Z';
+    const { deps } = await setup(
+      [
+        { text: pr(3, 'feat: hotfix'), reachedAt: before, recordedAt: before },
+        { text: pr(3, 'feat: hotfix'), branch: 'homolog' },
+        { text: pr(4, 'feat: release'), branch: 'homolog' },
+        { text: pr(4, 'feat: release') },
+      ],
+      { report: BOTH },
+    );
+    await sendProductionReport(deps, job);
+    const items = await storedItems();
+    expect(items.filter((i) => i.environment === 'staging')).toEqual([]);
+    expect(items.map((i) => [i.title, i.environment])).toEqual([['release', 'production']]);
+  });
+
+  test('a staging revert never makes a Removed item', async () => {
+    const { deps } = await setup(
+      [
+        { text: pr(8, 'Revert "feat: export"', { body: 'Reverts acme/api#7' }), branch: 'homolog' },
+        { text: pr(9, 'feat: import'), branch: 'homolog' },
+      ],
+      { report: BOTH },
+    );
+    await earlierReport('production');
+    await sendProductionReport(deps, job);
+    const items = await storedItems();
+    expect(items.filter((i) => i.kind === 'removed')).toEqual([]);
+    expect(items.flatMap((i) => i.links.map((l) => l.label))).not.toContain('api#8');
+    expect(items.map((i) => [i.title, i.environment])).toEqual([['import', 'staging']]);
+  });
+
+  test('a stored report without environment still feeds Removed', async () => {
+    const { deps } = await setup(
+      [{ text: pr(8, 'Revert "feat: export"', { body: 'Reverts acme/api#7' }) }],
+      { report: BOTH },
+    );
+    await earlierReport();
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toEqual([
+      {
+        kind: 'removed',
+        environment: 'production',
+        title: 'Export to CSV',
+        liveSince: INSIDE,
+        links: [{ label: 'api#8', url: 'https://github.com/acme/api/pull/8' }],
+      },
+    ]);
+  });
+
+  test('a production revert ignores an earlier staging item', async () => {
+    const { deps } = await setup(
+      [{ text: pr(8, 'Revert "feat: export"', { body: 'Reverts acme/api#7' }) }],
+      { report: BOTH },
+    );
+    await earlierReport('staging');
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).filter((i) => i.kind === 'removed')).toEqual([]);
+  });
+
+  test('staging only with the production branch as staging branch lists its pull requests', async () => {
+    const { deps } = await setup([{ text: pr(1, 'feat: pix') }], {
+      report: { environments: 'staging', stagingBranch: 'main' },
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['pix', 'staging'],
+    ]);
+  });
+
+  test('a retried report renders with the environments it was built with', async () => {
+    const { deps, posted } = await setup([], { report: { environments: 'production' } });
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: DATE,
+      windowStart: CUTOFF,
+      windowEnd: SETTLED,
+      items: [
+        {
+          kind: 'new',
+          environment: 'staging',
+          title: 'Pix checkout',
+          liveSince: INSIDE,
+          links: [],
+        },
+      ],
+    });
+    await sendProductionReport(deps, job);
+    const text = posted[0]?.msg.fallbackText ?? '';
+    expect(text).toContain('In staging');
+    expect(text).not.toContain('Live in production');
+  });
+
+  test('a retry splits the stored report the same way after the environments setting changes', async () => {
+    const { deps, posted, queue, hooks, failWith } = await setup([], { report: BOTH });
+    const name = (i: number) => `Item ${String(i).padStart(2, '0')} ${'x'.repeat(90)}`;
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: DATE,
+      windowStart: CUTOFF,
+      windowEnd: SETTLED,
+      items: Array.from({ length: 30 }, (_, i) => ({
+        kind: 'new' as const,
+        environment: 'production' as const,
+        title: name(i),
+        liveSince: INSIDE,
+        links: [],
+      })),
+    });
+    hooks.afterSend = async () => {
+      failWith(new ChatDeliveryError('ratelimited', 'slow down'));
+    };
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ChatDeliveryError);
+    expect(posted).toHaveLength(1);
+
+    hooks.afterSend = undefined;
+    failWith(null);
+    await enableReport({ environments: 'production' });
+    await sendProductionReport(deps, job);
+    expect(posted).toHaveLength(2);
+
+    const jobs = replyJobs(queue).map((j) => j.data);
+    expect(jobs.map((j) => j.index).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 30 }, (_, i) => i),
+    );
+    for (const { index, thread } of jobs) {
+      const message = posted[thread.id === '1.0' ? 0 : 1]?.msg.fallbackText;
+      expect(message).toContain(name(index));
+    }
+  });
+
+  test('staging only reads only the staging branch', async () => {
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { report: { environments: 'staging', stagingBranch: 'homolog' } },
+    );
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['pix', 'staging'],
+    ]);
+    expect(posted[0]?.msg.fallbackText.startsWith('In staging ·')).toBe(true);
+  });
+
+  test('team members are resolved once per report', async () => {
+    const { deps } = await setup(
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { cfg: config('[alice, "@acme/ghosts"]'), report: BOTH },
+    );
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      await sendProductionReport(deps, job);
+    } finally {
+      spy.mockRestore();
+    }
+    const incomplete = logged.filter((l) => l[0] === 'production report team members incomplete');
+    expect(incomplete).toHaveLength(1);
+    expect((await storedItems()).map((i) => i.environment)).toEqual(['staging', 'production']);
   });
 });
 
