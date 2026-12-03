@@ -219,6 +219,25 @@ describe('production report repo', () => {
     ).toEqual([]);
   });
 
+  test('pullRequestsOnBranch includes a row recorded exactly at upTo and only matches its installation and branch', async () => {
+    await seed();
+    await upsertInstallation(db, { id: 22, accountLogin: 'other', accountType: 'Organization' });
+    await recordProductionPullRequests(db, INST, [
+      { ...pr(1, T0, 'main', T1), repository: 'api' },
+      { ...pr(1, T0, 'homolog', T0), repository: 'api' },
+      { ...pr(2, T0, 'main', T0), repository: 'api' },
+    ]);
+    await recordProductionPullRequests(db, 22, [{ ...pr(1, T0, 'main', T0), repository: 'api' }]);
+    expect(
+      await pullRequestsOnBranch(db, {
+        installationId: INST,
+        branch: 'main',
+        upTo: T1,
+        numbers: [1],
+      }),
+    ).toEqual([{ repository: 'api', number: 1 }]);
+  });
+
   test('recording the same pull request twice keeps the first reached_at', async () => {
     await seed();
     expect(await recordProductionPullRequests(db, INST, [pr(1, T0)])).toBe(1);

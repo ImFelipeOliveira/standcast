@@ -166,7 +166,7 @@ describe('buildProductionReport environments', () => {
       from: '2026-11-21',
       to: '2026-11-21',
     });
-    expect(toPlainText(chunk?.message.blocks ?? [])).toContain(
+    expect(toPlainText(chunk?.message.blocks ?? []).split('\n')[0]).toBe(
       'Live in production · T · 2026-11-21',
     );
   });
