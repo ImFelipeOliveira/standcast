@@ -41,6 +41,7 @@ function baseStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
       {
         name: 'backend',
         channel: '#daily-backend',
+        chat: 'slack',
         remindAt: '09:00',
         digestAt: '10:00',
         tracker: 'linear',
@@ -48,6 +49,7 @@ function baseStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
       {
         name: 'plataforma',
         channel: '#daily-plataforma',
+        chat: 'slack',
         remindAt: '09:30',
         digestAt: '10:30',
         tracker: null,
@@ -733,6 +735,7 @@ describe('configuração', () => {
           {
             name: 'backend',
             channel: '#daily-backend',
+            chat: 'slack',
             remindAt: '09:00',
             digestAt: '10:00',
             tracker: null,
@@ -740,6 +743,7 @@ describe('configuração', () => {
           {
             name: 'plataforma',
             channel: 'spaces/PLAT',
+            chat: 'google-chat',
             remindAt: '09:30',
             digestAt: '10:30',
             tracker: null,

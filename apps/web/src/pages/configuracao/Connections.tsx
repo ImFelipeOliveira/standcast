@@ -9,29 +9,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { useT } from '../../i18n';
 import { linkErrorMessage, reasonText, TRACKER_NOTICES, type Translate } from './labels';
-
-type LinearState = 'done' | 'todo' | 'error';
-
-export const usesLinear = (status: SetupStatus) =>
-  status.teams.some((team) => team.tracker === 'linear');
-
-export const linearState = (status: SetupStatus): LinearState => {
-  if (!status.linear.connected) return 'todo';
-  return status.linear.invalid ? 'error' : 'done';
-};
-
-export const chatConnected = (status: SetupStatus) =>
-  status.slack.connected || status.googleChat.spaces.length > 0;
-
-export function setupProgress(status: SetupStatus): { done: number; total: number } {
-  const steps = [
-    true,
-    chatConnected(status),
-    status.config.status === 'configured',
-    ...(usesLinear(status) ? [linearState(status) === 'done'] : []),
-  ];
-  return { done: steps.filter(Boolean).length, total: steps.length };
-}
+import { linearState, usesLinear } from './setup-steps';
 
 const connectUrl = (provider: 'slack' | 'linear', installationId: number) =>
   `${apiUrl}/connect/${provider}?installation_id=${installationId}`;

@@ -12,8 +12,9 @@ import { SectionHeader } from '../../shell/SectionHeader';
 import { Loading } from '../RouteStates';
 import { ApiKeys } from './ApiKeys';
 import { ConfigFile } from './ConfigFile';
-import { Connections, setupProgress } from './Connections';
+import { Connections } from './Connections';
 import { FailedDeliveries } from './FailedDeliveries';
+import { setupProgress } from './setup-steps';
 import { Webhooks } from './Webhooks';
 
 export function LoadError({ onRetry, header = true }: { onRetry: () => void; header?: boolean }) {
