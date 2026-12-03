@@ -36,7 +36,7 @@ At the top is the **Get started** card, a list of five steps in this order:
 4. **Connect Linear**, listed only when a team uses `tracker.provider: linear`
 5. **Bring your team**
 
-A badge in the header counts the steps, for example **2 of 3 steps done**. It counts the first four, so **Bring your team** is not counted. Each step has a badge: **Done**, **To do**, **Needs attention**, or **Next**. The first step that is not done is the next one: it is marked **Next** and carries its action, such as **Connect Slack**, **Create standcast.yml from the template** or **Connect Linear**. When every counted step is done, the title becomes **Setup complete** and a **Hide** button appears. Hiding the card is remembered in that browser only.
+A badge in the header counts the steps, for example **2 of 3 steps done**. It counts every step except **Bring your team**. The screen numbers the steps in order, so without Linear **Bring your team** is step 4; the Linear step only appears when a team uses Linear. Each step has a badge: **Done**, **To do**, **Needs attention**, or **Next**. The first step that is not done is the next one: it is marked **Next** and carries its action, such as **Connect Slack**, **Create standcast.yml from the template** or **Connect Linear**. When every counted step is done, the title becomes **Setup complete** and a **Hide** button appears. Hiding the card is remembered in that browser only.
 
 Below the card, the page has one section per piece:
 
@@ -52,9 +52,9 @@ The page also lists the latest failed deliveries and, for admins, the API keys a
 
 Each team posts to Slack or Google Chat, set per team in `standcast.yml`. Connect the ones your teams use. The step is done when every team in the file has its chat ready: Slack connected for a team on Slack, and a linked space for a team on Google Chat. Before the file exists, either one is enough. Using Google Chat instead of Slack? The step points you to the Google Chat card.
 
-**Slack.** An admin clicks **Connect Slack** and approves the app in the Slack workspace. The Slack step then shows a check, the **Connected** badge and "Connected to" the workspace name, and a **Reconnect Slack** button to connect again. Other members see the connection read-only. While Slack is not connected yet, they see "Only an admin can connect or reconnect Slack." See [Slack](/admin/slack) for the permissions and for private channels.
+**Slack.** An admin clicks **Connect Slack** and approves the app in the Slack workspace. The Slack card then shows the **Connected** badge and "Connected to" the workspace name, and a **Reconnect Slack** button to connect again. Other members see the connection read-only. While Slack is not connected yet, they see "Only an admin can connect or reconnect Slack." See [Slack](/admin/slack) for the permissions and for private channels.
 
-**Google Chat.** Add the Standcast app to the Google Chat space; it posts a link code. An admin pastes the code in the **Google Chat** step, or in the Google Chat card of the [web app](/admin/web-app), and clicks **Link space**. Then each person clicks **Link my account** under the team digest, or mentions the app in the space, to link their Google Chat user. See [Google Chat](/admin/google-chat).
+**Google Chat.** Add the Standcast app to the Google Chat space; it posts a link code. An admin pastes the code in the Google Chat card of the [web app](/admin/web-app), and clicks **Link space**. Then each person clicks **Link my account** under the team digest, or mentions the app in the space, to link their Google Chat user. See [Google Chat](/admin/google-chat).
 
 ## 3. Create `standcast.yml`
 

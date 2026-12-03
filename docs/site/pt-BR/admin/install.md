@@ -36,7 +36,7 @@ No topo fica o cartão **Primeiros passos**, uma lista de cinco passos nesta ord
 4. **Conecte o Linear**, listado só quando algum time usa `tracker.provider: linear`
 5. **Traga o seu time**
 
-Um selo no cabeçalho conta os passos, por exemplo **2 de 3 etapas concluídas**. Ele conta os quatro primeiros, então **Traga o seu time** não entra na conta. Cada passo tem um selo: **Feito**, **A fazer**, **Precisa de atenção** ou **Próximo**. O primeiro passo que não está feito é o próximo: ele leva o selo **Próximo** e a sua ação, como **Conectar Slack**, **Criar standcast.yml com o modelo** ou **Conectar o Linear**. Quando todos os passos contados estão feitos, o título vira **Configuração concluída** e aparece o botão **Ocultar**. Ocultar o cartão vale só nesse navegador.
+Um selo no cabeçalho conta os passos, por exemplo **2 de 3 etapas concluídas**. Ele conta todos os passos, menos **Traga o seu time**. A tela numera os passos em ordem, então sem o Linear **Traga o seu time** é o passo 4; o passo do Linear só aparece quando um time usa o Linear. Cada passo tem um selo: **Feito**, **Pendente**, **Requer atenção** ou **Próximo**. O primeiro passo que não está feito é o próximo: ele leva o selo **Próximo** e a sua ação, como **Conectar Slack**, **Criar standcast.yml com o modelo** ou **Conectar o Linear**. Quando todos os passos contados estão feitos, o título vira **Configuração concluída** e aparece o botão **Ocultar**. Ocultar o cartão vale só nesse navegador.
 
 Abaixo do cartão, a página tem uma seção para cada peça:
 
@@ -52,9 +52,9 @@ A página mostra também as últimas entregas com falha e, para admins, as API k
 
 Cada time publica no Slack ou no Google Chat, conforme o `standcast.yml`. Conecte os que os seus times usam. O passo fica feito quando todo time do arquivo tem o chat pronto: Slack conectado para um time no Slack, e um espaço vinculado para um time no Google Chat. Antes de o arquivo existir, basta um dos dois. Usa o Google Chat em vez do Slack? O passo aponta para o cartão do Google Chat.
 
-**Slack.** Um admin clica em **Conectar Slack** e aprova o app no workspace do Slack. A etapa do Slack passa a mostrar um visto, o selo **Conectado** e "Conectado a" com o nome do workspace, e um botão **Reconectar Slack** para conectar de novo. Os outros membros veem a conexão só para leitura. Enquanto o Slack ainda não está conectado, eles veem "Só um admin pode conectar ou reconectar o Slack." Veja [Slack](/pt-BR/admin/slack) para as permissões e os canais privados.
+**Slack.** Um admin clica em **Conectar Slack** e aprova o app no workspace do Slack. O card do Slack passa a mostrar o selo **Conectado** e "Conectado a" com o nome do workspace, e um botão **Reconectar Slack** para conectar de novo. Os outros membros veem a conexão só para leitura. Enquanto o Slack ainda não está conectado, eles veem "Só um admin pode conectar ou reconectar o Slack." Veja [Slack](/pt-BR/admin/slack) para as permissões e os canais privados.
 
-**Google Chat.** Adicione o app do Standcast ao espaço do Google Chat; ele publica um código de vínculo. Um admin cola o código na etapa **Google Chat**, ou no card do Google Chat do [app web](/pt-BR/admin/web-app), e clica em **Vincular espaço**. Depois, cada pessoa clica em **Vincular minha conta** embaixo do consolidado do time, ou menciona o app no espaço, para vincular o usuário dela no Google Chat. Veja [Google Chat](/pt-BR/admin/google-chat).
+**Google Chat.** Adicione o app do Standcast ao espaço do Google Chat; ele publica um código de vínculo. Um admin cola o código no card do Google Chat do [app web](/pt-BR/admin/web-app), e clica em **Vincular espaço**. Depois, cada pessoa clica em **Vincular minha conta** embaixo do consolidado do time, ou menciona o app no espaço, para vincular o usuário dela no Google Chat. Veja [Google Chat](/pt-BR/admin/google-chat).
 
 ## 3. Crie o `standcast.yml`
 
