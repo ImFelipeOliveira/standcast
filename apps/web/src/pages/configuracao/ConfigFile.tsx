@@ -11,34 +11,10 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table';
-import { type Lang, useLang, useT } from '../../i18n';
+import { useLang, useT } from '../../i18n';
+import { browserTimezone, standcastYmlTemplate, templateChat } from './config-template';
 import { CONFIG_NOTICES, reasonText } from './labels';
 import { LooseNotices, Teams } from './Teams';
-
-export function standcastYmlTemplate(login: string, teamName: string, lang: Lang): string {
-  return `teams:
-  - name: ${teamName} Slack
-    language: ${lang}
-    timezone: America/Sao_Paulo
-    remind_at: "09:00"
-    digest_at: "10:00"
-    managers: [${login}]
-    members: [${login}]
-    chat:
-      provider: slack
-      channel: "#daily"
-  - name: ${teamName} Google Chat
-    language: ${lang}
-    timezone: America/Sao_Paulo
-    remind_at: "09:00"
-    digest_at: "10:00"
-    managers: [${login}]
-    members: [${login}]
-    chat:
-      provider: google-chat
-      channel: spaces/AAAAAAAAAAA
-`;
-}
 
 export function newConfigFileUrl(
   owner: string,
@@ -73,7 +49,13 @@ export function ConfigAction({ status }: { status: SetupStatus }) {
           status.owner,
           status.configRepo.name,
           status.configRepo.defaultBranch,
-          standcastYmlTemplate(status.login, t('setup.config.templateTeam'), lang),
+          standcastYmlTemplate({
+            login: status.login,
+            teamName: t('setup.config.templateTeam'),
+            lang,
+            timezone: browserTimezone(),
+            chat: templateChat(status),
+          }),
         )}
         label={t('setup.config.createFile')}
       />
@@ -95,7 +77,13 @@ export function ConfigFile({ status }: { status: SetupStatus }) {
   const lang = useLang();
   const { config } = status;
   const configured = config.status === 'configured';
-  const template = standcastYmlTemplate(status.login, t('setup.config.templateTeam'), lang);
+  const template = standcastYmlTemplate({
+    login: status.login,
+    teamName: t('setup.config.templateTeam'),
+    lang,
+    timezone: browserTimezone(),
+    chat: templateChat(status),
+  });
   const names = new Set(configured ? status.teams.map((team) => team.name) : []);
   const looseNotices = status.teamNotices.filter((notice) => !names.has(notice.team));
   return (

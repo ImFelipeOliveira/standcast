@@ -245,7 +245,7 @@ export const en: Record<MessageKey, string> = {
   'setup.config.instruction':
     "Create standcast.yml at the root of the organization's private .github-private repository, on the default branch. Standcast reads .github-private first and falls back to .github.",
   'setup.config.templateHint':
-    'The template has one Slack team and one Google Chat team. Keep the one you use, set its channel, and delete the other before committing.',
+    "Change the channel to your team's channel and add your team's GitHub logins to members before committing.",
   'setup.config.createFile': 'Create standcast.yml from the template',
   'setup.config.createRepo': 'Create the {repo} repository',
   'setup.config.selectedRepositories':

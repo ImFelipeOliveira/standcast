@@ -250,7 +250,7 @@ export const ptBR = {
   'setup.config.instruction':
     'Crie o arquivo standcast.yml na raiz do repositório privado .github-private da organização, na branch padrão. O Standcast lê o .github-private primeiro e, sem ele, o .github.',
   'setup.config.templateHint':
-    'O modelo tem um time no Slack e um time no Google Chat. Mantenha o que você usa, ajuste o canal dele e apague o outro antes do commit.',
+    'Troque o canal pelo canal do seu time e adicione os logins do GitHub do time em members antes de fazer o commit.',
   'setup.config.createFile': 'Criar standcast.yml com o modelo',
   'setup.config.createRepo': 'Criar o repositório {repo}',
   'setup.config.selectedRepositories':
