@@ -61,6 +61,35 @@ function LinkButton({ href, primary, label }: { href: string; primary?: boolean;
   );
 }
 
+export function ConfigAction({ status }: { status: SetupStatus }) {
+  const t = useT();
+  const lang = useLang();
+  const { config } = status;
+  if (config.status === 'unconfigured') {
+    return status.configRepo.exists ? (
+      <LinkButton
+        primary
+        href={newConfigFileUrl(
+          status.owner,
+          status.configRepo.name,
+          status.configRepo.defaultBranch,
+          standcastYmlTemplate(status.login, t('setup.config.templateTeam'), lang),
+        )}
+        label={t('setup.config.createFile')}
+      />
+    ) : (
+      <LinkButton
+        primary
+        href={newConfigRepoUrl(status.owner, status.configRepo.name)}
+        label={t('setup.config.createRepo', { repo: status.configRepo.name })}
+      />
+    );
+  }
+  return status.configFileUrl ? (
+    <LinkButton href={status.configFileUrl} label={t('setup.config.editOnGithub')} />
+  ) : null;
+}
+
 export function ConfigFile({ status }: { status: SetupStatus }) {
   const t = useT();
   const lang = useLang();
@@ -69,34 +98,11 @@ export function ConfigFile({ status }: { status: SetupStatus }) {
   const template = standcastYmlTemplate(status.login, t('setup.config.templateTeam'), lang);
   const names = new Set(configured ? status.teams.map((team) => team.name) : []);
   const looseNotices = status.teamNotices.filter((notice) => !names.has(notice.team));
-  const action =
-    config.status === 'unconfigured' ? (
-      status.configRepo.exists ? (
-        <LinkButton
-          primary
-          href={newConfigFileUrl(
-            status.owner,
-            status.configRepo.name,
-            status.configRepo.defaultBranch,
-            template,
-          )}
-          label={t('setup.config.createFile')}
-        />
-      ) : (
-        <LinkButton
-          primary
-          href={newConfigRepoUrl(status.owner, status.configRepo.name)}
-          label={t('setup.config.createRepo', { repo: status.configRepo.name })}
-        />
-      )
-    ) : status.configFileUrl ? (
-      <LinkButton href={status.configFileUrl} label={t('setup.config.editOnGithub')} />
-    ) : null;
   return (
-    <Card aria-labelledby="setup-config">
+    <Card id="setup-config" aria-labelledby="setup-config-title">
       <CardHeader>
         <div className="flex flex-col gap-0.5">
-          <CardTitle id="setup-config">{t('setup.config.title')}</CardTitle>
+          <CardTitle id="setup-config-title">{t('setup.config.title')}</CardTitle>
           <CardDescription>
             {configured
               ? t('setup.config.description', { repo: status.configRepo.name })
@@ -113,7 +119,7 @@ export function ConfigFile({ status }: { status: SetupStatus }) {
           ) : (
             <Badge variant="neutral">{t('setup.badge.todo')}</Badge>
           )}
-          {action}
+          <ConfigAction status={status} />
         </span>
       </CardHeader>
       {!configured &&

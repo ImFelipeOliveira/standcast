@@ -14,6 +14,7 @@ import { ApiKeys } from './ApiKeys';
 import { ConfigFile } from './ConfigFile';
 import { Connections } from './Connections';
 import { FailedDeliveries } from './FailedDeliveries';
+import { GetStarted } from './GetStarted';
 import { setupProgress } from './setup-steps';
 import { Webhooks } from './Webhooks';
 
@@ -90,6 +91,7 @@ export function ConfiguracaoPage({
       </div>
       {tab === 'general' ? (
         <>
+          <GetStarted status={status} installationId={installationId} />
           <Connections status={status} />
           <ConfigFile status={status} />
           <FailedDeliveries status={status} />
