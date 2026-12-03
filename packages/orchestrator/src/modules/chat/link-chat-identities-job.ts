@@ -44,9 +44,9 @@ export async function linkInstallationChatIdentities(
   let retry: unknown;
   for (const member of candidates) {
     if (linked.has(member.login.toLowerCase())) continue;
+    if (chatOverrideFor(memberOverrides(config, member.login), 'slack')) continue;
     try {
-      const override = chatOverrideFor(memberOverrides(config, member.login), 'slack');
-      await linkProvider(deps, installationId, 'slack', member.id, override, member.email);
+      await linkProvider(deps, installationId, 'slack', member.id, undefined, member.email);
     } catch (error) {
       if (error instanceof ChatDeliveryError && error.code === 'ratelimited') throw error;
       logError('chat identity link failed', error, { installationId: String(installationId) });

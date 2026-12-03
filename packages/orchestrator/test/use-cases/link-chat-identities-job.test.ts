@@ -76,7 +76,7 @@ describe('linkInstallationChatIdentities', () => {
     ]);
   });
 
-  test('the job leaves linked members and overrides as they are', async () => {
+  test('the job leaves linked members as they are and does not store overrides', async () => {
     const { alice } = await seedTeam(config('[alice, bob]', 'members:\n  Bob: { slack: U0BOB }'));
     await connectSlack();
     await setIdentity(db, INST, alice.id, 'slack', 'U0ALICE');
@@ -91,10 +91,7 @@ describe('linkInstallationChatIdentities', () => {
       }) as never;
     await linkInstallationChatIdentities(deps, INST);
     expect(emails).toEqual([]);
-    expect([...(await getIdentities(db, INST, 'slack'))].sort()).toEqual([
-      ['alice', 'U0ALICE'],
-      ['bob', 'U0BOB'],
-    ]);
+    expect([...(await getIdentities(db, INST, 'slack'))]).toEqual([['alice', 'U0ALICE']]);
   });
 
   test('the job does nothing when Slack is not connected', async () => {
