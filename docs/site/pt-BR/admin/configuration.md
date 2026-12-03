@@ -276,7 +276,7 @@ members:
 | `linear` | sim | E-mail da pessoa no Linear. Opcional: sem ele, o Standcast usa o e-mail principal verificado do GitHub. Precisa ser um e-mail |
 | `jira` | em breve | Conta no Jira |
 
-Um mapeamento `slack` vale a partir do próximo consolidado, mesmo para quem nunca entrou. Quem não tem mapeamento é ligado pelo e-mail ao entrar (com a `/daily` no Claude Code ou o `standcast login`) ou na página de setup. Se você conectar outro workspace do Slack, as ligações por e-mail são apagadas e um job em segundo plano as refaz a partir dos e-mails do GitHub que o Standcast guardou.
+Um mapeamento `slack` vale a partir do próximo consolidado, mesmo para quem nunca entrou. Quem não tem mapeamento é ligado pelo e-mail ao entrar (com a `/daily` no Claude Code ou o `standcast login`) ou na página de setup. Se você conectar outro workspace do Slack, as ligações por e-mail são apagadas e um job em segundo plano tenta refazê-las a partir dos e-mails do GitHub que o Standcast guardou; quem ele não conseguir vincular entra de novo.
 
 Nas menções do consolidado, um mapeamento `google_chat` vale mais que o vínculo feito pelo chat. Quando o mapeamento é diferente desse vínculo, as mensagens diretas só o usam se esse usuário participa de um espaço do Google Chat vinculado à sua organização; caso contrário, falham com `no_chat_identity`. Veja [Google Chat](/pt-BR/admin/google-chat#como-as-pessoas-sao-vinculadas).
 

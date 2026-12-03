@@ -17,7 +17,7 @@ Você não instala a CLI e não precisa reiniciar. O plugin inicia o servidor MC
 
 Digite `/daily`. Na primeira vez:
 
-1. Se você ainda não entrou, o Claude mostra um link do GitHub e um código, e o navegador abre. Digite o código e autorize o Standcast. O Claude espera você autorizar.
+1. Se você ainda não entrou, ou a sua conta não tinha organização com o Standcast da última vez que você entrou, o Claude mostra um link do GitHub e um código, e o navegador abre. Digite o código e autorize o Standcast. O Claude espera você autorizar. Se mesmo assim não houver organização, peça a um admin para instalar o Standcast.
 2. O Claude lista o que ainda falta ligar à sua conta, uma linha para cada, com o que fazer: Slack, Google Chat e Linear. Isso nunca trava a daily; você pode corrigir depois.
 3. Você escreve e confirma a daily como de costume. Veja [Skill do Claude Code](/pt-BR/members/claude-code).
 

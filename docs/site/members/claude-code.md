@@ -17,7 +17,7 @@ Nothing else to install and no restart. The plugin starts the MCP server with a 
 
 ## Sign in and links
 
-The first time, if you are not signed in yet, `/daily` shows a GitHub link and a code, and your browser opens. Authorize Standcast; `/daily` waits for you and goes on. The credentials are saved in the same place as `standcast login`.
+The first time, if you are not signed in yet or your account had no organization with Standcast, `/daily` shows a GitHub link and a code, and your browser opens. Authorize Standcast; `/daily` waits for you and goes on. The credentials are saved in the same place as `standcast login`.
 
 `/daily` then lists the links your account is missing (Slack, Google Chat, Linear), one line each with what to do. It never blocks the daily. See [Write your first daily](/members/getting-started#_2-run-daily).
 
