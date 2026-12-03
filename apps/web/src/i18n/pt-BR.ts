@@ -176,10 +176,12 @@ export const ptBR = {
   'setup.start.chat.description': 'Lembretes e consolidados são postados no chat dos seus times.',
   'setup.start.chat.google':
     'No Google Chat, adicione o app do Standcast ao espaço do time; ele posta um código. Cole o código no card do Google Chat abaixo.',
+  'setup.start.chat.unavailable':
+    'O chat do standcast.yml não está disponível neste servidor. Peça a quem opera o Standcast para ativá-lo, ou troque o chat do time.',
   'setup.start.chat.adminOnly': 'Um admin da sua organização faz isso.',
   'setup.start.config.title': 'Crie o standcast.yml',
   'setup.start.config.description':
-    'O Standcast lê os times do standcast.yml no repositório privado .github-private da sua organização. Privado, para os e-mails e ids de chat das pessoas não ficarem públicos.',
+    'O Standcast lê os times do standcast.yml no repositório .github-private da sua organização, ou no .github se ele não existir. Prefira o .github-private: ele é privado, e os e-mails e ids de chat das pessoas não ficam públicos.',
   'setup.start.config.review': 'Revisar o standcast.yml',
   'setup.start.linear.title': 'Conecte o Linear',
   'setup.start.linear.description': 'Times que usam o Linear levam os cards para a daily.',

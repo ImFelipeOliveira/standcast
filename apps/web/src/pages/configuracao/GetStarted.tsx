@@ -106,6 +106,9 @@ function StepAction({ id, status }: { id: SetupStepId; status: SetupStatus }) {
             <p className="m-0 text-[13px] text-muted">{t('setup.start.chat.google')}</p>
           </>
         ) : null}
+        {!need.slack && !need.google ? (
+          <p className="m-0 text-[13px] text-muted">{t('setup.start.chat.unavailable')}</p>
+        ) : null}
       </div>
     );
   }
@@ -123,9 +126,12 @@ function StepAction({ id, status }: { id: SetupStepId; status: SetupStatus }) {
           <p className="m-0 text-[13px] text-muted">
             {t('setup.config.selectedRepositories', { repo: status.configRepo.name })}
           </p>
-          <LinkButton href={status.configRepo.installationSettingsUrl}>
-            {t('setup.config.chooseRepositories')}
-          </LinkButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <ConfigAction status={status} />
+            <LinkButton href={status.configRepo.installationSettingsUrl}>
+              {t('setup.config.chooseRepositories')}
+            </LinkButton>
+          </div>
         </div>
       );
     return <ConfigAction status={status} />;

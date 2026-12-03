@@ -175,10 +175,12 @@ export const en: Record<MessageKey, string> = {
   'setup.start.chat.description': "Reminders and digests are posted in your team's chat.",
   'setup.start.chat.google':
     "For Google Chat, add the Standcast app to your team's space; it posts a code. Paste it in the Google Chat card below.",
+  'setup.start.chat.unavailable':
+    "The chat in standcast.yml is not available on this server. Ask whoever runs Standcast to enable it, or change the team's chat.",
   'setup.start.chat.adminOnly': 'An admin of your organization does this.',
   'setup.start.config.title': 'Create standcast.yml',
   'setup.start.config.description':
-    "Standcast reads your teams from standcast.yml in your organization's private .github-private repository. Private, so people's emails and chat ids stay out of public view.",
+    "Standcast reads your teams from standcast.yml in your organization's .github-private repository, or in .github if there is none. Prefer .github-private: it is private, so people's emails and chat ids stay out of public view.",
   'setup.start.config.review': 'Review standcast.yml',
   'setup.start.linear.title': 'Connect Linear',
   'setup.start.linear.description': 'Teams that use Linear get their cards in the daily.',

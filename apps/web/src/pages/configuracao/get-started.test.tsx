@@ -166,7 +166,25 @@ describe('GetStarted', () => {
     );
     expect(config).toContain('Choose repositories on GitHub');
     expect(config).toContain('https://github.com/settings/installations/11');
-    expect(config).not.toContain('Create the .github-private repository');
+    expect(config).toContain('Create the .github-private repository');
+  });
+
+  test('a Google Chat team with Google Chat off on the server explains why there is no action', () => {
+    const chat = row(
+      render(
+        status({
+          slack: done.slack as never,
+          googleChat: { available: false, spaces: [] } as never,
+          teams: [
+            { name: 'T', chat: 'google-chat', channel: 'spaces/A', tracker: 'none' },
+          ] as never,
+        }),
+      ),
+      'chat',
+    );
+    expect(chat).toContain('is not available on this server');
+    expect(chat).not.toContain('/connect/slack');
+    expect(chat).not.toContain('#setup-google-chat');
   });
 
   const linearTeam = [{ name: 'T', chat: 'slack', channel: '#d', tracker: 'linear' }] as never;
