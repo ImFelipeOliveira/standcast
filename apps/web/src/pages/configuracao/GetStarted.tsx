@@ -12,7 +12,7 @@ import { linearState, nextStep, type SetupStep, type SetupStepId, setupSteps } f
 
 const hiddenKey = (installationId: number) => `standcast.getStarted.hidden.${installationId}`;
 
-function readHidden(installationId: number): boolean {
+export function readHidden(installationId: number): boolean {
   try {
     return localStorage.getItem(hiddenKey(installationId)) === '1';
   } catch {
@@ -71,33 +71,67 @@ function MemberGuide({ installationId, admin }: { installationId: number; admin:
   );
 }
 
+function chatNeeds(status: SetupStatus) {
+  const { teams } = status;
+  const spaces = new Set(status.googleChat.spaces.map((space) => space.name));
+  const slack =
+    !status.slack.connected && (teams.length === 0 || teams.some((team) => team.chat === 'slack'));
+  const google =
+    status.googleChat.available &&
+    (teams.length === 0 ||
+      teams.some(
+        (team) => team.chat !== 'slack' && !(team.channel !== null && spaces.has(team.channel)),
+      ));
+  return { slack, google };
+}
+
 function StepAction({ id, status }: { id: SetupStepId; status: SetupStatus }) {
   const t = useT();
+  const adminLine = <p className="m-0 text-[13px] text-muted">{t('setup.start.chat.adminOnly')}</p>;
   if (id === 'chat') {
-    return status.admin ? (
+    if (!status.admin) return adminLine;
+    const need = chatNeeds(status);
+    return (
       <div className="flex flex-wrap items-center gap-2">
-        <LinkButton primary href={connectUrl('slack', status.installationId)}>
-          {t('setup.slack.connect')}
-        </LinkButton>
-        <a
-          className="text-[13px] text-accent-text underline underline-offset-[3px]"
-          href="#setup-google-chat"
-        >
-          {t('setup.start.chat.google')}
-        </a>
+        {need.slack ? (
+          <LinkButton primary href={connectUrl('slack', status.installationId)}>
+            {t('setup.slack.connect')}
+          </LinkButton>
+        ) : null}
+        {need.google ? (
+          <>
+            <LinkButton primary={!need.slack} href="#setup-google-chat">
+              {t('setup.googleChat.title')}
+            </LinkButton>
+            <p className="m-0 text-[13px] text-muted">{t('setup.start.chat.google')}</p>
+          </>
+        ) : null}
       </div>
-    ) : (
-      <p className="m-0 text-[13px] text-muted">{t('setup.start.chat.adminOnly')}</p>
     );
   }
   if (id === 'config') {
-    return status.config.status === 'invalid' ? (
-      <LinkButton href="#setup-config">{t('setup.start.config.review')}</LinkButton>
-    ) : (
-      <ConfigAction status={status} />
-    );
+    if (!status.admin) return adminLine;
+    if (status.config.status === 'invalid')
+      return <LinkButton href="#setup-config">{t('setup.start.config.review')}</LinkButton>;
+    if (
+      status.config.status === 'unconfigured' &&
+      !status.configRepo.exists &&
+      status.configRepo.repositorySelection === 'selected'
+    )
+      return (
+        <div className="flex flex-col items-start gap-2">
+          <p className="m-0 text-[13px] text-muted">
+            {t('setup.config.selectedRepositories', { repo: status.configRepo.name })}
+          </p>
+          <LinkButton href={status.configRepo.installationSettingsUrl}>
+            {t('setup.config.chooseRepositories')}
+          </LinkButton>
+        </div>
+      );
+    return <ConfigAction status={status} />;
   }
-  if (id === 'linear' && status.admin) {
+  if (id === 'linear') {
+    if (!status.admin) return adminLine;
     const href = connectUrl('linear', status.installationId);
     return linearState(status) === 'todo' ? (
       <LinkButton primary href={href}>
@@ -122,16 +156,15 @@ function StepRow({
   status: SetupStatus;
 }) {
   const t = useT();
-  const badge =
-    step.state === 'error' ? (
-      <Badge variant="bad">{t('setup.start.badge.error')}</Badge>
-    ) : step.state === 'done' ? (
-      <Badge variant="ok">{t('setup.start.badge.done')}</Badge>
-    ) : next ? (
-      <Badge>{t('setup.start.badge.next')}</Badge>
-    ) : (
-      <Badge variant="neutral">{t('setup.start.badge.todo')}</Badge>
-    );
+  const badge = !step.counted ? null : step.state === 'error' ? (
+    <Badge variant="bad">{t('setup.start.badge.error')}</Badge>
+  ) : step.state === 'done' ? (
+    <Badge variant="ok">{t('setup.start.badge.done')}</Badge>
+  ) : next ? (
+    <Badge>{t('setup.start.badge.next')}</Badge>
+  ) : (
+    <Badge variant="neutral">{t('setup.start.badge.todo')}</Badge>
+  );
   return (
     <li
       data-step={step.id}
@@ -164,9 +197,9 @@ export function GetStarted({
 }) {
   const t = useT();
   const [hidden, setHidden] = useState(() => readHidden(installationId));
-  if (hidden) return null;
   const steps = setupSteps(status);
   const next = nextStep(steps);
+  if (hidden && next === null) return null;
   return (
     <Card aria-labelledby="setup-start">
       <div className="flex flex-wrap items-center justify-between gap-3">

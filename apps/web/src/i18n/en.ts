@@ -172,8 +172,9 @@ export const en: Record<MessageKey, string> = {
   'setup.start.github.description':
     'Standcast reads pull requests and reviews from your repositories.',
   'setup.start.chat.title': 'Connect Slack or Google Chat',
-  'setup.start.chat.description': 'Reminders and digests are posted in your teams chat.',
-  'setup.start.chat.google': 'Using Google Chat instead? Link a space in the Google Chat card.',
+  'setup.start.chat.description': "Reminders and digests are posted in your team's chat.",
+  'setup.start.chat.google':
+    "For Google Chat, add the Standcast app to your team's space; it posts a code. Paste it in the Google Chat card below.",
   'setup.start.chat.adminOnly': 'An admin of your organization does this.',
   'setup.start.config.title': 'Create standcast.yml',
   'setup.start.config.description':
@@ -247,6 +248,8 @@ export const en: Record<MessageKey, string> = {
     "Create standcast.yml at the root of the organization's private .github-private repository, on the default branch. Standcast reads .github-private first and falls back to .github.",
   'setup.config.templateHint':
     "Change the channel to your team's channel and add your team's GitHub logins to members before committing.",
+  'setup.config.templateHintGoogleChat':
+    "Add your team's GitHub logins to members before committing.",
   'setup.config.createFile': 'Create standcast.yml from the template',
   'setup.config.createRepo': 'Create the {repo} repository',
   'setup.config.selectedRepositories':
