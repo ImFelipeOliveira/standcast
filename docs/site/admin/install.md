@@ -42,8 +42,8 @@ Below the card, the page has one section per piece:
 
 - **GitHub App**: installed on your organization, with a warning when Standcast lost access to the configuration repository;
 - **Slack**: **Connect Slack**, or **Reconnect Slack** once connected, for admins;
-- **Linear**: **Connect Linear**, or **Reconnect Linear** once connected, for admins;
-- **Google Chat**: the linked spaces and, for admins, a **Link code** field with **Link space**. It shows **Unavailable** when the server has no Google Chat app;
+- **Linear**: **Connect Linear**, or **Reconnect Linear** once connected, for admins. It shows **Optional** when no team uses Linear;
+- **Google Chat**: the linked spaces and, for admins, a **Link code** field with **Link space**. It shows **Optional** until a space is linked, and **Unavailable** when the server has no Google Chat app;
 - **standcast.yml file**: the state of the file and the repository it comes from. When it does not exist, a button to create it from a template, and the template itself. When it exists, **Edit on GitHub**, even while the file is invalid. A valid file adds one card per team, with its channel and times, and an invalid one adds a table of its errors. When the file is in a public repository and has identity overrides under `members`, a warning asks you to move it to `.github-private` or remove the overrides.
 
 The page also lists the latest failed deliveries and, for admins, the API keys and webhooks, then the support address.
@@ -96,7 +96,7 @@ Then set the tracker per team in `standcast.yml`. See [`tracker`](/admin/configu
 
 ## 5. Bring your team
 
-This step is not counted in the badge. It links to the [member guide](/members/getting-started) and has a **Copy link** button, so you can send the guide to everyone. **Open People and links** shows who is linked. See [Next steps](#next-steps) for what each member does.
+This step is not counted in the badge. It links to the [member guide](/members/getting-started) and has a **Copy link** button, so you can send the guide to everyone. For admins, **Open People and links** also appears and shows who is linked. See [Next steps](#next-steps) for what each member does.
 
 ## Configuration states
 

@@ -42,8 +42,8 @@ Abaixo do cartão, a página tem uma seção para cada peça:
 
 - **GitHub App**: instalado na sua organização, com um aviso quando o Standcast perdeu o acesso ao repositório de configuração;
 - **Slack**: **Conectar Slack**, ou **Reconectar Slack** depois de conectado, para admins;
-- **Linear**: **Conectar o Linear**, ou **Reconectar o Linear** depois de conectado, para admins;
-- **Google Chat**: os espaços vinculados e, para admins, um campo **Código de vínculo** com **Vincular espaço**. Mostra **Indisponível** quando o servidor não tem app do Google Chat;
+- **Linear**: **Conectar o Linear**, ou **Reconectar o Linear** depois de conectado, para admins. Mostra **Opcional** quando nenhum time usa o Linear;
+- **Google Chat**: os espaços vinculados e, para admins, um campo **Código de vínculo** com **Vincular espaço**. Mostra **Opcional** até um espaço ser vinculado, e **Indisponível** quando o servidor não tem app do Google Chat;
 - **Arquivo standcast.yml**: o estado do arquivo e o repositório de onde ele vem. Quando ele não existe, um botão para criá-lo a partir de um modelo, e o próprio modelo. Quando existe, **Editar no GitHub**, mesmo com o arquivo inválido. Um arquivo válido mostra também um cartão por time, com o canal e os horários, e um inválido, uma tabela com os erros. Quando o arquivo está em um repositório público e tem overrides de identidade em `members`, um aviso pede para movê-lo para o `.github-private` ou remover os overrides.
 
 A página mostra também as últimas entregas com falha e, para admins, as API keys e os webhooks, e depois o endereço de suporte.
@@ -96,7 +96,7 @@ Depois, defina o tracker de cada time no `standcast.yml`. Veja [`tracker`](/pt-B
 
 ## 5. Traga o seu time
 
-Este passo não entra na conta do selo. Ele leva ao [guia do membro](/pt-BR/members/getting-started) e tem um botão **Copiar link**, para você enviar o guia a todos. **Abrir Pessoas e vínculos** mostra quem já está vinculado. Veja os [Próximos passos](#proximos-passos) para o que cada membro faz.
+Este passo não entra na conta do selo. Ele leva ao [guia do membro](/pt-BR/members/getting-started) e tem um botão **Copiar link**, para você enviar o guia a todos. Para admins, **Abrir Pessoas e vínculos** também aparece e mostra quem já está vinculado. Veja os [Próximos passos](#proximos-passos) para o que cada membro faz.
 
 ## Estados da configuração
 
