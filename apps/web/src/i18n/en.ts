@@ -148,6 +148,7 @@ export const en: Record<MessageKey, string> = {
   'setup.pending.body':
     'GitHub has not finished telling Standcast about this installation. Refresh this page in a moment.',
   'setup.pending.refresh': 'Refresh the page',
+  'setup.pending.checking': 'Checking again…',
   'setup.heading': 'Setup',
   'setup.subtitle': 'Connect Standcast to your team tools and check that everything is running.',
   'setup.progress': '{done} of {total} steps done',

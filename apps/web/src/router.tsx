@@ -99,12 +99,14 @@ const setupRoute = createRoute({
   path: '/setup',
   validateSearch: (
     search: Record<string, unknown>,
-  ): { installation_id?: number; resynced?: '1' } => {
+  ): { installation_id?: number; resynced?: '1'; retry?: number } => {
     const id = parseInstallationId(search.installation_id);
     const resynced = search.resynced === '1' || search.resynced === 1 ? '1' : undefined;
+    const retry = Math.min(20, Math.max(0, Math.trunc(Number(search.retry)) || 0));
     return {
       ...(id === null ? {} : { installation_id: id }),
       ...(resynced ? { resynced } : {}),
+      ...(retry > 0 ? { retry } : {}),
     };
   },
   beforeLoad: async ({ context, search }) => {
@@ -125,9 +127,9 @@ const setupRoute = createRoute({
     }
   },
   component: function SetupHold() {
-    const { installation_id: installationId } = setupRoute.useSearch();
+    const { installation_id: installationId, retry = 0 } = setupRoute.useSearch();
     if (installationId === undefined) return null;
-    return <SetupPending installationId={installationId} />;
+    return <SetupPending installationId={installationId} retry={retry} />;
   },
 });
 

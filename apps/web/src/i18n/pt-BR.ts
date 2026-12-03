@@ -148,6 +148,7 @@ export const ptBR = {
   'setup.pending.body':
     'O GitHub ainda não terminou de avisar o Standcast sobre esta instalação. Atualize esta página em instantes.',
   'setup.pending.refresh': 'Atualizar a página',
+  'setup.pending.checking': 'Verificando de novo…',
   'setup.heading': 'Configuração',
   'setup.subtitle':
     'Conecte o Standcast às ferramentas do time e confira se tudo está funcionando.',
