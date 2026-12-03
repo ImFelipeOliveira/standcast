@@ -175,7 +175,7 @@ describe('logout and whoami', () => {
     const links = { login: 'alice', teams: [], email: null, chat: [], tracker: [] };
     const api = serve((req) =>
       new URL(req.url).searchParams.get('org') === 'beta'
-        ? json({ error: { code: 'boom', message: 'boom' } }, 500)
+        ? new Response('not json', { status: 200 })
         : json(links),
     );
     const ctx = await loggedIn(api.url);

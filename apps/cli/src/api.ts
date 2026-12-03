@@ -85,11 +85,18 @@ export type MyLinks = {
   tracker: { provider: string; status: string; source: string | null }[];
 };
 
-export const getMyLinks = (apiUrl: string, token: string, org: string) =>
-  request<MyLinks>(apiUrl, `/v1/me/links?org=${encodeURIComponent(org)}`, {
-    token,
-    timeoutMs: LINKS_TIMEOUT_MS,
-  });
+export const getMyLinks = async (apiUrl: string, token: string, org: string) => {
+  const links = await request<MyLinks | null>(
+    apiUrl,
+    `/v1/me/links?org=${encodeURIComponent(org)}`,
+    {
+      token,
+      timeoutMs: LINKS_TIMEOUT_MS,
+    },
+  );
+  if (!links) throw new NetworkError(apiUrl);
+  return links;
+};
 
 export const postDaily = (
   apiUrl: string,
