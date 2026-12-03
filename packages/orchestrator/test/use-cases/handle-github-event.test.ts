@@ -120,6 +120,9 @@ describe('handleGitHubEvent', () => {
         weekday: 'fri',
         time: '09:00',
         productionBranch: 'main',
+        frequency: 'weekly',
+        environments: 'production',
+        stagingBranch: null,
       },
       new Date('2026-11-24T12:00:00.000Z'),
     );
@@ -131,6 +134,35 @@ describe('handleGitHubEvent', () => {
     });
     expect(configJobs(queue).map((j) => j.name)).toEqual(['validate-config', 'load-config']);
     expect(queue.enqueued.filter((j) => j.name === 'record-production-push')).toEqual([]);
+  });
+
+  test('a push to the staging branch of a report that covers staging is recorded', async () => {
+    await upsertInstallation(db, { id: INST, accountLogin: 'acme', accountType: 'Organization' });
+    await upsertTeamReport(
+      db,
+      {
+        installationId: INST,
+        teamName: 'Sales',
+        enabled: true,
+        channel: '#sales',
+        weekday: 'fri',
+        time: '09:00',
+        productionBranch: 'main',
+        frequency: 'weekly',
+        environments: 'both',
+        stagingBranch: 'homolog',
+      },
+      new Date('2026-11-24T12:00:00.000Z'),
+    );
+    const { deps, queue } = fakeDeps({ source: found(VALID) });
+    noGitHub(deps);
+    await handleGitHubEvent(deps, 'push', {
+      ...push('api', 'refs/heads/homolog', { modified: ['src/x.ts'] }),
+      before: 'sha-before',
+    });
+    const jobs = queue.enqueued.filter((j) => j.name === 'record-production-push');
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.data).toMatchObject({ branch: 'homolog' });
   });
 
   test('a failing production enqueue fails the webhook so GitHub can redeliver it', async () => {
@@ -145,6 +177,9 @@ describe('handleGitHubEvent', () => {
         weekday: 'fri',
         time: '09:00',
         productionBranch: 'main',
+        frequency: 'weekly',
+        environments: 'production',
+        stagingBranch: null,
       },
       new Date('2026-11-24T12:00:00.000Z'),
     );

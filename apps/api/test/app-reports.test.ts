@@ -108,6 +108,9 @@ const report = {
   weekday: 'fri',
   time: '16:00',
   productionBranch: 'main',
+  frequency: 'weekly',
+  environments: 'production',
+  stagingBranch: null,
 };
 
 describe('/v1/app production report routes', () => {
@@ -170,6 +173,30 @@ describe('/v1/app production report routes', () => {
     ];
     for (const body of reportBad) {
       expect((await call(app, alice, 'POST', `${INST}/teams/Alpha/report`, body)).status).toBe(422);
+    }
+  });
+
+  test('a report body from an older client, without frequency, environments or stagingBranch, saves with the column defaults', async () => {
+    const { app, alice } = await harness();
+    const { frequency: _f, environments: _e, stagingBranch: _s, ...old } = report;
+    const path = `${INST}/teams/Alpha/report`;
+    const res = await call(app, alice, 'POST', path, old);
+    expect(res.status).toBe(200);
+    expect((await res.json()).report).toMatchObject({
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
+    });
+  });
+
+  test('an unknown frequency or environments value is rejected', async () => {
+    const { app, alice } = await harness();
+    for (const body of [
+      { ...report, frequency: 'monthly' },
+      { ...report, environments: 'qa' },
+    ]) {
+      const res = await call(app, alice, 'POST', `${INST}/teams/Alpha/report`, body);
+      expect(res.status).toBe(422);
     }
   });
 
