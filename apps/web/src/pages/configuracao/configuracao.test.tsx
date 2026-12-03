@@ -658,6 +658,11 @@ describe('configuração', () => {
       ),
     );
     expect(html).toContain('value="ABC12345"');
+    expect(html.includes('Este código veio de um link.')).toBe(true);
+    const typed = googleChatCard(
+      renderPage(adminStatus({ googleChat: { available: true, spaces: [] } }), adminContext),
+    );
+    expect(typed.includes('Este código veio de um link.')).toBe(false);
   });
 
   test('unavailable server shows the notice', () => {

@@ -206,6 +206,8 @@ export const en: Record<MessageKey, string> = {
   'setup.googleChat.unavailable': 'Google Chat is not available on this server.',
   'setup.googleChat.instructions':
     'Add the Standcast app to a Google Chat space; it posts a code. Paste it here.',
+  'setup.googleChat.fromLink':
+    'This code came from a link. Link the space only if you or someone on your team added the Standcast app to your own Google Chat space. After linking, check the space name in Linked spaces, and unlink it if you do not recognize it.',
   'setup.googleChat.spaces': 'Linked spaces',
   'setup.googleChat.none': 'No space linked yet.',
   'setup.googleChat.code': 'Link code',

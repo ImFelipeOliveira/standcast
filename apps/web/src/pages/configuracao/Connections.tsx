@@ -214,6 +214,7 @@ function LinkSpaceForm({
   const link = useLinkGoogleChatSpace(installationId);
   const [code, setCode] = useState(initialCode);
   const [problem, setProblem] = useState<string | null>(null);
+  const fromLink = initialCode !== '';
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -231,6 +232,11 @@ function LinkSpaceForm({
 
   return (
     <form className="flex flex-col gap-1.5" onSubmit={(event) => void submit(event)}>
+      {fromLink ? (
+        <Alert variant="warn" role="status">
+          <AlertDescription>{t('setup.googleChat.fromLink')}</AlertDescription>
+        </Alert>
+      ) : null}
       <Label htmlFor={`${id}-code`}>{t('setup.googleChat.code')}</Label>
       <p id={`${id}-hint`} className="m-0 text-[12px] text-muted">
         {t('setup.googleChat.instructions')}

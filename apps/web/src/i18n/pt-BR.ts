@@ -208,6 +208,8 @@ export const ptBR = {
   'setup.googleChat.unavailable': 'O Google Chat não está disponível neste servidor.',
   'setup.googleChat.instructions':
     'Adicione o app do Standcast a um espaço do Google Chat; ele publica um código. Cole o código aqui.',
+  'setup.googleChat.fromLink':
+    'Este código veio de um link. Só vincule o espaço se você ou alguém do seu time adicionou o app do Standcast a um espaço do Google Chat de vocês. Depois de vincular, confira o nome do espaço em Espaços vinculados e desvincule se não reconhecer.',
   'setup.googleChat.spaces': 'Espaços vinculados',
   'setup.googleChat.none': 'Nenhum espaço vinculado ainda.',
   'setup.googleChat.code': 'Código de vínculo',
