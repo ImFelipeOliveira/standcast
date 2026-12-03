@@ -202,6 +202,21 @@ describe('handleGoogleChatEvent in a room', () => {
     expect(linked.space).toBe('spaces/AAAA');
   });
 
+  test('a message without a valid user in an unlinked space answers nothing and keeps the code', async () => {
+    const { deps, isMember, member } = await setup();
+    const code = await issueCode(deps);
+    const { user: _user, ...anonymous } = mention();
+    expect(await handleGoogleChatEvent(deps, anonymous)).toBeNull();
+    expect(
+      await handleGoogleChatEvent(deps, { ...anonymous, user: { name: 'bots/1' } }),
+    ).toBeNull();
+    const linked = await linkGoogleChatSpace(deps, isMember, member, {
+      installationId: INST,
+      code,
+    });
+    expect(linked.space).toBe('spaces/AAAA');
+  });
+
   test('a mention in a linked space does not issue a code', async () => {
     const { deps } = await setup();
     await bindElsewhere('spaces/AAAA', INST);

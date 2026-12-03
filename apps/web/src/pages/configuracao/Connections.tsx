@@ -214,7 +214,7 @@ function LinkSpaceForm({
   const link = useLinkGoogleChatSpace(installationId);
   const [code, setCode] = useState(initialCode);
   const [problem, setProblem] = useState<string | null>(null);
-  const fromLink = initialCode !== '';
+  const [fromLink, setFromLink] = useState(initialCode !== '');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -224,6 +224,12 @@ function LinkSpaceForm({
     try {
       const linked = await link.mutateAsync(value);
       setCode('');
+      setFromLink(false);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('link_code');
+        window.history.replaceState(window.history.state, '', url);
+      }
       onLinked(linked.displayName);
     } catch (error) {
       setProblem(linkErrorMessage(t, error));

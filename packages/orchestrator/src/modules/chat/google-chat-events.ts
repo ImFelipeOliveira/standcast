@@ -261,6 +261,8 @@ export async function handleGoogleChatEvent(
   if (event.type === 'ADDED_TO_SPACE') return issueLinkCode(deps, space);
   if (
     event.type === 'MESSAGE' &&
+    event.user &&
+    GOOGLE_CHAT_USER_ID.test(event.user.name) &&
     !(await getLinkedGoogleChatSpaceInstallation(deps.db, space.name))
   ) {
     return issueLinkCode(deps, space);

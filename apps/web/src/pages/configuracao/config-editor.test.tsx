@@ -195,8 +195,11 @@ describe('linked space picker', () => {
     expect(spaceChoice('spaces/AAA1', [])).toBe('other');
   });
 
-  test('switching to google-chat presets the first linked space', () => {
+  test('switching to google-chat presets the only linked space', () => {
     expect(channelPreset('google-chat', spaces)).toBe('spaces/AAA1');
+    expect(
+      channelPreset('google-chat', [...spaces, { name: 'spaces/BBB2', displayName: 'Other' }]),
+    ).toBe('spaces/');
     expect(channelPreset('google-chat', [])).toBe('spaces/');
     expect(channelPreset('slack', spaces)).toBe('#daily');
   });

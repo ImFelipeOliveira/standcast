@@ -43,7 +43,9 @@ export function spaceChoice(channel: string, spaces: LinkedSpace[]): string {
 }
 
 export function channelPreset(provider: string, spaces: LinkedSpace[]): string {
-  return provider === 'google-chat' ? (spaces[0]?.name ?? 'spaces/') : '#daily';
+  return provider === 'google-chat'
+    ? (spaces.length === 1 && spaces[0]?.name) || 'spaces/'
+    : '#daily';
 }
 
 const splitList = (value: string) =>

@@ -275,7 +275,19 @@ const spaceLinkRoute = createRoute({
   component: function GoogleChatSpaceLinkRoute() {
     const { code } = spaceLinkRoute.useSearch();
     const installations = useSession().data?.installations ?? [];
-    return <GoogleChatSpaceLink code={code} installations={installations} />;
+    const page = <GoogleChatSpaceLink code={code} installations={installations} />;
+    const first = installations[0];
+    if (first) return <AppShell installationId={first.id}>{page}</AppShell>;
+    if (code) return page;
+    return (
+      <main className="mx-auto box-border flex min-h-screen max-w-xl flex-col gap-6 px-4 py-10 text-sm leading-normal">
+        <div className="flex items-center gap-2.5">
+          <Logo />
+          <ThemeToggle />
+        </div>
+        {page}
+      </main>
+    );
   },
 });
 
