@@ -17,7 +17,7 @@ Não há mais nada para instalar nem para reiniciar. O plugin inicia o servidor 
 
 ## Entrar e vínculos
 
-Na primeira vez, a `/daily` mostra um link do GitHub e um código, e o navegador abre. Autorize o Standcast; a `/daily` espera você e segue. As credenciais ficam no mesmo lugar do `standcast login`.
+Na primeira vez, se você ainda não entrou, a `/daily` mostra um link do GitHub e um código, e o navegador abre. Autorize o Standcast; a `/daily` espera você e segue. As credenciais ficam no mesmo lugar do `standcast login`.
 
 Depois a `/daily` lista os vínculos que faltam na sua conta (Slack, Google Chat, Linear), uma linha para cada, com o que fazer. Isso nunca trava a daily. Veja [Escreva sua primeira daily](/pt-BR/members/getting-started#_2-rode-daily).
 

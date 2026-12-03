@@ -184,6 +184,7 @@ Errors come back as tool results with `isError: true`. The text starts with a st
 | Code | Meaning |
 | --- | --- |
 | `not_logged_in` | No saved login, the session expired or was revoked, or the login belongs to another API. In Claude Code, `/daily` signs you in; otherwise run `standcast login`. |
+| `sign_in_failed` | `standcast_login_finish` could not finish signing in: GitHub returned an unexpected error or the API rejected the new sign-in. Nothing was saved. |
 | `no_organization` | Your account has no organization with Standcast installed. Ask an admin to install it, then sign in again. |
 | `ambiguous_org` | More than one organization. Pass `org`. |
 | `confirmation_required` | The client has no elicitation and `confirmed` was not `true`. Nothing was sent. |

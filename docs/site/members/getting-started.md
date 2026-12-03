@@ -17,7 +17,7 @@ You do not install the CLI and you do not restart. The plugin starts the Standca
 
 Type `/daily`. The first time:
 
-1. Claude shows a GitHub link and a code, and your browser opens. Enter the code and authorize Standcast. Claude waits until you authorize.
+1. If you are not signed in yet, Claude shows a GitHub link and a code, and your browser opens. Enter the code and authorize Standcast. Claude waits until you authorize.
 2. Claude lists what is still missing from your account, one line each with what to do: Slack, Google Chat and Linear. This never blocks the daily; you can fix it later.
 3. You write and confirm the daily as usual. See [Claude Code skill](/members/claude-code).
 

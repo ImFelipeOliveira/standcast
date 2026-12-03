@@ -54,7 +54,7 @@ Com o Slack conectado, a página de setup confere o canal de cada time e avisa n
 
 ## Como as pessoas são mencionadas
 
-O consolidado menciona cada pessoa pelo usuário dela no Slack quando o Standcast o conhece, e mostra `@` seguido do login do GitHub, em texto, quando não conhece. A pessoa é ligada ao usuário do Slack quando entra (com a `/daily`, o `standcast login` ou na página de setup), se o Slack já estiver conectado e o `standcast.yml` tiver uma versão válida. Quando você conecta o Slack, o Standcast também vincula na hora todos os membros existentes, pelo e-mail do GitHub que ele já guardou, então quem entrou antes de o Slack ser conectado não precisa entrar de novo:
+O consolidado menciona cada pessoa pelo usuário dela no Slack quando o Standcast o conhece, e mostra `@` seguido do login do GitHub, em texto, quando não conhece. A pessoa é ligada ao usuário do Slack quando entra (com a `/daily`, o `standcast login` ou na página de setup), se o Slack já estiver conectado e o `standcast.yml` tiver uma versão válida. Quando você conecta o Slack, ou quando o `standcast.yml` ganha uma versão válida com o Slack conectado, o Standcast também coloca na fila um job em segundo plano que vincula os membros existentes pelo e-mail do GitHub que ele já guardou, então quem entrou antes de o Slack ser conectado não precisa entrar de novo. O job tenta de novo quando o Slack não responde; até ele rodar, o consolidado mostra `@login` para essas pessoas:
 
 1. Se o `standcast.yml` tiver `members.<login>.slack`, esse id é usado.
 2. Senão, o Standcast busca o usuário do Slack pelo e-mail principal verificado da conta da pessoa no GitHub.
@@ -74,7 +74,7 @@ Quando uma publicação falha, a página de setup a lista em "Últimas entregas 
 | `missing_scope` | Falta ao token uma permissão de que o Standcast precisa. | Um admin clica em **Reconectar Slack** e aprova todas as permissões. |
 | `ratelimited` | O Slack pediu para o Standcast ir mais devagar. | Nada a fazer; a entrega é tentada de novo. |
 | `no_chat_connection` | O Slack não está conectado nesta instalação. | Um admin clica em **Conectar Slack** na página de setup. |
-| `no_chat_identity` | Um lembrete ou impedimento encaminhado não pôde ser enviado porque a pessoa, ou o gestor para quem ele caiu, não tem usuário no Slack. A página de setup mostra o login. | Confira se o e-mail do Slack da pessoa é o mesmo do GitHub, peça para ela entrar se nunca entrou, ou adicione `members.<login>.slack` no `standcast.yml`. |
+| `no_chat_identity` | Um lembrete ou impedimento encaminhado não pôde ser enviado porque a pessoa, ou o gestor para quem ele caiu, não tem usuário no Slack. A página de setup mostra o login. | Confira se o e-mail do Slack da pessoa é o mesmo do GitHub e peça para ela entrar de novo (pedindo ao Claude Code para entrar de novo, ou rodando `standcast login`), o que tenta o vínculo outra vez, ou adicione `members.<login>.slack` no `standcast.yml`. |
 | `no_route_target` | Um impedimento foi reportado, mas não havia nenhum destinatário, por exemplo porque o autor é o único gestor do time. | Adicione outro gestor ao time. |
 | `unsupported_provider` | O `chat.provider` do time não é um que o Standcast conhece. | Use `slack` ou `google-chat`. |
 | `worker_died` | O worker parou três vezes durante o envio. | Fale com o suporte se repetir. |

@@ -12,8 +12,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 - Members start in two steps: install the plugin, then run `/daily`. With Node.js installed, the Claude Code plugin starts the MCP server with an installed `standcast` of at least the plugin's version, or with `npx`, so there is no CLI to install and no restart. Without Node.js, `/daily` falls back to the CLI.
 - `/daily` signs you in inside the conversation (GitHub link and code) and lists the links you are missing (Slack, Google Chat, Linear), one line each, without blocking the daily. `standcast whoami` and the draft now include `links`, and the API has `GET /v1/me/links?org=`.
-- Connecting Slack now links every existing member by their stored GitHub email right away, so people who signed in before no longer need to sign in again.
-- MCP tools: a session the API no longer accepts (401) now fails with `not_logged_in` instead of the API's error code, and signing in with no organization fails with the new code `no_organization`. MCP clients that matched the old codes should match these. New tools `standcast_login_start` and `standcast_login_finish`; a sign-in the API rejects fails with `sign_in_failed`.
+- Connecting Slack, or a valid `standcast.yml` while Slack is connected, now queues a background job that links the existing members by their stored GitHub email, so people who signed in before no longer need to sign in again.
 - The reminder points to the first-time guide, and the People tab now says that Google Chat is linked by clicking **Link my account** under the digest or by mentioning the app in the team's space.
 
 ### 0.20.0 — 2026-12-01
