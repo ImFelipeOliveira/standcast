@@ -350,8 +350,7 @@ export async function sendProductionReport(
       return;
     }
     const envs = new Set(stored.items.map((i) => i.environment ?? 'production'));
-    const environments =
-      report.environments === 'both' || envs.size > 1 ? 'both' : ([...envs][0] ?? 'production');
+    const environments = envs.size > 1 ? 'both' : ([...envs][0] ?? 'production');
     const chunks = buildProductionReport({
       lang: team.language,
       team: team.name,

@@ -722,6 +722,44 @@ teams:
     expect(text).not.toContain('Live in production');
   });
 
+  test('a retry splits the stored report the same way after the environments setting changes', async () => {
+    const { deps, posted, queue, hooks, failWith } = await setup([], { report: BOTH });
+    const name = (i: number) => `Item ${String(i).padStart(2, '0')} ${'x'.repeat(90)}`;
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: DATE,
+      windowStart: CUTOFF,
+      windowEnd: SETTLED,
+      items: Array.from({ length: 30 }, (_, i) => ({
+        kind: 'new' as const,
+        environment: 'production' as const,
+        title: name(i),
+        liveSince: INSIDE,
+        links: [],
+      })),
+    });
+    hooks.afterSend = async () => {
+      failWith(new ChatDeliveryError('ratelimited', 'slow down'));
+    };
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ChatDeliveryError);
+    expect(posted).toHaveLength(1);
+
+    hooks.afterSend = undefined;
+    failWith(null);
+    await enableReport({ environments: 'production' });
+    await sendProductionReport(deps, job);
+    expect(posted).toHaveLength(2);
+
+    const jobs = replyJobs(queue).map((j) => j.data);
+    expect(jobs.map((j) => j.index).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 30 }, (_, i) => i),
+    );
+    for (const { index, thread } of jobs) {
+      const message = posted[thread.id === '1.0' ? 0 : 1]?.msg.fallbackText;
+      expect(message).toContain(name(index));
+    }
+  });
+
   test('staging only reads only the staging branch', async () => {
     const { deps, posted } = await setup(
       [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
