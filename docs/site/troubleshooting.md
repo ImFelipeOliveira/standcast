@@ -39,8 +39,8 @@ The notice says that a GitHub team named in `standcast.yml` was not found, or is
 
 You link yourself in Google Chat from your team's space, by clicking **Link my account** under the team digest or mentioning the Standcast app there. A direct message to the app does not link. Check the app's answer, which only you see:
 
-1. **"No Standcast account in this organization uses this email"**: open the sign-in link in the answer, sign in with GitHub and confirm. It works even when your Google email is not on your GitHub account. If the link expired, click again. If you cannot sign in, ask your admin to add `members.<your-login>.google_chat` with your user id, such as `users/123456789`.
-2. **"none of your organizations has connected Google Chat"**: an admin must first link a space. See [Google Chat](/admin/google-chat#_2-link-the-space).
+1. **"No Standcast account in this organization uses the email you@company.com"**: open the sign-in link in the answer, sign in with GitHub and confirm. It works even when your Google email is not on your GitHub account. If the link expired, click again. If you cannot sign in, ask your admin to add `members.<your-login>.google_chat` with your user id, such as `users/123456789`.
+2. **"This space is not linked to an organization on Standcast yet. Ask an admin to link it, then click Link my account again."**: an admin must first link the space. See [Google Chat](/admin/google-chat#_2-link-the-space).
 3. **No answer at all**: the app may not be available in your Google Workspace yet. See [Availability](/admin/google-chat#availability).
 
 ## `no_dm_space`
@@ -49,7 +49,7 @@ You are linked to Google Chat, but you never opened a direct message with the St
 
 ## `space_not_linked`
 
-The team's `chat.channel` names a Google Chat space that is not linked to your organization. Nothing is posted. Add the Standcast app to the space and ask an admin to paste the code it posts in the Google Chat card. If the code says the space is linked to another organization, an admin there must unlink it first.
+The team's `chat.channel` names a Google Chat space that is not linked to your organization. Nothing is posted. Add the Standcast app to the space and ask an admin to open the link it posts, or paste its code in the Google Chat card. Mention the app in the space to get a new code. If the code says the space is linked to another organization, an admin there must unlink it first.
 
 ## How do I sign out of the setup page?
 

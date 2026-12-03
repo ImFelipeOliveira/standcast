@@ -45,8 +45,8 @@ Para encerrar o app web em todos os navegadores de uma vez (por exemplo, num com
 
 Você se vincula no Google Chat pelo espaço do seu time, clicando em **Vincular minha conta** embaixo do consolidado do time ou mencionando o app do Standcast ali. Uma mensagem direta para o app não vincula. Veja a resposta do app, que só você vê:
 
-1. **"Nenhuma conta do Standcast nesta organização usa este e-mail"**: abra o link para entrar que vem na resposta, entre com o GitHub e confirme. Funciona mesmo quando o seu e-mail do Google não está na sua conta do GitHub. Se o link expirou, clique de novo. Se você não consegue entrar, peça ao admin para adicionar `members.<seu-login>.google_chat` com o seu id de usuário, como `users/123456789`.
-2. **"nenhuma organização sua conectou o Google Chat"**: um admin precisa vincular um espaço antes. Veja [Google Chat](/pt-BR/admin/google-chat#_2-vincule-o-espaco).
+1. **"Nenhuma conta do Standcast nesta organização usa o e-mail voce@empresa.com"**: abra o link para entrar que vem na resposta, entre com o GitHub e confirme. Funciona mesmo quando o seu e-mail do Google não está na sua conta do GitHub. Se o link expirou, clique de novo. Se você não consegue entrar, peça ao admin para adicionar `members.<seu-login>.google_chat` com o seu id de usuário, como `users/123456789`.
+2. **"Este espaço ainda não está vinculado a uma organização no Standcast. Peça a um admin para vinculá-lo e depois clique em Vincular minha conta de novo."**: um admin precisa vincular o espaço antes. Veja [Google Chat](/pt-BR/admin/google-chat#_2-vincule-o-espaco).
 3. **Nenhuma resposta**: o app pode ainda não estar disponível no seu Google Workspace. Veja [Disponibilidade](/pt-BR/admin/google-chat#disponibilidade).
 
 ## `no_dm_space`
@@ -55,7 +55,7 @@ Você está vinculado ao Google Chat, mas nunca abriu uma mensagem direta com o 
 
 ## `space_not_linked`
 
-O `chat.channel` do time aponta para um espaço do Google Chat que não está vinculado à sua organização. Nada é publicado. Adicione o app do Standcast ao espaço e peça a um admin para colar o código que ele publica no card do Google Chat. Se o código disser que o espaço está vinculado a outra organização, um admin de lá precisa desvinculá-lo antes.
+O `chat.channel` do time aponta para um espaço do Google Chat que não está vinculado à sua organização. Nada é publicado. Adicione o app do Standcast ao espaço e peça a um admin para abrir o link que ele publica, ou colar o código no card do Google Chat. Mencione o app no espaço para receber um código novo. Se o código disser que o espaço está vinculado a outra organização, um admin de lá precisa desvinculá-lo antes.
 
 ## O Slack parou de me encontrar
 

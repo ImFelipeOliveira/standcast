@@ -21,17 +21,29 @@ Se o card do Google Chat no app web diz "O Google Chat não está disponível ne
 1. No Google Chat, abra o espaço onde o consolidado deve chegar.
 2. Abra o menu do espaço, escolha **Apps e integrações**, depois **Adicionar apps**, e escolha **Standcast**.
 
-O app publica uma mensagem no espaço com um código de vínculo. Ela vem no `language` dos times cujo `chat.channel` é este espaço no `standcast.yml`, e em inglês quando nenhum time usa o espaço ainda ou os times dele têm idiomas diferentes:
+O app publica uma mensagem no espaço com um link e um código. Ela vem no `language` dos times cujo `chat.channel` é este espaço no `standcast.yml`, e em inglês quando nenhum time usa o espaço ainda ou os times dele têm idiomas diferentes:
 
-> O Standcast está neste espaço. Para receber os consolidados aqui, um admin da sua organização no GitHub cola este código no Standcast, em Configuração → Google Chat: `K7QF3MZP`. O código vale por 24 horas.
+> O Standcast está neste espaço. Para receber os consolidados aqui, um admin da sua organização do GitHub no Standcast abre este link e clica em Vincular espaço:
+> https://seu-endereco-do-standcast/link/google-chat-space?code=K7QF3MZP
+> Ou cola este código no card do Google Chat da página de setup: K7QF3MZP. O código vale por 24 horas. Para receber outro, me mencione aqui.
 
-O código tem 8 caracteres, vale por 24 horas e só funciona uma vez. Para receber um código novo, remova o app do espaço e adicione de novo. O código novo substitui o anterior.
+O link é `/link/google-chat-space` no app web do Standcast, com o código nele. Num servidor sem endereço público definido (`PUBLIC_URL`), a mensagem não traz o link e diz "um admin da sua organização do GitHub cola este código no card do Google Chat da página de setup do Standcast".
+
+O código tem 8 caracteres, vale por 24 horas e só funciona uma vez. Para receber um código novo, mencione o app no espaço, por exemplo `@Standcast oi`: enquanto o espaço não está vinculado a uma organização, uma menção publica uma mensagem nova com um código novo, e o código novo substitui o anterior. Não precisa remover o app e adicionar de novo.
 
 ## 2. Vincule o espaço
 
 Só um admin da organização pode vincular um espaço: um admin da organização no GitHub, ou o dono da conta, numa conta pessoal.
 
-No [app web](/pt-BR/admin/web-app), abra **Configuração**. No card **Google Chat**, cole o código em **Código de vínculo** e clique em **Vincular espaço**.
+Abra o link da mensagem. Ele abre o app web do Standcast, depois do login com o GitHub quando for preciso:
+
+- Com uma organização em que você é admin, vai direto para a **Configuração** dela.
+- Com várias, pergunta em qual organização o espaço deve entrar. Escolha a dona do espaço.
+- Se o link não tem código, a página diz "Este link está incompleto. Mencione o app Standcast no espaço para receber um novo."
+
+A página de **Configuração** abre então no card **Google Chat**, com o **Código de vínculo** já preenchido e um aviso: "Este código veio de um link. Só vincule o espaço se você ou alguém do seu time adicionou o app do Standcast a um espaço do Google Chat de vocês. Depois de vincular, confira o nome do espaço em Espaços vinculados e desvincule se não reconhecer." Clique em **Vincular espaço**.
+
+Sem o link, abra a **Configuração** no [app web](/pt-BR/admin/web-app), cole o código em **Código de vínculo** no card **Google Chat** e clique em **Vincular espaço**. O card diz: "Adicione o app do Standcast a um espaço do Google Chat; ele publica um link e um código. Abra o link ou cole o código aqui. Se o código expirou, mencione o app no espaço para receber outro."
 
 O card passa a listar os espaços vinculados, com o nome de exibição do espaço e o nome dele, como `spaces/AAAAbbbbCCC`. Use **Copiar** para copiar o nome para o `standcast.yml`. Os outros membros veem a lista só para leitura.
 
@@ -39,14 +51,14 @@ Se o código não funcionar:
 
 | Mensagem | O que fazer |
 | --- | --- |
-| Este código não é válido. Ele pode ter expirado ou já ter sido usado. | Remova o app do espaço e adicione de novo para receber outro código. |
+| Este código não é válido. Ele pode ter expirado ou já ter sido usado. | Mencione o app no espaço para receber um código novo. |
 | Este espaço já está vinculado a outra organização. | Um admin dessa organização desvincula o espaço antes. |
 | Muitas tentativas. Espere um minuto e tente de novo. | Espere um minuto. As tentativas de vínculo são limitadas a 10 por minuto. |
 | Esta organização já tem 20 espaços vinculados, o máximo. Desvincule um antes. | Uma organização pode vincular até 20 espaços. Desvincule um que não usa mais. |
 
 Depois do vínculo, o app publica no espaço qual organização passa a receber os consolidados ali, no idioma dos times do espaço, ou em inglês como acima. Se não for a sua organização, remova o app do espaço para desfazer o vínculo.
 
-Um espaço só pode estar vinculado a uma organização. Colar o código é o que prova que a sua organização pode publicar ali: só o nome do espaço no `standcast.yml` não basta.
+Um espaço só pode estar vinculado a uma organização. Abrir o link ou colar o código é o que prova que a sua organização pode publicar ali: só o nome do espaço no `standcast.yml` não basta.
 
 ## 3. Coloque o espaço no `standcast.yml`
 
@@ -58,7 +70,7 @@ chat:
   channel: spaces/AAAAbbbbCCC
 ```
 
-O nome do espaço começa com `spaces/`. Copie do card do Google Chat, ou pegue a última parte do endereço do espaço no Google Chat e coloque `spaces/` antes. Veja a [referência do standcast.yml](/pt-BR/admin/configuration#chat).
+Em `chat.channel` do time, o editor do standcast.yml no app web tem um seletor com os seus espaços vinculados, mostrados com o nome de exibição e o nome do espaço, e **Outro nome de espaço…** para digitar um nome que ainda não está vinculado. Fora do editor, copie o nome do card do Google Chat. O nome do espaço começa com `spaces/`. Você também pode pegar a última parte do endereço do espaço no Google Chat e coloque `spaces/` antes. Veja a [referência do standcast.yml](/pt-BR/admin/configuration#chat).
 
 O app web avisa no card do time quando o espaço não está vinculado à sua organização, não foi encontrado ou não tem o app.
 
@@ -66,7 +78,7 @@ O app web avisa no card do time quando o espaço não está vinculado à sua org
 
 No card do Google Chat, um admin clica em **Desvincular** e depois em **Desvincular agora**. O Standcast para de publicar naquele espaço. Remover o app do espaço no Google Chat tem o mesmo efeito.
 
-Quando a organização fica sem nenhum espaço vinculado, o Google Chat é desconectado. O vínculo de cada pessoa com o Google Chat é mantido, e volta a valer assim que um espaço for vinculado. Para vincular o espaço de novo, remova o app do espaço e adicione de novo para receber um código novo.
+Quando a organização fica sem nenhum espaço vinculado, o Google Chat é desconectado. O vínculo de cada pessoa com o Google Chat é mantido, e volta a valer assim que um espaço for vinculado. Para vincular o espaço de novo, mencione o app no espaço para receber um código novo, ou remova o app e adicione de novo.
 
 ## Como as pessoas são vinculadas
 
@@ -77,7 +89,7 @@ O Google Chat não deixa o app achar uma pessoa pelo e-mail, então cada pessoa 
 
 O vínculo vale só para a organização do espaço onde você clicou ou mencionou o app, nunca para as suas outras organizações. Para se vincular em outra organização, faça isso num espaço dela.
 
-Uma mensagem direta para o app não vincula: ela não pertence a nenhuma organização. O app responde que vincula contas pelo espaço do seu time.
+Uma mensagem direta para o app não vincula: ela não pertence a nenhuma organização. O app responde com o estado do seu vínculo, como na tabela abaixo.
 
 O consolidado só mostra o botão **Vincular minha conta** enquanto alguém nele não está vinculado e aparece como `@login`. O botão vale para quem clica: ele vincula a pessoa que clicou, nunca as pessoas citadas no consolidado.
 
@@ -86,10 +98,11 @@ Os dois jeitos fazem a mesma coisa. Se você já entrou antes, o Standcast compa
 | Resposta | O que significa |
 | --- | --- |
 | Vínculo feito, @seu-login. | Pronto. |
-| Nenhuma conta do Standcast nesta organização usa este e-mail. A resposta também traz um link de entrada privado, "Entrar com GitHub para vincular a sua conta". | Nenhum membro desta organização tem este e-mail. Abra o link, entre com o GitHub e confirme. Ele vale por 15 minutos e só funciona uma vez. Você também pode entrar no app web ou com `standcast login` e clicar de novo. Se você não consegue entrar, veja abaixo. |
-| Eu vinculo contas pelo espaço do seu time. Clique em Vincular minha conta abaixo do consolidado do time, ou me mencione nesse espaço. | Você mandou uma mensagem direta para o app. Faça isso pelo espaço do time. |
+| Nenhuma conta do Standcast nesta organização usa o e-mail voce@empresa.com. Se a sua conta do GitHub usa outro e-mail, entre pelo link abaixo. A resposta também traz um link de entrada privado, "Entrar com GitHub para vincular a sua conta". | Nenhum membro desta organização tem este e-mail. Abra o link, entre com o GitHub e confirme. Ele vale por 15 minutos e só funciona uma vez. Você também pode entrar no app web, com `/daily` no Claude Code ou com `standcast login`, e clicar de novo. Se você não consegue entrar, veja abaixo. |
+| Lembretes e mensagens de impedimento do Standcast vão chegar aqui. Você está vinculado como @seu-login. | Você mandou uma mensagem direta para o app e a sua conta está vinculada. Quando você está vinculado em mais de uma organização, ele lista cada login uma vez. |
+| Lembretes e mensagens de impedimento do Standcast vão chegar aqui quando a sua conta estiver vinculada. Para vincular, clique em Vincular minha conta embaixo do consolidado do time, ou me mencione no espaço do time. | Você mandou uma mensagem direta para o app e a sua conta ainda não está vinculada. Vincule pelo espaço do time. |
 | Este espaço ainda não está vinculado a uma organização no Standcast. Peça a um admin para vinculá-lo e depois clique em Vincular minha conta de novo. | O espaço não está vinculado a uma organização, ou a organização não tem mais o Google Chat conectado. Um admin vincula o espaço com um código; depois clique em **Vincular minha conta** ou mencione o app de novo. |
-| Este e-mail pertence a mais de uma conta do GitHub no Standcast, então não vinculei nenhuma. Peça a um admin para definir `google_chat` para você em `members` no standcast.yml, ou deixe o e-mail certo só na sua conta do GitHub e rode `standcast login` de novo. | Duas ou mais contas do GitHub que entraram no Standcast têm este e-mail, então o Standcast não vincula nenhuma. Na organização do espaço, ele também apaga os vínculos do Google Chat dessas contas e qualquer vínculo com este usuário do Google Chat. Mapeie a pessoa à mão, como abaixo, ou tire o e-mail das outras contas. |
+| Este e-mail pertence a mais de uma conta do GitHub no Standcast, então não vinculei nenhuma. Peça a um admin para definir `google_chat` para você em `members` no standcast.yml, ou deixe o e-mail certo só na sua conta do GitHub e entre no Standcast de novo (peça ao Claude Code para entrar de novo, ou rode `standcast login`). | Duas ou mais contas do GitHub que entraram no Standcast têm este e-mail, então o Standcast não vincula nenhuma. Na organização do espaço, ele também apaga os vínculos do Google Chat dessas contas e qualquer vínculo com este usuário do Google Chat. Mapeie a pessoa à mão, como abaixo, ou tire o e-mail das outras contas. |
 
 A resposta vem em um idioma só: o dos times do espaço onde você clica no botão ou menciona o app. Quando o Standcast não consegue saber, ou esses times têm idiomas diferentes, ela vem em inglês. Nas respostas de conta não encontrada e de e-mail em mais de uma conta, o app também diz o id da pessoa no Google Chat (`users/` seguido de dígitos), pronto para o mapeamento abaixo.
 
@@ -114,7 +127,7 @@ Outras páginas que você pode ver:
 
 Um usuário do Google Chat é uma pessoa só: quando você se vincula, qualquer outro membro da organização vinculado ao mesmo usuário do Google Chat é desvinculado. Quando o seu vínculo substitui outra conta sua do Google Chat, essa conta recebe uma mensagem direta: "Outra conta do Google Chat foi vinculada a @login em sua-org, então esta não está mais. Se não foi você, avise um admin."
 
-O GitHub manda os seus e-mails verificados para o Standcast quando você roda `standcast login` ou entra no app web. O seu e-mail principal sempre vale. Os outros e-mails verificados só valem por 30 dias depois dessa entrada, então um e-mail que você tira do GitHub deixa de valer até lá. Depois de adicionar e verificar o seu e-mail do Google no GitHub, entre de novo de um desses jeitos e, em até 30 dias, clique em **Vincular minha conta** ou mencione o app no espaço do time. Se a sua conta do GitHub tem 1.000 e-mails ou mais, o Standcast não consegue ler todos e mantém a lista da entrada anterior até os 30 dias dela acabarem; peça a um admin para mapear você à mão, como abaixo.
+O GitHub manda os seus e-mails verificados para o Standcast quando você roda `/daily` no Claude Code ou `standcast login`, ou entra no app web. O seu e-mail principal sempre vale. Os outros e-mails verificados só valem por 30 dias depois dessa entrada, então um e-mail que você tira do GitHub deixa de valer até lá. Depois de adicionar e verificar o seu e-mail do Google no GitHub, entre de novo de um desses jeitos e, em até 30 dias, clique em **Vincular minha conta** ou mencione o app no espaço do time. Se a sua conta do GitHub tem 1.000 e-mails ou mais, o Standcast não consegue ler todos e mantém a lista da entrada anterior até os 30 dias dela acabarem; peça a um admin para mapear você à mão, como abaixo.
 
 Quando o e-mail do Google não é um e-mail verificado da conta do GitHub, um admin mapeia a pessoa à mão no `standcast.yml`, com o id de usuário dela no Google Chat:
 
@@ -159,7 +172,7 @@ Quando uma publicação falha, o app web mostra a falha em "Últimas entregas co
 ## Limites que vale conhecer
 
 - As mensagens são texto simples, mais o card **Vincular minha conta** embaixo de um consolidado. Um consolidado com mais de 4.096 caracteres é cortado e termina com "… see Standcast".
-- O app só reage quando é adicionado a um espaço ou removido dele, a mensagens diretas, a menções num espaço e ao botão **Vincular minha conta**. Uma mensagem direta só recebe a resposta acima. Uma menção num espaço ou um clique só vincula a pessoa; o app não lê o texto.
+- O app só reage quando é adicionado a um espaço ou removido dele, a mensagens diretas, a menções num espaço e ao botão **Vincular minha conta**. Uma mensagem direta só recebe a resposta acima. Uma menção num espaço vinculado a uma organização, ou um clique, só vincula a pessoa; o app não lê o texto. Uma menção num espaço não vinculado a uma organização publica um código de vínculo novo.
 - Links para entrar: valem 15 minutos e só funcionam uma vez. Um link novo para a mesma pessoa e organização substitui o anterior ainda não usado.
 - O botão precisa que o servidor do Standcast saiba o próprio endereço público: num servidor que você opera, defina `PUBLIC_URL` no worker. Sem ele, o consolidado sai sem o botão.
 - Códigos de vínculo: 8 caracteres, valem por 24 horas, uso único. As tentativas de vínculo são limitadas a 10 por minuto.

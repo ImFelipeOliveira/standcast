@@ -10,6 +10,10 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Google Chat: mencionar o app do Standcast num espaço não vinculado a uma organização publica um código de vínculo novo, então não precisa remover e adicionar o app de novo. A mensagem agora traz um link além do código.
+- Google Chat: o link dessa mensagem abre a página de setup com o código preenchido, e pergunta em qual organização o espaço deve entrar quando você é admin de várias. A página avisa para vincular só um espaço seu.
+- Editor do standcast.yml: o espaço de chat de um time é um seletor com os seus espaços vinculados, com **Outro nome de espaço…** para digitar outro nome.
+- Google Chat: uma mensagem direta para o app agora diz se a sua conta está vinculada, e com quais logins. A resposta para um e-mail que o Standcast não conhece agora mostra esse e-mail, e a de e-mail em mais de uma conta cita entrar com `/daily` no Claude Code.
 - Página de setup: uma lista **Primeiros passos** com cinco passos (instalar o GitHub App, conectar o Slack ou o Google Chat, criar o `standcast.yml`, conectar o Linear quando um time o usa, trazer o seu time). Ela marca o próximo passo e mostra a ação dele, mostra **Configuração concluída** quando tudo está feito, e pode ser ocultada nesse navegador. Veja [Instalar](/pt-BR/admin/install).
 - O modelo do `standcast.yml` agora tem um time, no chat que você conectou (Google Chat com o seu primeiro espaço vinculado quando o Slack não está conectado, e o Slack com `#daily` nos outros casos), com o fuso do seu navegador.
 - A página "ainda está sendo processada" depois de uma instalação verifica de novo sozinha a cada 3 segundos, até 20 vezes, e vai para a página de setup quando a instalação fica pronta.

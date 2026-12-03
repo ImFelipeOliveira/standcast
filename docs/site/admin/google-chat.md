@@ -21,17 +21,29 @@ If the Google Chat card in the web app says "Google Chat is not available on thi
 1. In Google Chat, open the space where the digest should go.
 2. Open the space menu, choose **Apps & integrations**, then **Add apps**, and pick **Standcast**.
 
-The app posts a message in the space with a link code. It is in the `language` of the teams whose `chat.channel` is this space in `standcast.yml`, and in English when no team uses the space yet or its teams have different languages:
+The app posts a message in the space with a link and a code. It is in the `language` of the teams whose `chat.channel` is this space in `standcast.yml`, and in English when no team uses the space yet or its teams have different languages:
 
-> Standcast is in this space. To get digests here, an admin of your GitHub organization pastes this code in Standcast, Settings → Google Chat: `K7QF3MZP`. The code is valid for 24 hours.
+> Standcast is in this space. To get digests here, an admin of your GitHub organization on Standcast opens this link and clicks Link space:
+> https://your-standcast-address/link/google-chat-space?code=K7QF3MZP
+> Or they paste this code in the Google Chat card of the setup page: K7QF3MZP. The code is valid for 24 hours. To get a new one, mention me here.
 
-The code has 8 characters, is valid for 24 hours and works once. To get a new code, remove the app from the space and add it again. The new code replaces the old one.
+The link is `/link/google-chat-space` on the Standcast web app, with the code in it. On a server with no public address set (`PUBLIC_URL`), the message has no link and says "an admin of your GitHub organization pastes this code in the Google Chat card of Standcast's setup page" instead.
+
+The code has 8 characters, is valid for 24 hours and works once. To get a new code, mention the app in the space, for example `@Standcast hi`: while the space is not linked to an organization, a mention posts a new message with a new code, and the new code replaces the old one. There is no need to remove the app and add it again.
 
 ## 2. Link the space
 
 Only an organization admin can link a space: a GitHub organization admin, or the account owner for a personal account.
 
-In the [web app](/admin/web-app), open **Settings**. In the **Google Chat** card, paste the code in **Link code** and click **Link space**.
+Open the link in the message. It opens the Standcast web app, after GitHub sign-in when needed:
+
+- With one organization where you are an admin, it goes straight to that organization's **Settings**.
+- With several, it asks which organization the space should join. Pick the one that owns the space.
+- If the link has no code, the page says "This link is incomplete. Mention the Standcast app in the space to get a new one."
+
+The **Settings** page then opens at the **Google Chat** card with **Link code** already filled in, and a warning: "This code came from a link. Link the space only if you or someone on your team added the Standcast app to your own Google Chat space. After linking, check the space name in Linked spaces, and unlink it if you do not recognize it." Click **Link space**.
+
+Without the link, open **Settings** in the [web app](/admin/web-app) yourself, paste the code in **Link code** in the **Google Chat** card and click **Link space**. The card says: "Add the Standcast app to a Google Chat space; it posts a link and a code. Open the link or paste the code here. If the code expired, mention the app in the space to get a new one."
 
 The card then lists the linked spaces, with the space's display name and its name, such as `spaces/AAAAbbbbCCC`. Use **Copy** to copy the name for `standcast.yml`. Other members see the list read-only.
 
@@ -39,14 +51,14 @@ If the code does not work:
 
 | Message | Fix |
 | --- | --- |
-| This code is not valid. It may have expired or been used already. | Remove the app from the space and add it again to get a new code. |
+| This code is not valid. It may have expired or been used already. | Mention the app in the space to get a new code. |
 | This space is already linked to another organization. | An admin of that organization unlinks it first. |
 | Too many attempts. Wait a minute and try again. | Wait a minute. Link attempts are limited to 10 per minute. |
 | This organization already has 20 linked spaces, the maximum. Unlink one first. | An organization can link up to 20 spaces. Unlink one you no longer use. |
 
 Once linked, the app posts in the space which organization now gets digests there, in the language of the teams on the space, or in English as above. If that is not your organization, remove the app from the space to undo the link.
 
-A space can be linked to one organization only. Pasting the code is what proves your organization may post there: the space name in `standcast.yml` alone is not enough.
+A space can be linked to one organization only. Opening the link or pasting the code is what proves your organization may post there: the space name in `standcast.yml` alone is not enough.
 
 ## 3. Set the space in `standcast.yml`
 
@@ -58,7 +70,7 @@ chat:
   channel: spaces/AAAAbbbbCCC
 ```
 
-The space name starts with `spaces/`. Copy it from the Google Chat card, or take the last part of the space's address in Google Chat and add `spaces/` before it. See the [standcast.yml reference](/admin/configuration#chat).
+In the team's `chat.channel`, the standcast.yml editor in the web app has a select with your linked spaces, shown as the display name and the space name, and **Other space name…** to type a name that is not linked yet. Outside the editor, copy the name from the Google Chat card. The space name starts with `spaces/`. You can also take the last part of the space's address in Google Chat and add `spaces/` before it. See the [standcast.yml reference](/admin/configuration#chat).
 
 The web app warns on the team's card when the space is not linked to your organization, was not found, or does not have the app.
 
@@ -66,7 +78,7 @@ The web app warns on the team's card when the space is not linked to your organi
 
 In the Google Chat card, an admin clicks **Unlink**, then **Unlink now**. Standcast stops posting in that space. Removing the app from the space in Google Chat does the same.
 
-When the organization has no linked space left, Google Chat is disconnected. People's Google Chat links are kept, so they work again as soon as a space is linked. To link the space again, remove the app from the space and add it again to get a new code.
+When the organization has no linked space left, Google Chat is disconnected. People's Google Chat links are kept, so they work again as soon as a space is linked. To link the space again, mention the app in the space to get a new code, or remove the app and add it again.
 
 ## How people are linked
 
@@ -77,7 +89,7 @@ Google Chat does not let the app find a person by email, so each person links th
 
 A link applies only to the organization of the space where you click or mention the app, never to your other organizations. To link in another organization, do it from a space of that organization.
 
-A direct message to the app does not link: it belongs to no organization. The app answers that it links accounts from your team's space.
+A direct message to the app does not link: it belongs to no organization. The app answers it with the status of your link, as in the table below.
 
 The digest shows the **Link my account** button only while someone in it is not linked and shows as `@login`. The button works for whoever clicks it: it links the person who clicked, never the people named in the digest.
 
@@ -86,10 +98,11 @@ Both ways do the same thing. If you signed in before, Standcast matches the emai
 | Answer | What it means |
 | --- | --- |
 | You're linked, @your-login. | Done. |
-| No Standcast account in this organization uses this email. The answer also carries a private sign-in link, "Sign in with GitHub to link your account". | No member of this organization has this email. Open the link, sign in with GitHub and confirm. It is valid for 15 minutes and works once. You can also sign in on the web app or with `standcast login` and click again. If you cannot sign in, see below. |
-| I link accounts from your team's space. Click Link my account under your team's digest, or mention me in that space. | You sent the app a direct message. Do it from the team's space instead. |
+| No Standcast account in this organization uses the email you@company.com. If your GitHub account uses another email, sign in with the link below. The answer also carries a private sign-in link, "Sign in with GitHub to link your account". | No member of this organization has this email. Open the link, sign in with GitHub and confirm. It is valid for 15 minutes and works once. You can also sign in on the web app, with `/daily` in Claude Code or with `standcast login`, and click again. If you cannot sign in, see below. |
+| Reminders and blocker messages from Standcast will reach you here. You're linked as @your-login. | You sent the app a direct message and your account is linked. When you are linked in more than one organization, it lists each login once. |
+| Reminders and blocker messages from Standcast will reach you here once your account is linked. To link it, click Link my account under your team's digest, or mention me in your team's space. | You sent the app a direct message and your account is not linked yet. Link it from the team's space. |
 | This space is not linked to an organization on Standcast yet. Ask an admin to link it, then click Link my account again. | The space is not linked to an organization, or the organization no longer has Google Chat connected. An admin links the space with a code; then click **Link my account** or mention the app again. |
-| This email belongs to more than one GitHub account on Standcast, so I linked none of them. Ask an admin to set `google_chat` for you under `members` in standcast.yml, or keep the email only on your own GitHub account and run `standcast login` again. | Two or more GitHub accounts signed in to Standcast share this email, so Standcast links none of them. In the space's organization, it also removes the Google Chat links of those accounts and any link to this Google Chat user. Map the person by hand, as below, or remove the email from the other accounts. |
+| This email belongs to more than one GitHub account on Standcast, so I linked none of them. Ask an admin to set `google_chat` for you under `members` in standcast.yml, or keep the email only on your own GitHub account and sign in to Standcast again (ask Claude Code to sign in again, or run `standcast login`). | Two or more GitHub accounts signed in to Standcast share this email, so Standcast links none of them. In the space's organization, it also removes the Google Chat links of those accounts and any link to this Google Chat user. Map the person by hand, as below, or remove the email from the other accounts. |
 
 The answer is in one language only: the language of the teams on the space where you click the button or mention the app. When Standcast cannot tell, or those teams have different languages, it is in English. When no account or more than one account has the email, the app also tells the person their Google Chat id (`users/` followed by digits), ready for the mapping below.
 
@@ -114,7 +127,7 @@ Other pages you may see:
 
 A Google Chat user is one person: when you link, any other member of that organization linked to the same Google Chat user is unlinked. When your link replaces another Google Chat account of yours, that account gets a direct message: "Another Google Chat account was linked to @login in your-org, so this one no longer is. If that wasn't you, tell an admin."
 
-GitHub sends Standcast your verified emails when you run `standcast login` or sign in to the web app. Your primary email always matches. Your other verified emails match only for 30 days after that sign-in, so an email you remove from GitHub stops matching by then. After you add and verify your Google email on GitHub, sign in again in one of these ways, then click **Link my account** or mention the app in the team's space within 30 days. If your GitHub account has 1,000 emails or more, Standcast cannot read them all and keeps the list from your previous sign-in until its 30 days run out; ask an admin to map you by hand, as below.
+GitHub sends Standcast your verified emails when you run `/daily` in Claude Code or `standcast login`, or sign in to the web app. Your primary email always matches. Your other verified emails match only for 30 days after that sign-in, so an email you remove from GitHub stops matching by then. After you add and verify your Google email on GitHub, sign in again in one of these ways, then click **Link my account** or mention the app in the team's space within 30 days. If your GitHub account has 1,000 emails or more, Standcast cannot read them all and keeps the list from your previous sign-in until its 30 days run out; ask an admin to map you by hand, as below.
 
 When the Google email is not a verified email of the GitHub account, an admin maps the person by hand in `standcast.yml`, with their Google Chat user id:
 
@@ -159,7 +172,7 @@ When a post fails, the web app lists it under "Latest failed deliveries". Standc
 ## Limits worth knowing
 
 - Messages are plain text, plus the **Link my account** card under a digest. A digest longer than 4,096 characters is cut and ends with "… see Standcast".
-- The app reacts only to being added to or removed from a space, to direct messages, to mentions in a space and to the **Link my account** button. A direct message only gets the answer above. A mention in a space or a click only links the person; the app does not read the text.
+- The app reacts only to being added to or removed from a space, to direct messages, to mentions in a space and to the **Link my account** button. A direct message only gets the answer above. A mention in a space linked to an organization, or a click, only links the person; the app does not read the text. A mention in a space not linked to an organization posts a new link code instead.
 - Sign-in links: valid for 15 minutes, single use. A new link for the same person and organization replaces the previous unused one.
 - The button needs the Standcast server to know its public address: on a server you run, set `PUBLIC_URL` on the worker. Without it, the digest has no button.
 - Link codes: 8 characters, valid for 24 hours, single use. Link attempts are limited to 10 per minute.
