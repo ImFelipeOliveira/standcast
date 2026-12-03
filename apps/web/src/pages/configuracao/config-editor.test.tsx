@@ -5,8 +5,14 @@ import { configQuery, configValidationQuery, createQueryClient } from '../../api
 import { applyLang } from '../../i18n';
 import { en } from '../../i18n/en';
 import { ptBR } from '../../i18n/pt-BR';
-import { ConfigEditor, configEditUrl, ValidationStatus } from './ConfigEditor';
-import { type ConfigDraft, emptyTeam, toYaml } from './config-yaml';
+import {
+  ConfigEditor,
+  channelPreset,
+  configEditUrl,
+  spaceChoice,
+  ValidationStatus,
+} from './ConfigEditor';
+import { type ConfigDraft, emptyTeam, type TeamDraft, toYaml } from './config-yaml';
 
 const draft: ConfigDraft = {
   teams: [
@@ -25,6 +31,7 @@ const draft: ConfigDraft = {
 function render(
   validation: { ok: true } | { ok: false; errors: { path: string; message: string }[] },
   config: ConfigDraft = draft,
+  spaces: { name: string; displayName: string }[] = [],
 ) {
   const queryClient = createQueryClient();
   queryClient.setQueryData(configQuery(11).queryKey, { config });
@@ -33,6 +40,7 @@ function render(
     <QueryClientProvider client={queryClient}>
       <ConfigEditor
         installationId={11}
+        spaces={spaces}
         editUrl="https://github.com/acme/.github/edit/main/standcast.yml"
       />
     </QueryClientProvider>,
@@ -126,7 +134,7 @@ describe('editor starting point', () => {
       queryClient.setQueryData(configQuery(11).queryKey, { config: null });
       return renderToStaticMarkup(
         <QueryClientProvider client={queryClient}>
-          <ConfigEditor installationId={11} editUrl={null} />
+          <ConfigEditor installationId={11} spaces={[]} editUrl={null} />
         </QueryClientProvider>,
       );
     };
@@ -151,5 +159,45 @@ describe('editor link to GitHub', () => {
     expect(configEditUrl('acme', '.github', 'main', false)).toBe(
       'https://github.com/acme/.github/new/main?filename=standcast.yml&value=',
     );
+  });
+});
+
+describe('linked space picker', () => {
+  const spaces = [{ name: 'spaces/AAA1', displayName: 'Daily' }];
+  const withChannel = (channel: string): ConfigDraft => ({
+    teams: [{ ...(draft.teams[0] as TeamDraft), chat: { provider: 'google-chat', channel } }],
+    members: {},
+  });
+
+  test('lists linked spaces as options with an other choice', () => {
+    const html = render({ ok: true }, withChannel('spaces/AAA1'), spaces);
+    expect(html).toContain('Daily (spaces/AAA1)');
+    expect(html).toContain('Outro nome de espaço…');
+    expect(html).not.toContain('aria-label="Espaço"');
+  });
+
+  test('a channel outside the list selects other and keeps the input', () => {
+    const html = render({ ok: true }, withChannel('spaces/OLD'), spaces);
+    expect(html).toMatch(/<option value="other" selected="">/);
+    expect(html).toContain('aria-label="Espaço"');
+    expect(html).toContain('value="spaces/OLD"');
+  });
+
+  test('without linked spaces the text input stays', () => {
+    const html = render({ ok: true }, withChannel('spaces/OLD'), []);
+    expect(html).not.toContain('<select');
+    expect(html).toContain('value="spaces/OLD"');
+  });
+
+  test('spaceChoice returns the channel when listed and other otherwise', () => {
+    expect(spaceChoice('spaces/AAA1', spaces)).toBe('spaces/AAA1');
+    expect(spaceChoice('spaces/OLD', spaces)).toBe('other');
+    expect(spaceChoice('spaces/AAA1', [])).toBe('other');
+  });
+
+  test('switching to google-chat presets the first linked space', () => {
+    expect(channelPreset('google-chat', spaces)).toBe('spaces/AAA1');
+    expect(channelPreset('google-chat', [])).toBe('spaces/');
+    expect(channelPreset('slack', spaces)).toBe('#daily');
   });
 });

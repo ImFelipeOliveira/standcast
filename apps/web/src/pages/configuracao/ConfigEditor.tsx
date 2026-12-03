@@ -36,6 +36,16 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced;
 }
 
+export type LinkedSpace = { name: string; displayName: string };
+
+export function spaceChoice(channel: string, spaces: LinkedSpace[]): string {
+  return spaces.some((space) => space.name === channel) ? channel : 'other';
+}
+
+export function channelPreset(provider: string, spaces: LinkedSpace[]): string {
+  return provider === 'google-chat' ? (spaces[0]?.name ?? 'spaces/') : '#daily';
+}
+
 const splitList = (value: string) =>
   value
     .split(/[,\s]+/)
@@ -156,10 +166,12 @@ function notesFor(team: TeamDraft, alertTag: string): Note[] {
 function TeamForm({
   team,
   index,
+  spaces,
   onChange,
 }: {
   team: TeamDraft;
   index: number;
+  spaces: LinkedSpace[];
   onChange: (team: TeamDraft) => void;
 }) {
   const t = useT();
@@ -229,7 +241,7 @@ function TeamForm({
               chat: {
                 ...team.chat,
                 provider,
-                channel: provider === 'google-chat' ? 'spaces/' : '#daily',
+                channel: channelPreset(provider, spaces),
               },
             })
           }
@@ -241,12 +253,45 @@ function TeamForm({
             team.chat.provider === 'google-chat' ? t('editor.spaceHint') : t('editor.channelHint')
           }
         >
-          <input
-            id={id('channel')}
-            className={cn(field, 'font-mono')}
-            value={team.chat.channel}
-            onChange={(e) => set({ chat: { ...team.chat, channel: e.target.value } })}
-          />
+          {team.chat.provider === 'google-chat' && spaces.length > 0 ? (
+            <>
+              <select
+                id={id('channel')}
+                className={field}
+                value={spaceChoice(team.chat.channel, spaces)}
+                onChange={(e) =>
+                  set({
+                    chat: {
+                      ...team.chat,
+                      channel: e.target.value === 'other' ? 'spaces/' : e.target.value,
+                    },
+                  })
+                }
+              >
+                {spaces.map((space) => (
+                  <option key={space.name} value={space.name}>
+                    {`${space.displayName} (${space.name})`}
+                  </option>
+                ))}
+                <option value="other">{t('editor.spaceOther')}</option>
+              </select>
+              {spaceChoice(team.chat.channel, spaces) === 'other' ? (
+                <input
+                  aria-label={t('editor.space')}
+                  className={cn(field, 'font-mono')}
+                  value={team.chat.channel}
+                  onChange={(e) => set({ chat: { ...team.chat, channel: e.target.value } })}
+                />
+              ) : null}
+            </>
+          ) : (
+            <input
+              id={id('channel')}
+              className={cn(field, 'font-mono')}
+              value={team.chat.channel}
+              onChange={(e) => set({ chat: { ...team.chat, channel: e.target.value } })}
+            />
+          )}
         </Field>
       </div>
       <div className="flex flex-col gap-3 border-border border-t p-4">
@@ -371,10 +416,12 @@ export function ValidationStatus({
 function Editor({
   installationId,
   initial,
+  spaces,
   editUrl,
 }: {
   installationId: number;
   initial: ConfigDraft;
+  spaces: LinkedSpace[];
   editUrl: string | null;
 }) {
   const t = useT();
@@ -439,7 +486,13 @@ function Editor({
         </div>
         {team ? (
           <Card className="gap-0 p-0">
-            <TeamForm key={ids[selected]} team={team} index={selected} onChange={setTeam} />
+            <TeamForm
+              key={ids[selected]}
+              team={team}
+              index={selected}
+              spaces={spaces}
+              onChange={setTeam}
+            />
             {draft.teams.length > 1 ? (
               <div className="border-border border-t p-3">
                 <Button
@@ -540,9 +593,11 @@ function Editor({
 
 export function ConfigEditor({
   installationId,
+  spaces,
   editUrl,
 }: {
   installationId: number;
+  spaces: LinkedSpace[];
   editUrl: string | null;
 }) {
   const t = useT();
@@ -559,6 +614,7 @@ export function ConfigEditor({
       key={installationId}
       installationId={installationId}
       initial={initial}
+      spaces={spaces}
       editUrl={editUrl}
     />
   );

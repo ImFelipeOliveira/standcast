@@ -557,7 +557,9 @@ export const ptBR = {
   'editor.channel': 'Canal',
   'editor.channelHint': 'Ex.: #daily. Convide o app do Standcast para o canal.',
   'editor.space': 'Espaço',
-  'editor.spaceHint': 'Ex.: spaces/AAAA. Adicione o app do Standcast ao espaço.',
+  'editor.spaceHint':
+    'Escolha um espaço vinculado na página de setup, ou digite o nome (spaces/…).',
+  'editor.spaceOther': 'Outro nome de espaço…',
   'editor.tracker': 'Rastreador',
   'editor.none': 'Nenhum',
   'editor.trackerTeam': 'Time no rastreador',

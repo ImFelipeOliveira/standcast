@@ -458,6 +458,7 @@ const settingsConfigRoute = createRoute({
         {status ? (
           <ConfigEditor
             installationId={installationId}
+            spaces={status.googleChat.spaces}
             editUrl={
               status.configRepo.exists
                 ? configEditUrl(
