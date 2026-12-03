@@ -63,10 +63,10 @@ describe('people and links', () => {
     expect(html).toContain('conectada');
   });
 
-  test('the Google Chat option names the click and the mention, not a direct message', () => {
+  test('the Google Chat option names the click, the mention and the direct message for reminders', () => {
     const html = render();
     expect(html).toContain('Vincular minha conta');
-    expect(html).not.toContain('mensagem direta');
+    expect(html).toContain('mensagem direta');
   });
 
   test('a person without an active CLI session is not said to have never signed in', () => {

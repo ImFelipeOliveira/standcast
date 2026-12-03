@@ -610,10 +610,11 @@ describe('mcp server', () => {
   });
 
   test('an account with no organization is no_organization in any language', async () => {
-    const { client, api } = await loggedIn([], undefined, {}, { LANG: 'pt_BR.UTF-8' });
+    const { client, api } = await loggedIn([], undefined, {}, { STANDCAST_LANG: 'pt-BR' });
     const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('no_organization');
+    expect(text(result)).toContain('Nenhuma organização');
     expect(api.seen).toEqual([]);
   });
 

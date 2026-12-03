@@ -29,7 +29,7 @@ export type Org = { installationId: number; login: string };
 export type Meta = { githubClientId: string; supportEmail: string };
 export type Session = { token: string; login: string; orgs: Org[] };
 
-const LINKS_TIMEOUT_MS = 4000;
+const LINKS_TIMEOUT_MS = 8000;
 
 async function request<T>(
   apiUrl: string,

@@ -44,14 +44,14 @@ export function resolveOrg(ctx: Ctx, credentials: Credentials): string {
 export async function linksPerOrg(
   credentials: Credentials,
 ): Promise<{ org: string; links: MyLinks }[] | undefined> {
-  try {
-    return await Promise.all(
-      credentials.orgs.map(async ({ login }) => ({
-        org: login,
-        links: await getMyLinks(credentials.apiUrl, credentials.token, login),
-      })),
-    );
-  } catch {
-    return undefined;
-  }
+  const results = await Promise.allSettled(
+    credentials.orgs.map(async ({ login }) => ({
+      org: login,
+      links: await getMyLinks(credentials.apiUrl, credentials.token, login),
+    })),
+  );
+  const answered = results.flatMap((result) =>
+    result.status === 'fulfilled' ? [result.value] : [],
+  );
+  return answered.length === 0 && credentials.orgs.length > 0 ? undefined : answered;
 }

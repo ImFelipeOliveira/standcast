@@ -79,12 +79,10 @@ export async function finishSignIn(
   );
   signal?.throwIfAborted();
   const session = await createSession(started.apiUrl, githubToken);
-  signal?.throwIfAborted();
-  await writeCredentials(ctx.io.env, {
-    apiUrl: started.apiUrl,
-    token: session.token,
-    login: session.login,
-    orgs: session.orgs,
-  });
+  await writeCredentials(
+    ctx.io.env,
+    { apiUrl: started.apiUrl, token: session.token, login: session.login, orgs: session.orgs },
+    signal,
+  );
   return session;
 }

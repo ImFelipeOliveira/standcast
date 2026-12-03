@@ -163,7 +163,7 @@ await queue.work(SCAN_MEMBER_SIGNALS_JOB, scanMemberSignalsJob(deps), stately);
 await queue.work(RESOLVE_CHECK_SUITE_JOB, resolveCheckSuiteJob(deps), plain);
 await queue.work(VALIDATE_CONFIG_JOB, validateConfigJob(deps), keyed);
 await queue.work(LOAD_CONFIG_JOB, loadConfigJob(deps), stately);
-await queue.work(LINK_CHAT_IDENTITIES_JOB, linkChatIdentitiesJob(deps), keyed);
+await queue.work(LINK_CHAT_IDENTITIES_JOB, linkChatIdentitiesJob(deps), stately);
 await queue.work(LINK_TRACKER_IDENTITIES_JOB, linkTrackerIdentitiesJob(deps), stately);
 await queue.work(LINK_TRACKER_IDENTITY_JOB, linkTrackerIdentityJob(deps), stately);
 await queue.work(DELIVER_WEBHOOK_JOB, deliverWebhookJob(deps), plain);

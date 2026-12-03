@@ -106,6 +106,18 @@ describe('getDraft with linear cards', () => {
     expect(draft.links.teams).toEqual(draft.teams);
   });
 
+  test('a Linear link made while building the draft is used for its cards', async () => {
+    const ctx = await setup(trackerConfig());
+    await connectLinear();
+    ctx.linear.state.users.set('alice@acme.com', 'u1');
+    ctx.linear.state.activity = [node(1, { startedAt: '2026-10-27T13:00:00Z' })];
+    const draft = await getDraft(ctx.deps, ctx.isMember, ctx.member, 'acme');
+    expect(draft.links.tracker).toEqual([
+      { provider: 'linear', status: 'linked', source: 'identity' },
+    ]);
+    expect(draft.activity.map((a) => a.title)).toEqual(['Card 1']);
+  });
+
   test('merges cards with pull requests newest first', async () => {
     const { deps, isMember, member, linear } = await setupCards();
     deps.github.listActivity = async () => [

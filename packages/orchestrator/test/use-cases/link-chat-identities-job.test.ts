@@ -117,6 +117,21 @@ describe('linkInstallationChatIdentities', () => {
     await expect(linkInstallationChatIdentities(deps, INST)).rejects.toThrow('slow down');
   });
 
+  test('a transient lookup failure links the others, then makes the job reject', async () => {
+    await seedTeam();
+    await connectSlack();
+    const { deps } = fakeDeps();
+    deps.chatFor = async () =>
+      ({
+        findUserByEmail: async (email: string) => {
+          if (email === 'alice@acme.com') throw new ChatDeliveryError('request_failed', 'down');
+          return 'U2';
+        },
+      }) as never;
+    await expect(linkInstallationChatIdentities(deps, INST)).rejects.toThrow('down');
+    expect([...(await getIdentities(db, INST, 'slack'))]).toEqual([['bob', 'U2']]);
+  });
+
   test('another lookup failure does not stop the next member', async () => {
     await seedTeam();
     await connectSlack();

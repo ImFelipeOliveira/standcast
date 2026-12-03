@@ -171,6 +171,22 @@ describe('logout and whoami', () => {
     ]);
   });
 
+  test('whoami keeps the orgs that answered when another org fails', async () => {
+    const links = { login: 'alice', teams: [], email: null, chat: [], tracker: [] };
+    const api = serve((req) =>
+      new URL(req.url).searchParams.get('org') === 'beta'
+        ? json({ error: { code: 'boom', message: 'boom' } }, 500)
+        : json(links),
+    );
+    const ctx = await loggedIn(api.url);
+    expect(await run(['whoami'], ctx.io)).toBe(0);
+    expect(JSON.parse(ctx.out.join(''))).toEqual({
+      login: 'alice',
+      orgs: ORGS,
+      links: [{ org: 'acme', links }],
+    });
+  });
+
   test('whoami still prints login and orgs when the API is unreachable', async () => {
     const api = serve(() => json({ error: { code: 'boom', message: 'boom' } }, 500));
     const ctx = await loggedIn(api.url);

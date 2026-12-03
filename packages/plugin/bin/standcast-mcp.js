@@ -20,13 +20,17 @@ const isAtLeast = (version, minimum) => {
   return diff === -1 || have[diff] > need[diff];
 };
 
+const npx = (version) => ({
+  command: isWindows ? 'npx.cmd' : 'npx',
+  args: ['-y', `standcast@${version}`, 'mcp'],
+});
+
 const chooseCommand = (pathVersion, pluginVersion) =>
   isAtLeast(pathVersion, pluginVersion)
     ? { command: 'standcast', args: ['mcp'] }
-    : {
-        command: isWindows ? 'npx.cmd' : 'npx',
-        args: ['-y', `standcast@${pluginVersion}`, 'mcp'],
-      };
+    : npx(pluginVersion);
+
+const isMissingVersion = (stderr) => /\bETARGET\b/.test(stderr);
 
 const readPathVersion = () => {
   const probe = spawnSync('standcast', ['--version'], {
@@ -38,20 +42,34 @@ const readPathVersion = () => {
   return versionPattern.test(probe.stdout) ? probe.stdout : null;
 };
 
-const run = () => {
-  const manifest = join(__dirname, '..', '.claude-plugin', 'plugin.json');
-  const pluginVersion = JSON.parse(readFileSync(manifest, 'utf8')).version;
-  const { command, args } = chooseCommand(readPathVersion(), pluginVersion);
+let child;
+
+const start = ({ command, args }, fallback) => {
   const cwd = command === 'standcast' ? undefined : homedir();
-  const child = spawn(command, args, { stdio: 'inherit', shell: isWindows, cwd });
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+  child = spawn(command, args, { stdio: ['inherit', 'inherit', 'pipe'], shell: isWindows, cwd });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => {
+    process.stderr.write(chunk);
+    if (stderr.length < 65536) stderr += chunk;
+  });
   child.on('error', (error) => {
     process.stderr.write(`standcast launcher: ${error.message}\n`);
     process.exit(1);
   });
-  child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+  child.on('exit', (code, signal) => {
+    if (code !== 0 && fallback && isMissingVersion(stderr)) return start(fallback);
+    process.exit(code ?? (signal ? 1 : 0));
+  });
+};
+
+const run = () => {
+  const manifest = join(__dirname, '..', '.claude-plugin', 'plugin.json');
+  const pluginVersion = JSON.parse(readFileSync(manifest, 'utf8')).version;
+  const chosen = chooseCommand(readPathVersion(), pluginVersion);
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+  start(chosen, chosen.command === 'standcast' ? undefined : npx('latest'));
 };
 
 if (require.main === module) run();
 
-module.exports = { chooseCommand };
+module.exports = { chooseCommand, isMissingVersion };

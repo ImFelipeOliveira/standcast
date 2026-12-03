@@ -47,14 +47,18 @@ export async function getDraft(
   const warn: DraftWarn = (warning) => {
     warnings.push(warning);
   };
-  const tracker = trackerOf(deps, ctx, warn);
+  const myLinks = getMyLinks(deps, isMember, ctx.member, ctx.owner);
+  const tracker = myLinks.then(
+    () => trackerOf(deps, ctx, warn),
+    () => trackerOf(deps, ctx, warn),
+  );
   const [github, cards, suggestions, plan, pending, links] = await Promise.all([
     listGithubActivity(deps, ctx, since, warn),
     tracker.then((t) => listCards(ctx, t, since, warn)),
     listPendingSuggestions(deps.db, ctx.installationId, ctx.member.id),
     tracker.then((t) => loadPlan(deps, ctx, t, warn)),
     tracker.then((t) => loadPending(deps, ctx, t, warn)),
-    getMyLinks(deps, isMember, ctx.member, ctx.owner),
+    myLinks,
   ]);
   const activity = [...github, ...cards]
     .sort((a, b) => b.at.getTime() - a.at.getTime())

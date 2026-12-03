@@ -477,7 +477,7 @@ export const ptBR = {
     'Elas não são marcadas no consolidado e não recebem lembrete. A daily delas continua funcionando pela CLI e pelo plugin.',
   'people.option.self': 'Cada pessoa resolve',
   'people.option.selfGoogleChat':
-    'A pessoa clica em Vincular minha conta embaixo do consolidado do time no Google Chat, ou menciona o app do Standcast no espaço do time.',
+    'A pessoa clica em Vincular minha conta embaixo do consolidado do time no Google Chat, ou menciona o app do Standcast no espaço do time. Para receber lembretes, ela também manda uma mensagem direta para o app uma vez.',
   'people.option.selfSlack':
     'O vínculo é automático quando o e-mail principal do GitHub é o mesmo do Slack. A pessoa pode pedir ao Claude Code para entrar de novo, ou rodar standcast login, para tentar de novo.',
   'people.option.admin': 'Admin mapeia',
