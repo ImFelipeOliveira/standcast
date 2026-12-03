@@ -42,7 +42,7 @@ Organization admins and the team's managers set each team's report in the same t
 | Weekday | The day a weekly report is posted. Shown only for weekly. |
 | Time | The time of day, in the team's time zone. |
 | Environments | Production, Staging, or Staging and production. |
-| Production branch | The branch that means "in production". Default `main`. Always shown and required. With only staging chosen, it is still used to leave out pull requests that are already live in production. |
+| Production branch | The branch that means "in production". Default `main`. Always shown and required. With only staging chosen, it is still used to leave out pull requests that are already live in production. Only production pushes Standcast recorded count: a pull request that reached production before recording began can still show up in a staging report when production is later merged into staging. |
 | Staging branch | The branch that means "in staging". Shown when staging is included. It has no default and is required. With both environments it must differ from the production branch. |
 
 Saving checks the channel and shows a warning when it cannot post there:
