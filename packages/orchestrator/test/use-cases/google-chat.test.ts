@@ -567,18 +567,48 @@ describe('unlinkGoogleChatSpace', () => {
 });
 
 describe('handleGoogleChatEvent in a direct message', () => {
-  test('a direct message links nobody and points to the team space', async () => {
+  test('a direct message from an unlinked user says reminders arrive there once linked', async () => {
     const { deps } = await setup();
     await bindElsewhere('spaces/AAAA', INST);
     const reply = await handleGoogleChatEvent(deps, dm('alice@acme.com'));
-    expect(reply).toEqual({ text: t('en', 'googleChat.useSpace') });
+    expect(reply).toEqual({ text: t('en', 'googleChat.dmNotLinked') });
+    expect(reply?.text).toContain('reach you here');
     const onAdd = await handleGoogleChatEvent(deps, {
       ...dm('alice@acme.com'),
       type: 'ADDED_TO_SPACE',
     });
-    expect(onAdd).toEqual({ text: t('en', 'googleChat.useSpace') });
+    expect(onAdd).toEqual({ text: t('en', 'googleChat.dmNotLinked') });
     expect(await db.select().from(memberIdentities)).toEqual([]);
     expect(await db.select().from(googleChatSignInTokens)).toEqual([]);
+  });
+
+  test('a linked user sees their login, on a message and on added to space', async () => {
+    const { deps } = await setup();
+    const alice = await seedMember('alice', 1);
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    const text = t('en', 'googleChat.dmLinked', { logins: '@alice' });
+    expect(await handleGoogleChatEvent(deps, dm('alice@acme.com'))).toEqual({ text });
+    expect(text).toContain('@alice');
+    expect(text).toContain('reach you here');
+    expect(
+      await handleGoogleChatEvent(deps, { ...dm('alice@acme.com'), type: 'ADDED_TO_SPACE' }),
+    ).toEqual({ text });
+  });
+
+  test('a user linked in two installations gets both logins and never another person', async () => {
+    const { deps } = await setup(googleConfig({ language: 'pt-BR' }));
+    await seedOrg(googleConfig(), { id: OTHER, accountLogin: 'beta' });
+    const alice = await seedMember('alice', 1);
+    const alice2 = await seedMember('alice2', 2);
+    const bob = await seedMember('bob', 3);
+    await setIdentity(db, OTHER, alice2.id, 'google-chat', 'users/123');
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    await setIdentity(db, INST, bob.id, 'google-chat', 'users/999');
+    const reply = await handleGoogleChatEvent(deps, dm(undefined));
+    expect(reply).toEqual({
+      text: t('pt-BR', 'googleChat.dmLinked', { logins: '@alice, @alice2' }),
+    });
+    expect(reply?.text).not.toContain('bob');
   });
 });
 

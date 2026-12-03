@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import {
   installations,
@@ -213,6 +213,23 @@ export async function findMemberByIdentity(
     )
     .limit(2);
   return rows.length === 1 ? (rows[0]?.member ?? null) : null;
+}
+
+export async function findGoogleChatIdentities(
+  db: Db,
+  chatUserId: string,
+): Promise<{ installationId: number; login: string }[]> {
+  return db
+    .select({ installationId: memberIdentities.installationId, login: members.login })
+    .from(memberIdentities)
+    .innerJoin(members, eq(members.id, memberIdentities.memberId))
+    .where(
+      and(
+        eq(memberIdentities.provider, 'google-chat'),
+        eq(memberIdentities.externalId, chatUserId),
+      ),
+    )
+    .orderBy(asc(memberIdentities.installationId), asc(members.login));
 }
 
 export async function deleteIdentityByLogin(

@@ -300,8 +300,10 @@ const ptBR = {
     'Aparece como @login em vez do seu nome? Vincule a sua conta do Google Chat para o Standcast mencionar você.',
   'googleChat.linkButton': 'Vincular minha conta',
   'googleChat.signInLink': 'Entrar com GitHub para vincular a sua conta',
-  'googleChat.useSpace':
-    'Eu vinculo contas pelo espaço do seu time. Clique em Vincular minha conta abaixo do consolidado do time, ou me mencione nesse espaço.',
+  'googleChat.dmLinked':
+    'Lembretes e mensagens de impedimento do Standcast vão chegar aqui. Você está vinculado como {logins}.',
+  'googleChat.dmNotLinked':
+    'Lembretes e mensagens de impedimento do Standcast vão chegar aqui quando a sua conta estiver vinculada. Para vincular, clique em Vincular minha conta embaixo do consolidado do time, ou me mencione no espaço do time.',
   'googleChat.replaced':
     'Outra conta do Google Chat foi vinculada a @{login} em {org}, então esta não está mais. Se não foi você, avise um admin.',
   'googleChat.mapHint':
@@ -608,8 +610,10 @@ const en = {
     'Shown as @login instead of your name? Link your Google Chat account so Standcast can mention you.',
   'googleChat.linkButton': 'Link my account',
   'googleChat.signInLink': 'Sign in with GitHub to link your account',
-  'googleChat.useSpace':
-    "I link accounts from your team's space. Click Link my account under your team's digest, or mention me in that space.",
+  'googleChat.dmLinked':
+    "Reminders and blocker messages from Standcast will reach you here. You're linked as {logins}.",
+  'googleChat.dmNotLinked':
+    "Reminders and blocker messages from Standcast will reach you here once your account is linked. To link it, click Link my account under your team's digest, or mention me in your team's space.",
   'googleChat.replaced':
     "Another Google Chat account was linked to @{login} in {org}, so this one no longer is. If that wasn't you, tell an admin.",
   'googleChat.mapHint':
