@@ -118,8 +118,8 @@ describe('handleGoogleChatEvent in a room', () => {
     const text = reply?.text ?? '';
     const code = CODE.exec(text)?.[1] ?? '';
     expect(code).toHaveLength(8);
-    expect(text).toContain('Settings → Google Chat');
-    expect(text).not.toContain('Configuração → Google Chat');
+    expect(text).toContain(`https://app.test/link/google-chat-space?code=${code}`);
+    expect(text).toContain('Link space');
     const row = (await db.select().from(googleChatSpaces)).find(
       (r) => r.spaceName === 'spaces/AAAA',
     );
@@ -132,19 +132,19 @@ describe('handleGoogleChatEvent in a room', () => {
   test('the code comes in the language of the team set on the space', async () => {
     const { deps } = await setup(googleConfig({ language: 'pt-BR' }));
     const text = (await handleGoogleChatEvent(deps, added()))?.text ?? '';
-    expect(text).toContain('Configuração → Google Chat');
-    expect(text).not.toContain('Settings → Google Chat');
+    expect(text).toContain('Vincular espaço');
+    expect(text).not.toContain('Link space');
   });
 
   test('the code is in English when no team or teams with different languages use the space', async () => {
     const { deps } = await setup(googleConfig({ language: 'pt-BR' }));
     const unknown = (await handleGoogleChatEvent(deps, added('spaces/ZZZZ')))?.text ?? '';
-    expect(unknown).toContain('Settings → Google Chat');
-    expect(unknown).not.toContain('Configuração → Google Chat');
+    expect(unknown).toContain('Link space');
+    expect(unknown).not.toContain('Vincular espaço');
     await seedOrg(googleConfig({ language: 'en' }), { id: OTHER, accountLogin: 'beta' });
     const mixed = (await handleGoogleChatEvent(deps, added()))?.text ?? '';
-    expect(mixed).toContain('Settings → Google Chat');
-    expect(mixed).not.toContain('Configuração → Google Chat');
+    expect(mixed).toContain('Link space');
+    expect(mixed).not.toContain('Vincular espaço');
   });
 
   test('a new add replaces the previous code', async () => {
@@ -169,13 +169,55 @@ describe('handleGoogleChatEvent in a room', () => {
     expect(
       await handleGoogleChatEvent(deps, { type: 'CARD_CLICKED', space: { name: 'spaces/AAAA' } }),
     ).toBeNull();
-    expect(
-      await handleGoogleChatEvent(deps, {
-        type: 'MESSAGE',
-        space: { name: 'spaces/AAAA', type: 'ROOM' },
-      }),
-    ).toBeNull();
     expect(await db.select().from(googleChatSpaces)).toHaveLength(0);
+  });
+
+  const mention = (name = 'spaces/AAAA'): GoogleChatEvent => ({
+    type: 'MESSAGE',
+    space: { name, type: 'ROOM', spaceType: 'SPACE', displayName: 'Alpha room' },
+    user: { name: 'users/123', email: 'alice@acme.com' },
+  });
+
+  test('a mention in a space not linked yet posts a public code with the setup link', async () => {
+    const { deps } = await setup();
+    const reply = await handleGoogleChatEvent(deps, mention());
+    expect(reply?.privateTo).toBeUndefined();
+    expect(reply?.text).toContain('/link/google-chat-space?code=');
+    expect(CODE.exec(reply?.text ?? '')?.[1]).toHaveLength(8);
+  });
+
+  test('a second mention replaces the first code', async () => {
+    const { deps, isMember, member } = await setup();
+    const first = CODE.exec((await handleGoogleChatEvent(deps, mention()))?.text ?? '')?.[1];
+    const second = CODE.exec((await handleGoogleChatEvent(deps, mention()))?.text ?? '')?.[1];
+    expect(
+      await codeOf(
+        linkGoogleChatSpace(deps, isMember, member, { installationId: INST, code: first ?? '' }),
+      ),
+    ).toBe('invalid_code');
+    const linked = await linkGoogleChatSpace(deps, isMember, member, {
+      installationId: INST,
+      code: second ?? '',
+    });
+    expect(linked.space).toBe('spaces/AAAA');
+  });
+
+  test('a mention in a linked space does not issue a code', async () => {
+    const { deps } = await setup();
+    await bindElsewhere('spaces/AAAA', INST);
+    const reply = await handleGoogleChatEvent(deps, mention());
+    expect(reply).toEqual({ text: "You're linked, @Alice.", privateTo: 'users/123' });
+  });
+
+  test('without an app url the code message has no link', async () => {
+    const { deps } = await setup();
+    deps.env.appUrl = '';
+    for (const event of [added(), mention('spaces/BBBB')]) {
+      const text = (await handleGoogleChatEvent(deps, event))?.text ?? '';
+      expect(CODE.exec(text)?.[1]).toHaveLength(8);
+      expect(text).not.toContain('http');
+      expect(text).not.toContain('undefined');
+    }
   });
 
   test('removed from space deletes the binding', async () => {

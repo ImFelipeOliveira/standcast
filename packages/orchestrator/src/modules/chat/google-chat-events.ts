@@ -86,7 +86,12 @@ async function issueLinkCode(
     expiresAt: new Date(deps.now().getTime() + LINK_CODE_TTL_MS),
     now: deps.now(),
   });
-  return reply(await spaceLanguage(deps, space.name), 'googleChat.linkCode', { code });
+  const language = await spaceLanguage(deps, space.name);
+  if (!deps.env.appUrl) return reply(language, 'googleChat.linkCodeNoUrl', { code });
+  return reply(language, 'googleChat.linkCode', {
+    code,
+    url: linkSpaceUrl(deps.env.appUrl, code),
+  });
 }
 
 async function removeSpace(deps: EventDeps, spaceName: string): Promise<null> {
@@ -123,6 +128,10 @@ export function generateSignInToken(): string {
 
 export function signInLinkUrl(appUrl: string, token: string): string {
   return `${appUrl}/link/google-chat?token=${token}`;
+}
+
+export function linkSpaceUrl(appUrl: string, code: string): string {
+  return `${appUrl}/link/google-chat-space?code=${code}`;
 }
 
 async function membersWithEmail(
@@ -231,6 +240,12 @@ export async function handleGoogleChatEvent(
     return reply('en', 'googleChat.useSpace');
   }
   if (event.type === 'ADDED_TO_SPACE') return issueLinkCode(deps, space);
+  if (
+    event.type === 'MESSAGE' &&
+    !(await getLinkedGoogleChatSpaceInstallation(deps.db, space.name))
+  ) {
+    return issueLinkCode(deps, space);
+  }
   if (asksToLink(event)) return linkFromSpace(deps, space, event.user);
   return null;
 }

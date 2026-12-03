@@ -285,7 +285,9 @@ const ptBR = {
   'checkRun.publicIdentity.message':
     'O repositório {repo} é público e o mapa members tem overrides de identidade (linear, slack, google_chat, jira). Eles publicam o e-mail de trabalho e o vínculo entre login e e-mail de cada pessoa. Mova o standcast.yml para o repositório {preferred} (ou torne o {repo} privado), ou remova os overrides e use a vinculação padrão: o e-mail verificado do GitHub no standcast login e a mensagem direta do Google Chat.',
   'googleChat.linkCode':
-    'O Standcast está neste espaço. Para receber os consolidados aqui, um admin da sua organização no GitHub cola este código no Standcast, em Configuração → Google Chat: {code}. O código vale por 24 horas.',
+    'O Standcast está neste espaço. Para receber os consolidados aqui, um admin da sua organização do GitHub no Standcast abre este link e clica em Vincular espaço:\n{url}\nOu cola este código no card do Google Chat da página de setup: {code}. O código vale por 24 horas. Para receber outro, me mencione aqui.',
+  'googleChat.linkCodeNoUrl':
+    'O Standcast está neste espaço. Para receber os consolidados aqui, um admin da sua organização do GitHub cola este código no card do Google Chat da página de setup do Standcast: {code}. O código vale por 24 horas. Para receber outro, me mencione aqui.',
   'googleChat.spaceLinked':
     'Este espaço agora recebe os consolidados da organização {org} no Standcast. Se não era isso, remova o app do espaço para desfazer.',
   'googleChat.linked': 'Vínculo feito, {logins}.',
@@ -591,7 +593,9 @@ const en = {
   'checkRun.publicIdentity.message':
     "The {repo} repository is public and the members map has identity overrides (linear, slack, google_chat, jira). They publish each person's work e-mail and the login to e-mail mapping. Move standcast.yml to the {preferred} repository (or make {repo} private), or remove the overrides and use the default linking: the GitHub verified e-mail at standcast login and the Google Chat direct message.",
   'googleChat.linkCode':
-    'Standcast is in this space. To get digests here, an admin of your GitHub organization pastes this code in Standcast, Settings → Google Chat: {code}. The code is valid for 24 hours.',
+    'Standcast is in this space. To get digests here, an admin of your GitHub organization on Standcast opens this link and clicks Link space:\n{url}\nOr they paste this code in the Google Chat card of the setup page: {code}. The code is valid for 24 hours. To get a new one, mention me here.',
+  'googleChat.linkCodeNoUrl':
+    "Standcast is in this space. To get digests here, an admin of your GitHub organization pastes this code in the Google Chat card of Standcast's setup page: {code}. The code is valid for 24 hours. To get a new one, mention me here.",
   'googleChat.spaceLinked':
     'This space now gets the digests of the {org} organization on Standcast. If that is not right, remove the app from the space to undo it.',
   'googleChat.linked': "You're linked, {logins}.",
