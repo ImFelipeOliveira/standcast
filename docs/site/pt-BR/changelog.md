@@ -10,6 +10,10 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Página de setup: uma lista **Primeiros passos** com cinco passos (instalar o GitHub App, conectar o Slack ou o Google Chat, criar o `standcast.yml`, conectar o Linear quando um time o usa, trazer o seu time). Ela marca o próximo passo e mostra a ação dele, mostra **Configuração concluída** quando tudo está feito, e pode ser ocultada nesse navegador. Veja [Instalar](/pt-BR/admin/install).
+- O modelo do `standcast.yml` agora tem um time, no chat que você conectou (Google Chat com o seu primeiro espaço vinculado quando o Slack não está conectado, e o Slack com `#daily` nos outros casos), com o fuso do seu navegador.
+- A página "ainda está sendo processada" depois de uma instalação verifica de novo sozinha a cada 3 segundos, até 20 vezes, e vai para a página de setup quando a instalação fica pronta.
+
 ### 0.20.0 — 01/12/2026
 
 - Report de produção para comercial e suporte. Cada time pode ligar, em **Configuração → Reports**, um report semanal dos pull requests que chegaram na sua branch de produção (padrão `main`), postado num canal do Slack ou espaço do Google Chat. A mensagem principal lista **Novidades**, **Correções** e, quando algo já reportado foi revertido, **Retirado do ar**; cada item ganha uma resposta na thread com os detalhes. Com uma chave da DeepSeek cadastrada por um admin, os itens são reescritos para quem não lê código, sem dados de clientes nem nomes de pessoas; sem chave, o report usa os títulos dos pull requests. Veja [Report de produção](/pt-BR/admin/production-report).

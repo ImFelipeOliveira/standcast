@@ -6,7 +6,7 @@ O app está em português e inglês, com tema claro e escuro.
 
 ## Configuração
 
-A Configuração mostra tudo o que o Standcast sabe sobre a organização:
+A Configuração tem cinco abas: **Geral**, **Pessoas e vínculos**, **standcast.yml**, **API e webhooks** e **Relatórios**. Admins veem todas; os outros membros veem **Geral** e **Relatórios**. Juntas, elas mostram tudo o que o Standcast sabe sobre a organização:
 
 - a instalação do GitHub App;
 - as conexões com Slack e Linear, com o botão para conectar ou reconectar (só admins);
