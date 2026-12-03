@@ -100,7 +100,7 @@ Você não está em nenhum time do `standcast.yml`. Peça ao admin para adiciona
 
 ## Meu token expirou, ou código de saída 2
 
-A sessão da CLI expirou (depois de 90 dias sem uso) ou foi revogada. Rode:
+A sessão expirou (depois de 90 dias sem uso) ou foi revogada. No Claude Code com o plugin, rode a `/daily` de novo: ela faz você entrar pela própria conversa. No terminal, rode:
 
 ```bash
 standcast login

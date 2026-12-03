@@ -100,7 +100,7 @@ You are not in any team of `standcast.yml`. Ask your admin to add your GitHub lo
 
 ## My token expired, or exit code 2
 
-The CLI session expired (after 90 days without use) or was revoked. Run:
+The session expired (after 90 days without use) or was revoked. In Claude Code with the plugin, run `/daily` again: it signs you in inside the conversation. In the terminal, run:
 
 ```bash
 standcast login

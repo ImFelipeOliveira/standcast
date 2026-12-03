@@ -444,6 +444,9 @@ export function registerTools(server: McpServer, io: Io): void {
         if (pendingSignIn === flow) pendingSignIn = undefined;
         if ('error' in outcome) {
           const { error } = outcome;
+          if (error instanceof ApiError && error.status === 401) {
+            throw new ToolError('sign_in_failed', error.message);
+          }
           if (!(error instanceof DeviceFlowError)) throw error;
           if (error.reason === 'expired_token') return { status: 'expired' };
           if (error.reason === 'access_denied') return { status: 'denied' };

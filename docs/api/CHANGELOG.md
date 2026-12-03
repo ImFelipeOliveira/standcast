@@ -4,6 +4,8 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+- New session route `GET /v1/me/links?org=`: the signed-in person's own links in that organization, each chat and tracker provider marked `linked` or `missing`. `GET /v1/draft` now includes the same object as `links`.
+
 ## 0.20.0 — 2026-12-01
 
 - No public API changes.

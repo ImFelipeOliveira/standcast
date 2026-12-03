@@ -46,13 +46,19 @@ function fakeGithub(step: GithubStep, expiresIn = 900) {
   return { url: `http://localhost:${server.port}`, polls };
 }
 
-function fakeApi(orgs = ORGS) {
+function fakeApi(orgs = ORGS, sessionStatus = 200) {
   const server = Bun.serve({
     port: 0,
     fetch: async (req) => {
       const path = new URL(req.url).pathname;
       if (path === '/v1/meta') return Response.json({ githubClientId: 'cid', supportEmail: 's@x' });
       if (path === '/v1/sessions') {
+        if (sessionStatus !== 200) {
+          return Response.json(
+            { error: { code: 'unauthorized', message: 'GitHub token rejected' } },
+            { status: sessionStatus },
+          );
+        }
         const body = (await req.json()) as { githubToken: string };
         return Response.json({ token: `sc_${body.githubToken}`, login: 'alice', orgs });
       }
@@ -167,6 +173,21 @@ describe('mcp sign-in tools', () => {
     const result = await call(client, 'standcast_login_finish');
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toContain('sign_in_failed');
+    expect(await readCredentials(ctx.io.env)).toBeNull();
+  });
+
+  test('login_finish reports a rejected GitHub token as sign_in_failed, not not_logged_in', async () => {
+    const github = fakeGithub(() => ({ access_token: 'gho_x' }));
+    const ctx = await makeIo({
+      STANDCAST_API_URL: fakeApi(ORGS, 401),
+      STANDCAST_GITHUB_URL: github.url,
+    });
+    const { client } = await connect(ctx, never);
+    await call(client, 'standcast_login_start');
+    const result = await call(client, 'standcast_login_finish');
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('sign_in_failed');
+    expect(JSON.stringify(result.content)).not.toContain('not_logged_in');
     expect(await readCredentials(ctx.io.env)).toBeNull();
   });
 
