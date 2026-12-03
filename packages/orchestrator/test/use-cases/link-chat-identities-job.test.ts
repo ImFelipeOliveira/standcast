@@ -114,29 +114,53 @@ describe('linkInstallationChatIdentities', () => {
     await expect(linkInstallationChatIdentities(deps, INST)).rejects.toThrow('slow down');
   });
 
-  test('a transient lookup failure links the others, then makes the job reject', async () => {
+  test('a transient lookup failure links the others, then the retry links only the rest', async () => {
     await seedTeam();
     await connectSlack();
     const { deps } = fakeDeps();
+    const emails: string[] = [];
+    let attempt = 1;
     deps.chatFor = async () =>
       ({
         findUserByEmail: async (email: string) => {
-          if (email === 'alice@acme.com') throw new ChatDeliveryError('request_failed', 'down');
-          return 'U2';
+          emails.push(email);
+          if (email === 'alice@acme.com' && attempt === 1) {
+            throw new ChatDeliveryError('request_failed', 'down');
+          }
+          return `U-${email}`;
         },
       }) as never;
     await expect(linkInstallationChatIdentities(deps, INST)).rejects.toThrow('down');
+    expect([...(await getIdentities(db, INST, 'slack'))]).toEqual([['bob', 'U-bob@acme.com']]);
+    attempt = 2;
+    await linkInstallationChatIdentities(deps, INST);
+    expect(emails.filter((email) => email === 'bob@acme.com')).toHaveLength(1);
+    expect([...(await getIdentities(db, INST, 'slack'))].sort()).toEqual([
+      ['alice', 'U-alice@acme.com'],
+      ['bob', 'U-bob@acme.com'],
+    ]);
+  });
+
+  test('a failed identity write links the others, then makes the job reject', async () => {
+    await seedTeam();
+    await connectSlack();
+    const { deps } = fakeDeps();
+    deps.chatFor = async () =>
+      ({
+        findUserByEmail: async (email: string) => (email === 'alice@acme.com' ? 'U\u0000' : 'U2'),
+      }) as never;
+    await expect(linkInstallationChatIdentities(deps, INST)).rejects.toThrow('member_identities');
     expect([...(await getIdentities(db, INST, 'slack'))]).toEqual([['bob', 'U2']]);
   });
 
-  test('another lookup failure does not stop the next member', async () => {
+  test('a permanent Slack error does not stop the next member or fail the job', async () => {
     await seedTeam();
     await connectSlack();
     const { deps } = fakeDeps();
     deps.chatFor = async () =>
       ({
         findUserByEmail: async (email: string) => {
-          if (email === 'alice@acme.com') throw new Error('boom');
+          if (email === 'alice@acme.com') throw new ChatDeliveryError('account_inactive', 'gone');
           return 'U2';
         },
       }) as never;

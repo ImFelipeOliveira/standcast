@@ -50,7 +50,7 @@ export async function linkInstallationChatIdentities(
     } catch (error) {
       if (error instanceof ChatDeliveryError && error.code === 'ratelimited') throw error;
       logError('chat identity link failed', error, { installationId: String(installationId) });
-      if (error instanceof ChatDeliveryError && RETRY_CODES.has(error.code)) retry = error;
+      if (!(error instanceof ChatDeliveryError) || RETRY_CODES.has(error.code)) retry = error;
     }
   }
   if (retry) throw retry;
