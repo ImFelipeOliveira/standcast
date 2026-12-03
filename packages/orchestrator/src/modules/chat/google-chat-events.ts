@@ -238,7 +238,7 @@ async function directMessageReply(
   if (!first) return reply('en', 'googleChat.dmNotLinked');
   const config = operationalConfig(await getInstallation(deps.db, first.installationId));
   return reply(config?.teams[0]?.language ?? 'en', 'googleChat.dmLinked', {
-    logins: rows.map((row) => `@${row.login}`).join(', '),
+    logins: [...new Set(rows.map((row) => `@${row.login}`))].join(', '),
   });
 }
 

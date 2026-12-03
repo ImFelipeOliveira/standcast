@@ -610,6 +610,28 @@ describe('handleGoogleChatEvent in a direct message', () => {
     });
     expect(reply?.text).not.toContain('bob');
   });
+
+  test('the same member linked in two installations is listed once', async () => {
+    const { deps } = await setup();
+    await seedOrg(googleConfig(), { id: OTHER, accountLogin: 'beta' });
+    const alice = await seedMember('alice', 1);
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    await setIdentity(db, OTHER, alice.id, 'google-chat', 'users/123');
+    const reply = await handleGoogleChatEvent(deps, dm(undefined));
+    expect(reply).toEqual({ text: t('en', 'googleChat.dmLinked', { logins: '@alice' }) });
+    expect(reply?.text.split('@alice')).toHaveLength(2);
+  });
+
+  test('a linked user whose first installation has no operational config gets english', async () => {
+    const { deps } = await setup();
+    await seedOrg(null);
+    await seedOrg(googleConfig({ language: 'pt-BR' }), { id: OTHER, accountLogin: 'beta' });
+    const alice = await seedMember('alice', 1);
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    await setIdentity(db, OTHER, alice.id, 'google-chat', 'users/123');
+    const reply = await handleGoogleChatEvent(deps, dm(undefined));
+    expect(reply).toEqual({ text: t('en', 'googleChat.dmLinked', { logins: '@alice' }) });
+  });
 });
 
 const click = (
