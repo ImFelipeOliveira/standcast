@@ -495,7 +495,9 @@ describe('google chat link button', () => {
     const res = await event(h, clicked('alice@acme.com'), `Bearer ${await token(h, h.keys)}`);
     const body = (await res.json()) as { text: string; privateMessageViewer: unknown };
     expect(body.privateMessageViewer).toEqual({ name: 'users/123' });
-    expect(body.text).toContain('No Standcast account in this organization uses this email');
+    expect(body.text).toContain(
+      'No Standcast account in this organization uses the email alice@acme.com',
+    );
     expect(body.text).toContain('google_chat: users/123');
     expect(body.text).not.toContain('Nenhuma conta do Standcast nesta organização usa este e-mail');
     expect(await db.select().from(memberIdentities)).toEqual([]);

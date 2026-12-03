@@ -626,7 +626,7 @@ describe('configuração', () => {
     expect(admin.match(/>Desvincular</g)?.length).toBe(2);
     expect(admin).toContain('Código de vínculo');
     expect(admin).toContain(
-      'Adicione o app do Standcast a um espaço do Google Chat; ele publica um código. Cole o código aqui.',
+      'Adicione o app do Standcast a um espaço do Google Chat; ele publica um link e um código. Abra o link ou cole o código aqui. Se o código expirou, mencione o app no espaço para receber outro.',
     );
     expect(admin).toContain('Vincular espaço');
     expect(admin).not.toContain('Só um admin');

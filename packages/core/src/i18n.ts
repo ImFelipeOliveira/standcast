@@ -79,7 +79,7 @@ const ptBR = {
     'Lembretes e consolidados são publicados em espaços do Google Chat.',
   'web.googleChat.unavailable': 'O Google Chat não está disponível neste servidor.',
   'web.googleChat.instructions':
-    'Adicione o app do Standcast a um espaço do Google Chat; ele publica um código. Cole o código aqui.',
+    'Adicione o app do Standcast a um espaço do Google Chat; ele publica um link e um código. Abra o link ou cole o código aqui. Se o código expirou, mencione o app no espaço para receber outro.',
   'web.googleChat.spaces': 'Espaços vinculados',
   'web.googleChat.none': 'Nenhum espaço vinculado ainda.',
   'web.googleChat.code': 'Código de vínculo',
@@ -269,7 +269,7 @@ const ptBR = {
   'setup.teams.channelNotMember':
     'Time {team}: o bot do Standcast não está no canal {reference} do Slack. Convide-o com /invite @Standcast no canal.',
   'setup.teams.spaceNotLinked':
-    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço e cole o código que ele publicar em Configuração → Google Chat.',
+    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço, depois abra o link que ele publica ou cole o código no card do Google Chat desta página. Mencione o app no espaço para receber um código novo.',
   'setup.teams.spaceNotFound':
     'Time {team}: o espaço {reference} do Google Chat não foi encontrado. Confira o nome do espaço e adicione o app do Standcast a ele.',
   'setup.teams.spaceNotMember':
@@ -283,7 +283,7 @@ const ptBR = {
   'checkRun.summary': '{count} erro(s) encontrado(s):\n{errors}',
   'checkRun.publicIdentity.title': 'standcast.yml expõe dados pessoais',
   'checkRun.publicIdentity.message':
-    'O repositório {repo} é público e o mapa members tem overrides de identidade (linear, slack, google_chat, jira). Eles publicam o e-mail de trabalho e o vínculo entre login e e-mail de cada pessoa. Mova o standcast.yml para o repositório {preferred} (ou torne o {repo} privado), ou remova os overrides e use a vinculação padrão: o e-mail verificado do GitHub no standcast login e a mensagem direta do Google Chat.',
+    'O repositório {repo} é público e o mapa members tem overrides de identidade (linear, slack, google_chat, jira). Eles publicam o e-mail de trabalho e o vínculo entre login e e-mail de cada pessoa. Mova o standcast.yml para o repositório {preferred} (ou torne o {repo} privado), ou remova os overrides e use a vinculação padrão: o e-mail verificado do GitHub quando as pessoas entram e Vincular minha conta no Google Chat.',
   'googleChat.linkCode':
     'O Standcast está neste espaço. Para receber os consolidados aqui, um admin da sua organização do GitHub no Standcast abre este link e clica em Vincular espaço:\n{url}\nOu cola este código no card do Google Chat da página de setup: {code}. O código vale por 24 horas. Para receber outro, me mencione aqui.',
   'googleChat.linkCodeNoUrl':
@@ -292,10 +292,12 @@ const ptBR = {
     'Este espaço agora recebe os consolidados da organização {org} no Standcast. Se não era isso, remova o app do espaço para desfazer.',
   'googleChat.linked': 'Vínculo feito, {logins}.',
   'googleChat.notFound': 'Nenhuma conta do Standcast nesta organização usa este e-mail.',
+  'googleChat.notFoundEmail':
+    'Nenhuma conta do Standcast nesta organização usa o e-mail {email}. Se a sua conta do GitHub usa outro e-mail, entre pelo link abaixo.',
   'googleChat.notConnected':
     'Este espaço ainda não está vinculado a uma organização no Standcast. Peça a um admin para vinculá-lo e depois clique em Vincular minha conta de novo.',
   'googleChat.ambiguous':
-    'Este e-mail pertence a mais de uma conta do GitHub no Standcast, então não vinculei nenhuma. Peça a um admin para definir `google_chat` para você em `members` no standcast.yml, ou deixe o e-mail certo só na sua conta do GitHub e rode `standcast login` de novo.',
+    'Este e-mail pertence a mais de uma conta do GitHub no Standcast, então não vinculei nenhuma. Peça a um admin para definir `google_chat` para você em `members` no standcast.yml, ou deixe o e-mail certo só na sua conta do GitHub e entre no Standcast de novo (peça ao Claude Code para entrar de novo, ou rode `standcast login`).',
   'googleChat.linkPrompt':
     'Aparece como @login em vez do seu nome? Vincule a sua conta do Google Chat para o Standcast mencionar você.',
   'googleChat.linkButton': 'Vincular minha conta',
@@ -389,7 +391,7 @@ const en = {
   'web.googleChat.description': 'Reminders and digests are posted in Google Chat spaces.',
   'web.googleChat.unavailable': 'Google Chat is not available on this server.',
   'web.googleChat.instructions':
-    'Add the Standcast app to a Google Chat space; it posts a code. Paste it here.',
+    'Add the Standcast app to a Google Chat space; it posts a link and a code. Open the link or paste the code here. If the code expired, mention the app in the space to get a new one.',
   'web.googleChat.spaces': 'Linked spaces',
   'web.googleChat.none': 'No space linked yet.',
   'web.googleChat.code': 'Link code',
@@ -579,7 +581,7 @@ const en = {
   'setup.teams.channelNotMember':
     'Team {team}: the Standcast bot is not in the Slack channel {reference}. Invite it with /invite @Standcast in the channel.',
   'setup.teams.spaceNotLinked':
-    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space and paste the code it posts in Settings → Google Chat.',
+    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space, then open the link it posts or paste its code in the Google Chat card on this page. Mention the app in the space to get a new code.',
   'setup.teams.spaceNotFound':
     'Team {team}: the Google Chat space {reference} was not found. Check the space name, and add the Standcast app to the space.',
   'setup.teams.spaceNotMember':
@@ -593,7 +595,7 @@ const en = {
   'checkRun.summary': '{count} error(s) found:\n{errors}',
   'checkRun.publicIdentity.title': 'standcast.yml exposes personal data',
   'checkRun.publicIdentity.message':
-    "The {repo} repository is public and the members map has identity overrides (linear, slack, google_chat, jira). They publish each person's work e-mail and the login to e-mail mapping. Move standcast.yml to the {preferred} repository (or make {repo} private), or remove the overrides and use the default linking: the GitHub verified e-mail at standcast login and the Google Chat direct message.",
+    "The {repo} repository is public and the members map has identity overrides (linear, slack, google_chat, jira). They publish each person's work e-mail and the login to e-mail mapping. Move standcast.yml to the {preferred} repository (or make {repo} private), or remove the overrides and use the default linking: the verified GitHub email when people sign in, and Link my account in Google Chat.",
   'googleChat.linkCode':
     'Standcast is in this space. To get digests here, an admin of your GitHub organization on Standcast opens this link and clicks Link space:\n{url}\nOr they paste this code in the Google Chat card of the setup page: {code}. The code is valid for 24 hours. To get a new one, mention me here.',
   'googleChat.linkCodeNoUrl':
@@ -602,10 +604,12 @@ const en = {
     'This space now gets the digests of the {org} organization on Standcast. If that is not right, remove the app from the space to undo it.',
   'googleChat.linked': "You're linked, {logins}.",
   'googleChat.notFound': 'No Standcast account in this organization uses this email.',
+  'googleChat.notFoundEmail':
+    'No Standcast account in this organization uses the email {email}. If your GitHub account uses another email, sign in with the link below.',
   'googleChat.notConnected':
     'This space is not linked to an organization on Standcast yet. Ask an admin to link it, then click Link my account again.',
   'googleChat.ambiguous':
-    'This email belongs to more than one GitHub account on Standcast, so I linked none of them. Ask an admin to set `google_chat` for you under `members` in standcast.yml, or keep the email only on your own GitHub account and run `standcast login` again.',
+    'This email belongs to more than one GitHub account on Standcast, so I linked none of them. Ask an admin to set `google_chat` for you under `members` in standcast.yml, or keep the email only on your own GitHub account and sign in to Standcast again (ask Claude Code to sign in again, or run `standcast login`).',
   'googleChat.linkPrompt':
     'Shown as @login instead of your name? Link your Google Chat account so Standcast can mention you.',
   'googleChat.linkButton': 'Link my account',

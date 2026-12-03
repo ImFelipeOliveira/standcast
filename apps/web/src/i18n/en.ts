@@ -205,7 +205,7 @@ export const en: Record<MessageKey, string> = {
   'setup.googleChat.description': 'Reminders and digests are posted in Google Chat spaces.',
   'setup.googleChat.unavailable': 'Google Chat is not available on this server.',
   'setup.googleChat.instructions':
-    'Add the Standcast app to a Google Chat space; it posts a code. Paste it here.',
+    'Add the Standcast app to a Google Chat space; it posts a link and a code. Open the link or paste the code here. If the code expired, mention the app in the space to get a new one.',
   'setup.googleChat.fromLink':
     'This code came from a link. Link the space only if you or someone on your team added the Standcast app to your own Google Chat space. After linking, check the space name in Linked spaces, and unlink it if you do not recognize it.',
   'setup.googleChat.spaces': 'Linked spaces',
@@ -286,7 +286,7 @@ export const en: Record<MessageKey, string> = {
   'setup.teams.channelNotMember':
     'Team {team}: the Standcast bot is not in the Slack channel {reference}. Invite it with /invite @Standcast in the channel.',
   'setup.teams.spaceNotLinked':
-    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space and paste the code it posts in Settings → Google Chat.',
+    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space, then open the link it posts or paste its code in the Google Chat card on this page. Mention the app in the space to get a new code.',
   'setup.teams.spaceNotFound':
     'Team {team}: the Google Chat space {reference} was not found. Check the space name, and add the Standcast app to the space.',
   'setup.teams.spaceNotMember':

@@ -725,7 +725,7 @@ describe('handleGoogleChatEvent link from a space', () => {
     const reply = await handleGoogleChatEvent(deps, click('stranger@other.com'));
     expect(reply?.privateTo).toBe('users/123');
     const lines = reply?.text.split('\n') ?? [];
-    expect(lines[0]).toBe(t('en', 'googleChat.notFound'));
+    expect(lines[0]).toBe(t('en', 'googleChat.notFoundEmail', { email: 'stranger@other.com' }));
     expect(lines[1]).toBe(`${t('en', 'googleChat.signInLink')}:`);
     expect(lines[2]).toMatch(/^https:\/\/app\.test\/link\/google-chat\?token=[A-Za-z0-9_-]{43}$/);
     expect(lines[3]).toBe(t('en', 'googleChat.mapHint', { userId: 'users/123' }));
@@ -754,7 +754,7 @@ describe('handleGoogleChatEvent link from a space', () => {
     const reply = await handleGoogleChatEvent(deps, click('alice@personal.com'));
     expect(reply?.text).toContain('O seu id no Google Chat é users/123');
     expect(reply?.text).toContain(t('pt-BR', 'googleChat.signInLink'));
-    expect(reply?.text).not.toContain('No Standcast account in this organization uses this email');
+    expect(reply?.text).not.toContain('No Standcast account in this organization uses the email');
   });
 
   test('a click in a space not linked to an organization gets notConnected and no token', async () => {
@@ -802,7 +802,9 @@ describe('handleGoogleChatEvent link from a space', () => {
     });
     await bindElsewhere('spaces/AAAA', INST);
     const reply = await handleGoogleChatEvent(deps, click('alice@acme.com'));
-    expect(reply?.text).toContain('No Standcast account in this organization uses this email');
+    expect(reply?.text).toContain(
+      'No Standcast account in this organization uses the email alice@acme.com',
+    );
     expect((await getIdentities(db, INST, 'google-chat')).size).toBe(0);
   });
 
@@ -819,7 +821,9 @@ describe('handleGoogleChatEvent link from a space', () => {
       .set({ verifiedEmailsSyncedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) });
     await bindElsewhere('spaces/AAAA', INST);
     const reply = await handleGoogleChatEvent(deps, click('alice@acme.com'));
-    expect(reply?.text).toContain('No Standcast account in this organization uses this email');
+    expect(reply?.text).toContain(
+      'No Standcast account in this organization uses the email alice@acme.com',
+    );
     expect((await getIdentities(db, INST, 'google-chat')).size).toBe(0);
   });
 

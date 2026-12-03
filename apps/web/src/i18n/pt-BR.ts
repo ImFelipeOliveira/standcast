@@ -207,7 +207,7 @@ export const ptBR = {
     'Lembretes e consolidados são publicados em espaços do Google Chat.',
   'setup.googleChat.unavailable': 'O Google Chat não está disponível neste servidor.',
   'setup.googleChat.instructions':
-    'Adicione o app do Standcast a um espaço do Google Chat; ele publica um código. Cole o código aqui.',
+    'Adicione o app do Standcast a um espaço do Google Chat; ele publica um link e um código. Abra o link ou cole o código aqui. Se o código expirou, mencione o app no espaço para receber outro.',
   'setup.googleChat.fromLink':
     'Este código veio de um link. Só vincule o espaço se você ou alguém do seu time adicionou o app do Standcast a um espaço do Google Chat de vocês. Depois de vincular, confira o nome do espaço em Espaços vinculados e desvincule se não reconhecer.',
   'setup.googleChat.spaces': 'Espaços vinculados',
@@ -291,7 +291,7 @@ export const ptBR = {
   'setup.teams.channelNotMember':
     'Time {team}: o bot do Standcast não está no canal {reference} do Slack. Convide-o com /invite @Standcast no canal.',
   'setup.teams.spaceNotLinked':
-    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço e cole o código que ele publicar em Configuração → Google Chat.',
+    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço, depois abra o link que ele publica ou cole o código no card do Google Chat desta página. Mencione o app no espaço para receber um código novo.',
   'setup.teams.spaceNotFound':
     'Time {team}: o espaço {reference} do Google Chat não foi encontrado. Confira o nome do espaço e adicione o app do Standcast a ele.',
   'setup.teams.spaceNotMember':

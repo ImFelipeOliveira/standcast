@@ -170,7 +170,7 @@ async function offerSignInLink(
   });
   return {
     text: [
-      t(language, 'googleChat.notFound'),
+      t(language, 'googleChat.notFoundEmail', { email: input.chatEmail }),
       `${t(language, 'googleChat.signInLink')}:`,
       signInLinkUrl(deps.env.appUrl, token),
       t(language, 'googleChat.mapHint', { userId: input.chatUserId }),
