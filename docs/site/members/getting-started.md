@@ -84,7 +84,7 @@ standcast login
 
 The CLI shows a code and opens GitHub in your browser. Enter the code and authorize Standcast. The CLI then prints "Signed in as" and your login. The credentials are saved in the same place where `/daily` saves them when it signs you in.
 
-Signing in also links your Slack and Linear users by your GitHub email, so that the digest can mention you. If your admin connects Slack after you signed in, you do not need to sign in again: Standcast links the people who already signed in. Google Chat is linked from the team's space, as described above.
+Signing in also links your Slack and Linear users by your GitHub email, so that the digest can mention you. If your admin connects Slack after you signed in, Standcast tries to link the people who already signed in, by the GitHub email it has stored. If it cannot link you, for example because your Slack email is not your GitHub email, make them match and sign in again, or ask your admin to add `members.<login>.slack` to `standcast.yml`. Google Chat is linked from the team's space, as described above.
 
 Check who you are, which organizations you can write dailies for and your links:
 
