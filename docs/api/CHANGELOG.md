@@ -4,6 +4,8 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.21.0 — 2026-12-03
+
 - Internal: `POST /v1/app/orgs/{installationId}/teams/{team}/report` (used by the web app) accepts optional `frequency` (`daily` or `weekly`, default `weekly`), `environments` (`production`, `staging` or `both`, default `production`) and `stagingBranch` (string or `null`, default `null`). Bodies that omit them still work; unsupported values return `422 invalid_request`.
 
 ## 0.20.0 — 2026-12-01

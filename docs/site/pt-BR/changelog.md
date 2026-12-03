@@ -17,6 +17,9 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 - Página de setup: uma lista **Primeiros passos** com cinco passos (instalar o GitHub App, conectar o Slack ou o Google Chat, criar o `standcast.yml`, conectar o Linear quando um time o usa, trazer o seu time). Ela marca o próximo passo e mostra a ação dele, mostra **Configuração concluída** quando todos os passos, exceto **Traga o seu time**, estão feitos, e pode ser ocultada nesse navegador. Veja [Instalar](/pt-BR/admin/install).
 - O modelo do `standcast.yml` agora tem um time, no chat que você conectou (Google Chat com o seu primeiro espaço vinculado quando o Slack não está conectado, e o Slack com `#daily` nos outros casos), com o fuso do seu navegador.
 - A página "ainda está sendo processada" depois de uma instalação verifica de novo sozinha a cada 3 segundos, até 20 vezes, e vai para a página de setup quando a instalação fica pronta.
+
+### 0.21.0 — 03/12/2026
+
 - Os relatórios do time podem ser diários ou semanais e cobrir homologação, produção ou ambas. Veja [Relatório de produção](/pt-BR/admin/production-report).
 
 ### 0.20.0 — 01/12/2026
