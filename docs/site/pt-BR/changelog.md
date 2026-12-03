@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+### 0.21.0 — 03/12/2026
+
 - Os relatórios do time podem ser diários ou semanais e cobrir homologação, produção ou ambas. Veja [Relatório de produção](/pt-BR/admin/production-report).
 
 ### 0.20.0 — 01/12/2026
