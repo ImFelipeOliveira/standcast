@@ -213,6 +213,9 @@ export async function seed(databaseUrl: string): Promise<{ db: Db; token: string
       weekday: 'fri',
       time: '17:00',
       productionBranch: 'main',
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
     },
     new Date(),
   );

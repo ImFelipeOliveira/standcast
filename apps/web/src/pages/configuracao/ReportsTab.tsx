@@ -43,6 +43,9 @@ const DAY_KEYS = Object.fromEntries(WEEKDAYS.map((day) => [day, `report.day.${da
   MessageKey
 >;
 
+const FREQUENCIES = ['daily', 'weekly'] as const;
+const ENVIRONMENTS = ['production', 'staging', 'both'] as const;
+
 type Channel = TeamReportSaved['channel'];
 
 export function llmBody(model: string, apiKey: string): LlmSettingsInput {
@@ -57,7 +60,26 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
     weekday: form.weekday,
     time: form.time,
     productionBranch: form.productionBranch.trim(),
+    frequency: form.frequency,
+    environments: form.environments,
+    stagingBranch: form.environments === 'production' ? null : form.stagingBranch?.trim() || null,
   };
+}
+
+export function teamReportProblem(form: TeamReportInput): MessageKey | null {
+  const { environments, stagingBranch, productionBranch } = teamReportBody(form);
+  if (!productionBranch) return 'report.team.branchRequired';
+  return environments === 'both' && stagingBranch === productionBranch
+    ? 'report.team.stagingBranchSame'
+    : null;
+}
+
+export async function submitTeamReport(
+  form: TeamReportInput,
+  save: (body: TeamReportInput) => Promise<TeamReportSaved>,
+): Promise<{ problem: MessageKey } | { saved: TeamReportSaved }> {
+  const problem = teamReportProblem(form);
+  return problem ? { problem } : { saved: await save(teamReportBody(form)) };
 }
 
 export function ChannelWarning({
@@ -251,19 +273,33 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
       weekday: 'mon',
       time: '09:00',
       productionBranch: 'main',
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
     },
   );
   const [result, setResult] = useState<Channel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const found = checked ? teamReportProblem(form) : null;
+  const productionProblem = found === 'report.team.branchRequired' ? found : null;
+  const branchProblem = found && found !== productionProblem ? found : null;
   const patch = (next: Partial<TeamReportInput>) => setForm((current) => ({ ...current, ...next }));
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setProblem(null);
     setResult(null);
+    setChecked(true);
     try {
-      const saved = await save.mutateAsync(teamReportBody(form));
-      setResult(saved.channel);
+      const outcome = await submitTeamReport(form, (body) => save.mutateAsync(body));
+      if ('problem' in outcome) {
+        const field =
+          outcome.problem === 'report.team.branchRequired' ? 'branch' : 'staging-branch';
+        document.getElementById(`${id}-${field}`)?.focus();
+        return;
+      }
+      setResult(outcome.saved.channel);
     } catch (error) {
       setProblem(errorMessage(t, error));
     }
@@ -303,23 +339,43 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-weekday`}>{t('report.team.weekday')}</Label>
+          <Label htmlFor={`${id}-frequency`}>{t('report.team.frequency')}</Label>
           <Select
-            value={form.weekday}
-            onValueChange={(value) => patch({ weekday: value as TeamReportInput['weekday'] })}
+            value={form.frequency}
+            onValueChange={(value) => patch({ frequency: value as TeamReportInput['frequency'] })}
           >
-            <SelectTrigger id={`${id}-weekday`}>
+            <SelectTrigger id={`${id}-frequency`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {WEEKDAYS.map((day) => (
-                <SelectItem key={day} value={day}>
-                  {t(DAY_KEYS[day])}
+              {FREQUENCIES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`report.frequency.${value}`)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
+        {form.frequency === 'weekly' ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-weekday`}>{t('report.team.weekday')}</Label>
+            <Select
+              value={form.weekday}
+              onValueChange={(value) => patch({ weekday: value as TeamReportInput['weekday'] })}
+            >
+              <SelectTrigger id={`${id}-weekday`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WEEKDAYS.map((day) => (
+                  <SelectItem key={day} value={day}>
+                    {t(DAY_KEYS[day])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-time`}>{t('report.team.time')}</Label>
           <Input
@@ -331,6 +387,46 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
           />
         </div>
         <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-environments`}>{t('report.team.environments')}</Label>
+          <Select
+            value={form.environments}
+            onValueChange={(value) =>
+              patch({ environments: value as TeamReportInput['environments'] })
+            }
+          >
+            <SelectTrigger id={`${id}-environments`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ENVIRONMENTS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`report.environments.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {form.environments !== 'production' ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-staging-branch`}>{t('report.team.stagingBranch')}</Label>
+            <Input
+              id={`${id}-staging-branch`}
+              value={form.stagingBranch ?? ''}
+              onChange={(event) => patch({ stagingBranch: event.target.value })}
+              required
+              maxLength={200}
+              autoComplete="off"
+              aria-describedby={branchProblem ? `${id}-staging-problem` : undefined}
+              aria-invalid={branchProblem ? true : undefined}
+            />
+            {branchProblem ? (
+              <p id={`${id}-staging-problem`} role="alert" className="m-0 text-[13px] text-bad-ink">
+                {t(branchProblem)}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-branch`}>{t('report.team.branch')}</Label>
           <Input
             id={`${id}-branch`}
@@ -339,7 +435,14 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
             required
             maxLength={200}
             autoComplete="off"
+            aria-describedby={productionProblem ? `${id}-branch-problem` : undefined}
+            aria-invalid={productionProblem ? true : undefined}
           />
+          {productionProblem ? (
+            <p id={`${id}-branch-problem`} role="alert" className="m-0 text-[13px] text-bad-ink">
+              {t(productionProblem)}
+            </p>
+          ) : null}
         </div>
         {problem ? (
           <p role="alert" className="m-0 text-[13px] text-bad-ink">
@@ -385,11 +488,16 @@ function ReadOnlyTeam({ view }: { view: TeamReportView }) {
         <CardTitle>{t('report.team.title', { team: view.team })}</CardTitle>
         <CardDescription>
           {view.report?.enabled
-            ? t('report.readonly.on', {
-                day: t(DAY_KEYS[view.report.weekday]),
-                time: view.report.time,
-                channel: view.report.channel,
-              })
+            ? view.report.frequency === 'daily'
+              ? t('report.readonly.onDaily', {
+                  time: view.report.time,
+                  channel: view.report.channel,
+                })
+              : t('report.readonly.on', {
+                  day: t(DAY_KEYS[view.report.weekday]),
+                  time: view.report.time,
+                  channel: view.report.channel,
+                })
             : t('report.readonly.off')}
         </CardDescription>
       </CardHeader>

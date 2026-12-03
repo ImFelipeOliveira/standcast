@@ -68,7 +68,6 @@ test('the prompt marks source text as data and names the language', async () => 
 
 test('source text is cut at MAX_SOURCE_CHARS', async () => {
   const big = structuredClone(source);
-  // each body fits BODY_MAX; only the aggregate passes MAX_SOURCE_CHARS
   const pull = { ...source.pullRequests[0], body: 'x'.repeat(1400) };
   big.pullRequests = [
     pull,

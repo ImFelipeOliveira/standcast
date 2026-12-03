@@ -13,6 +13,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 - Setup page: a **Get started** checklist with five steps (install the GitHub App, connect Slack or Google Chat, create `standcast.yml`, connect Linear when a team uses it, bring your team). It marks the next step and shows its action, shows **Setup complete** when everything is done, and can be hidden in that browser. See [Install](/admin/install).
 - The `standcast.yml` template now has one team, in the chat you connected (Google Chat with your first linked space when Slack is not connected, otherwise Slack with `#daily`), with the time zone of your browser.
 - The "still being processed" page after an install checks again by itself every 3 seconds, up to 20 times, and goes to the setup page when the installation is ready.
+- Team reports can be daily or weekly and can cover staging, production or both. See [Production report](/admin/production-report).
 
 ### 0.20.0 — 2026-12-01
 
