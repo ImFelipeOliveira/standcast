@@ -28,7 +28,7 @@ async function runWithFakeNpx(pinnedError: string) {
   const dir = await mkdtemp(join(tmpdir(), 'standcast-launcher-'));
   await writeFile(
     join(dir, 'npx'),
-    `#!/bin/sh\ncase "$2" in\n  standcast@latest) read line; echo "latest:$line"; exit 0;;\n  *) (/bin/sleep 0.2; echo "${pinnedError}" >&2) & exit 1;;\nesac\n`,
+    `#!/bin/sh\ncase "$2" in\n  standcast@latest) read line; echo "latest:$line"; exit 0;;\n  *) (while kill -0 $$ 2>/dev/null; do /bin/sleep 0.01; done; echo "${pinnedError}" >&2) & exit 1;;\nesac\n`,
     { mode: 0o755 },
   );
   const node = Bun.which('node');
