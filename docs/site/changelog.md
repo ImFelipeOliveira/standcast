@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+### 0.21.0 — 2026-12-03
+
 - Team reports can be daily or weekly and can cover staging, production or both. See [Production report](/admin/production-report).
 
 ### 0.20.0 — 2026-12-01
