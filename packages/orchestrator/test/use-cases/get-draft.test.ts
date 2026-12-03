@@ -102,8 +102,25 @@ describe('getDraft with linear cards', () => {
   test("the draft carries the person's links", async () => {
     const { deps, member, isMember } = await setup();
     const draft = await getDraft(deps, isMember, member, 'acme');
-    expect(draft.links.login).toBe(member.login.toLowerCase());
-    expect(draft.links.teams).toEqual(draft.teams);
+    expect(draft.links?.login).toBe(member.login.toLowerCase());
+    expect(draft.links?.teams).toEqual(draft.teams);
+  });
+
+  test('a links lookup that fails leaves links null and keeps the draft', async () => {
+    const { deps, member, isMember } = await setup();
+    let checks = 0;
+    const failsOnLinks: typeof isMember = async (account, who) => {
+      checks += 1;
+      if (checks > 1) throw new Error('github down');
+      return isMember(account, who);
+    };
+    const spy = quietErrors();
+    const draft = await getDraft(deps, failsOnLinks, member, 'acme');
+    const logged = spy.mock.calls.map(([label]) => label);
+    spy.mockRestore();
+    expect(draft.links).toBeNull();
+    expect(draft.teams).toEqual(['Alpha']);
+    expect(logged).toContain('draft links failed');
   });
 
   test('a Linear link made while building the draft is used for its cards', async () => {
@@ -112,7 +129,7 @@ describe('getDraft with linear cards', () => {
     ctx.linear.state.users.set('alice@acme.com', 'u1');
     ctx.linear.state.activity = [node(1, { startedAt: '2026-10-27T13:00:00Z' })];
     const draft = await getDraft(ctx.deps, ctx.isMember, ctx.member, 'acme');
-    expect(draft.links.tracker).toEqual([
+    expect(draft.links?.tracker).toEqual([
       { provider: 'linear', status: 'linked', source: 'identity' },
     ]);
     expect(draft.activity.map((a) => a.title)).toEqual(['Card 1']);

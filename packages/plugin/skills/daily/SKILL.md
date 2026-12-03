@@ -43,7 +43,7 @@ Use this flow when the tools `standcast_get_draft` and `standcast_submit_daily` 
    - `google-chat`: `Click Link my account under your team's digest in Google Chat, or mention the Standcast app in your team's space. For reminders, also send the app a direct message once.`
    - `linear`: `Standcast looks for you in Linear by your GitHub email ({email}). If your Linear email is different, ask an admin to link you under Settings → People.`
 
-   These lines never block the daily: continue right after them. When everything is linked, say nothing about links.
+   These lines never block the daily: continue right after them. When everything is linked, or when `links` is null (Standcast could not read them this time), say nothing about links.
 2. **Planned against done.** If `plan` is not null, show one line per item of `plan.items`: ✅ when `status` is `moved`, saying what happened from its `evidence` (commits, a review, merged, closed, card state changed, a comment); ⏸️ no activity found when `not_moved`; ❓ when `unknown`, asking the person how it went. Show it to the person only; it is never copied into the daily.
 3. Build "yesterday" as a short summary of at most 5 lines, from `work` when present, otherwise from the draft activity (you may enrich it with things from this session that really happened), show it, and let the person correct, remove or add items.
 4. If the draft has `suggestions`, present each one (kind, link, since when) and ask whether it is a real blocker. If yes, add it to the blockers in the person's words with its `ref`. If no, call `standcast_decide_suggestion` with its `id` and `decision: "ignored"`. If they do not answer, leave it out and do not decide it.

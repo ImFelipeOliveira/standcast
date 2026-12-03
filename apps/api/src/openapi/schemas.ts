@@ -352,7 +352,7 @@ export const DraftSchema = z
     plan: PlanSchema.nullable(),
     pending: PendingSchema,
     warnings: z.array(DraftWarningSchema),
-    links: MyLinksSchema,
+    links: MyLinksSchema.nullable(),
   })
   .openapi('Draft', { example: DRAFT_EXAMPLE });
 

@@ -9,6 +9,7 @@ import {
 } from '@standcast/core';
 import { getLastDaily, listPendingSuggestions, type MemberRow } from '@standcast/db';
 import type { Deps } from '../../deps';
+import { logError } from '../../log-error';
 import { type MembershipCheck, type OrgContext, resolveOrgContext } from '../access/org-context';
 import { nullTracker, type ProjectTracker } from '../linear/project-tracker';
 import { getMyLinks, type MyLinks } from '../people/get-my-links';
@@ -30,7 +31,7 @@ export type Draft = {
   plan: Plan | null;
   pending: Pending;
   warnings: DraftWarning[];
-  links: MyLinks;
+  links: MyLinks | null;
 };
 
 export async function getDraft(
@@ -47,11 +48,11 @@ export async function getDraft(
   const warn: DraftWarn = (warning) => {
     warnings.push(warning);
   };
-  const myLinks = getMyLinks(deps, isMember, ctx.member, ctx.owner);
-  const tracker = myLinks.then(
-    () => trackerOf(deps, ctx, warn),
-    () => trackerOf(deps, ctx, warn),
-  );
+  const myLinks = getMyLinks(deps, isMember, ctx.member, ctx.owner).catch((error: unknown) => {
+    logError('draft links failed', error, { installationId: String(ctx.installationId) });
+    return null;
+  });
+  const tracker = myLinks.then(() => trackerOf(deps, ctx, warn));
   const [github, cards, suggestions, plan, pending, links] = await Promise.all([
     listGithubActivity(deps, ctx, since, warn),
     tracker.then((t) => listCards(ctx, t, since, warn)),
