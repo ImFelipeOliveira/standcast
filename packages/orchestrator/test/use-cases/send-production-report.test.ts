@@ -171,6 +171,10 @@ describe('enqueueProductionReportsIfDue', () => {
     ]);
     expect(await due('2026-11-28T12:05:00.000Z')).toEqual([]);
     expect(await due('2026-11-25T11:55:00.000Z')).toEqual([]);
+    expect(await due('2026-11-25T11:59:59.999Z')).toEqual([]);
+    expect(await due('2026-11-25T12:00:00.000Z')).toEqual([
+      { name: SEND_PRODUCTION_REPORT_JOB, data: { ...job, date: '2026-11-25' } },
+    ]);
   });
 
   test('a weekly report is still due only on its weekday', async () => {
