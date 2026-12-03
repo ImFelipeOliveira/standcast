@@ -56,7 +56,7 @@ const start = ({ command, args }, fallback) => {
     process.stderr.write(`standcast launcher: ${error.message}\n`);
     process.exit(1);
   });
-  child.on('exit', (code, signal) => {
+  child.on('close', (code, signal) => {
     if (code !== 0 && fallback && isMissingVersion(stderr)) return start(fallback);
     process.exit(code ?? (signal ? 1 : 0));
   });
