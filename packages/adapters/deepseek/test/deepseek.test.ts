@@ -56,7 +56,6 @@ describe('createDeepSeekModel', () => {
   });
 
   test('timeout is timeout; network failure is request_failed', async () => {
-    // hangs until the request's own signal aborts, so the deadline must come from the adapter
     const timeoutFetch = ((_url: RequestInfo | URL, init?: RequestInit) =>
       new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));

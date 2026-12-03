@@ -48,6 +48,9 @@ const input = {
   weekday: 'fri' as const,
   time: '16:00',
   productionBranch: 'main',
+  frequency: 'weekly' as const,
+  environments: 'production' as const,
+  stagingBranch: null,
 };
 
 describe('getReportSettings', () => {
@@ -79,6 +82,46 @@ describe('getReportSettings', () => {
 });
 
 describe('saveTeamReport', () => {
+  test('staging only accepts the production branch name as its staging branch', async () => {
+    const { deps, isMember, member } = await setup();
+    await saveTeamReport(deps, isMember, member, {
+      ...input,
+      environments: 'staging',
+      stagingBranch: 'main',
+      productionBranch: 'main',
+    });
+    expect(await getTeamReport(db, INST, 'Alpha')).toMatchObject({
+      environments: 'staging',
+      stagingBranch: 'main',
+    });
+  });
+
+  test('a production-only report stores no staging branch', async () => {
+    const { deps, isMember, member } = await setup();
+    const result = await saveTeamReport(deps, isMember, member, {
+      ...input,
+      environments: 'production',
+      stagingBranch: 'homolog',
+    });
+    expect(result.report?.stagingBranch).toBeNull();
+  });
+
+  test('the report view returns frequency, environments and staging branch', async () => {
+    const { deps, isMember, member } = await setup();
+    await saveTeamReport(deps, isMember, member, {
+      ...input,
+      frequency: 'daily',
+      environments: 'both',
+      stagingBranch: 'homolog',
+    });
+    const view = await getReportSettings(deps, isMember, member, INST);
+    expect(view.teams[0]?.report).toMatchObject({
+      frequency: 'daily',
+      environments: 'both',
+      stagingBranch: 'homolog',
+    });
+  });
+
   test('a team manager saves the team report; a plain member gets forbidden', async () => {
     const manager = await setup();
     const result = await saveTeamReport(manager.deps, manager.isMember, manager.member, input);
@@ -88,6 +131,9 @@ describe('saveTeamReport', () => {
       weekday: 'fri',
       time: '16:00',
       productionBranch: 'main',
+      frequency: 'weekly' as const,
+      environments: 'production' as const,
+      stagingBranch: null,
     });
     const plain = await setup({ login: 'Bob' });
     expect(await codeOf(saveTeamReport(plain.deps, plain.isMember, plain.member, input))).toBe(
@@ -146,6 +192,15 @@ describe('saveTeamReport', () => {
     ['empty branch', { productionBranch: '' }],
     ['channel empty', { channel: '' }],
     ['weekday', { weekday: 'xyz' as never }],
+    ['staging branch missing', { environments: 'both' as const, stagingBranch: null }],
+    [
+      'staging branch with spaces',
+      { environments: 'staging' as const, stagingBranch: 'my branch' },
+    ],
+    [
+      'staging branch equal to production with both',
+      { environments: 'both' as const, stagingBranch: 'main' },
+    ],
   ])('invalid %s is invalid_request', async (_l, bad) => {
     const { deps, isMember, member } = await setup();
     expect(await codeOf(saveTeamReport(deps, isMember, member, { ...input, ...bad }))).toBe(

@@ -4,7 +4,14 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createQueryClient, reportSettingsQuery } from '../../api/queries';
 import { applyLang } from '../../i18n';
-import { ChannelWarning, llmBody, ReportsTab, teamReportBody } from './ReportsTab';
+import {
+  ChannelWarning,
+  llmBody,
+  ReportsTab,
+  submitTeamReport,
+  teamReportBody,
+  teamReportProblem,
+} from './ReportsTab';
 import { tabsFor } from './SettingsTabs';
 
 const report = {
@@ -13,6 +20,9 @@ const report = {
   weekday: 'fri',
   time: '17:00',
   productionBranch: 'main',
+  frequency: 'weekly',
+  environments: 'production',
+  stagingBranch: null,
 } as const;
 
 const admin: ReportSettings = {
@@ -72,6 +82,26 @@ describe('reports tab', () => {
     expect(html.match(/type="time"/g)).toHaveLength(1);
   });
 
+  test('the read-only summary says every workday for a daily report and the day for a weekly one', () => {
+    const readonly = (frequency: 'daily' | 'weekly') =>
+      render({
+        llm: { manage: false },
+        teams: [
+          {
+            team: 'mobile',
+            provider: 'google-chat',
+            editable: false,
+            report: { ...report, frequency },
+          },
+        ],
+        orphans: [],
+      });
+    const daily = readonly('daily');
+    expect(daily).toContain('every workday at 17:00, channel #sales');
+    expect(daily).not.toContain('Friday');
+    expect(readonly('weekly')).toContain('every Friday at 17:00');
+  });
+
   test('every input has a visible label', () => {
     const html = render(admin);
     const ids = [...html.matchAll(/<(?:input|button)[^>]* id="([^"]+)"/g)].map((m) => m[1]);
@@ -87,6 +117,100 @@ describe('reports tab', () => {
       model: 'deepseek-chat',
       apiKey: 'sk-1',
     });
+  });
+
+  test('teamReportBody trims the staging branch and clears it for production only', () => {
+    const form = { ...report };
+    expect(
+      teamReportBody({ ...form, environments: 'both', stagingBranch: ' homolog ' }).stagingBranch,
+    ).toBe('homolog');
+    expect(
+      teamReportBody({ ...form, environments: 'production', stagingBranch: 'homolog' })
+        .stagingBranch,
+    ).toBeNull();
+    expect(
+      teamReportBody({ ...form, environments: 'staging', stagingBranch: '  ' }).stagingBranch,
+    ).toBeNull();
+  });
+
+  test('both with the same trimmed staging and production branch is caught before saving', () => {
+    const both = { ...report, environments: 'both' } as const;
+    expect(teamReportProblem({ ...both, stagingBranch: ' main ' })).toBe(
+      'report.team.stagingBranchSame',
+    );
+    expect(teamReportProblem({ ...both, stagingBranch: 'homolog' })).toBeNull();
+    expect(
+      teamReportProblem({ ...both, environments: 'staging', stagingBranch: 'main' }),
+    ).toBeNull();
+    expect(teamReportProblem({ ...both, stagingBranch: null })).toBeNull();
+  });
+
+  test('an empty production branch is caught before saving in every environment, also staging only', () => {
+    for (const environments of ['production', 'staging', 'both'] as const) {
+      expect(
+        teamReportProblem({
+          ...report,
+          environments,
+          stagingBranch: 'homolog',
+          productionBranch: ' ',
+        }),
+      ).toBe('report.team.branchRequired');
+    }
+  });
+
+  test('submitting both environments with equal branches saves nothing, a different staging branch saves', async () => {
+    const saved: unknown[] = [];
+    const save = async (body: unknown) => {
+      saved.push(body);
+      return { report, channel: 'ok' as const };
+    };
+    const both = { ...report, environments: 'both', stagingBranch: 'main' } as const;
+    expect(await submitTeamReport(both, save)).toEqual({
+      problem: 'report.team.stagingBranchSame',
+    });
+    expect(saved).toEqual([]);
+    const fixed = { ...both, stagingBranch: ' homolog ' };
+    expect(await submitTeamReport(fixed, save)).toEqual({ saved: { report, channel: 'ok' } });
+    expect(saved).toEqual([{ ...both, stagingBranch: 'homolog' }]);
+  });
+
+  test('a staging-only report with a cleared production branch is not sent, and saves once it is filled', async () => {
+    const saved: unknown[] = [];
+    const save = async (body: unknown) => {
+      saved.push(body);
+      return { report, channel: 'ok' as const };
+    };
+    const staging = { ...report, environments: 'staging', stagingBranch: 'homolog' } as const;
+    expect(await submitTeamReport({ ...staging, productionBranch: '' }, save)).toEqual({
+      problem: 'report.team.branchRequired',
+    });
+    expect(saved).toEqual([]);
+    await submitTeamReport({ ...staging, productionBranch: ' main ' }, save);
+    expect(saved).toEqual([staging]);
+  });
+
+  test('the weekday shows only for weekly and the staging branch only when staging is included and the production branch always', () => {
+    const forTeam = (patch: Partial<typeof report> | Record<string, string>) =>
+      render({
+        llm: { manage: false },
+        teams: [
+          {
+            team: 'backend',
+            provider: 'slack',
+            editable: true,
+            report: { ...report, ...patch } as typeof report,
+          },
+        ],
+        orphans: [],
+      });
+    const daily = forTeam({ frequency: 'daily', environments: 'production' });
+    expect(daily).not.toContain('Day of the week');
+    expect(daily).not.toContain('Staging branch');
+    expect(daily).toContain('Production branch');
+    const staging = forTeam({ frequency: 'weekly', environments: 'staging' });
+    expect(staging).toContain('Day of the week');
+    expect(staging).toContain('Staging branch');
+    expect(staging).toContain('Production branch');
   });
 
   test('renders the not_member warning with the team channel copy', () => {

@@ -28,6 +28,9 @@ const enableReport = (productionBranch = 'main', teamName = 'Sales') =>
       weekday: 'fri',
       time: '09:00',
       productionBranch,
+      frequency: 'weekly',
+      environments: 'production',
+      stagingBranch: null,
     },
     NOW,
   );

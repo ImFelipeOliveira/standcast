@@ -3,10 +3,13 @@ import {
   type ChatProvider,
   githubRefLabel,
   isDue,
+  isWorkday,
   type Language,
   localDate,
   type MessageRef,
+  type ReportEnvironment,
   type ReportItem,
+  reportBranches,
   type StandcastConfig,
   type TeamConfig,
   weekdayOf,
@@ -27,6 +30,7 @@ import {
   operationalConfig,
   type ProductionPullRequestRow,
   type ProductionReportRow,
+  pullRequestsOnBranch,
   saveProductionReport,
   setTeamReportCutoff,
   type TeamReportRow,
@@ -82,7 +86,8 @@ export async function enqueueProductionReportsIfDue(
     const team = installation.config.teams.find((t) => t.name === report.teamName);
     if (!report.enabled || !team) continue;
     const date = localDate(now, team.timezone);
-    if (weekdayOf(date) !== report.weekday) continue;
+    if (report.frequency === 'daily' ? !isWorkday(date, team) : weekdayOf(date) !== report.weekday)
+      continue;
     if (!isDue(now, date, report.time, team.timezone)) continue;
     const job = { installationId: installation.id, teamName: team.name, date };
     const row = await getDelivery(deps.db, reportKey(job));
@@ -95,9 +100,10 @@ export async function enqueueProductionReportsIfDue(
 }
 
 type WindowPullRequests = { team: ItemPullRequest[]; outsideReverts: ItemPullRequest[] };
+type ReportBranch = { environment: ReportEnvironment; branch: string };
 
-async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<WindowPullRequests> {
-  const { installation, team, report } = ctx;
+async function teamMembers(deps: WorkerDeps, ctx: Context): Promise<Set<string>> {
+  const { installation, team } = ctx;
   const { logins, missing, truncated } = await resolveTeamMembership(
     deps,
     installation.id,
@@ -105,7 +111,6 @@ async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<Windo
     ctx.config,
     team,
   );
-  // Partial teams are used as in the digest (the setup page lists them); the log says whose pull requests may be missing.
   if (missing.length > 0 || truncated.length > 0) {
     logError('production report team members incomplete', new Error('team members incomplete'), {
       team: team.name,
@@ -113,21 +118,41 @@ async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<Windo
       truncated: truncated.join(','),
     });
   }
-  const members = new Set(logins.map((login) => login.toLowerCase()));
+  return new Set(logins.map((login) => login.toLowerCase()));
+}
+
+async function windowPullRequests(
+  deps: WorkerDeps,
+  ctx: Context,
+  members: Set<string>,
+  { environment, branch }: ReportBranch,
+): Promise<WindowPullRequests> {
+  const { installation, report } = ctx;
   const isMember = (row: ProductionPullRequestRow) => members.has(row.authorLogin.toLowerCase());
-  const rows = (
+  const candidates = (
     await listProductionPullRequests(deps.db, {
       installationId: installation.id,
-      branch: report.productionBranch,
+      branch,
       after: report.cutoffAt,
       upTo: ctx.windowEnd,
     })
   ).filter((row) => isMember(row) || row.isRevert);
+  const live =
+    environment === 'staging' && branch !== report.productionBranch
+      ? await pullRequestsOnBranch(deps.db, {
+          installationId: installation.id,
+          branch: report.productionBranch,
+          upTo: ctx.windowEnd,
+          numbers: candidates.map((row) => row.number),
+        })
+      : [];
+  const rows = candidates.filter(
+    (row) => !live.some((l) => l.repository === row.repository && l.number === row.number),
+  );
   const found: WindowPullRequests = { team: [], outsideReverts: [] };
   if (rows.length === 0) return found;
   const octokit = await deps.github.installationOctokit(installation.id);
   for (const row of rows) {
-    // a failure other than 404 fails the report so the job retries it, before anything is saved
     const text = await deps.githubProduction.getPullRequestText(
       octokit,
       installation.accountLogin,
@@ -144,16 +169,21 @@ async function windowPullRequests(deps: WorkerDeps, ctx: Context): Promise<Windo
 async function applyReverts(
   deps: WorkerDeps,
   ctx: Context,
+  environment: ReportEnvironment,
   { team, outsideReverts }: WindowPullRequests,
 ): Promise<{ kept: ItemPullRequest[]; removed: ReportItem[] }> {
   const pulls = [...team, ...outsideReverts];
   const since = new Date(ctx.windowEnd.getTime() - REPORT_LOOKBACK_DAYS * DAY_MS);
-  const earlier = (
-    await listProductionReportsSince(deps.db, ctx.installation.id, ctx.team.name, since)
-  )
-    .filter((r) => r.date !== ctx.date)
-    .flatMap((r) => r.items)
-    .filter((item) => item.kind !== 'removed');
+  const earlier =
+    environment === 'production'
+      ? (await listProductionReportsSince(deps.db, ctx.installation.id, ctx.team.name, since))
+          .filter((r) => r.date !== ctx.date)
+          .flatMap((r) => r.items)
+          .filter(
+            (item) =>
+              item.kind !== 'removed' && (item.environment ?? 'production') === 'production',
+          )
+      : [];
   const reverts = pulls.flatMap((pr) => {
     const t = revertTarget(pr.body);
     const url = t && `https://github.com/${t.owner}/${t.repo}/pull/${t.number}`.toLowerCase();
@@ -241,12 +271,18 @@ async function describeAll(
 }
 
 async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionReportRow> {
-  const { kept, removed } = await applyReverts(deps, ctx, await windowPullRequests(deps, ctx));
-  const sources = await groupByCard(deps, ctx, kept);
-  const described = await describeAll(deps, ctx.installation.id, sources, ctx.team.language);
-  const items = [...described, ...removed].sort(
-    (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
-  );
+  const members = await teamMembers(deps, ctx);
+  const items: ReportItem[] = [];
+  for (const branch of reportBranches(ctx.report)) {
+    const pulls = await windowPullRequests(deps, ctx, members, branch);
+    const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
+    const sources = await groupByCard(deps, ctx, kept);
+    const described = await describeAll(deps, ctx.installation.id, sources, ctx.team.language);
+    const sorted = [...described, ...removed].sort(
+      (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
+    );
+    items.push(...sorted.map((item) => ({ ...item, environment: branch.environment })));
+  }
   return saveProductionReport(deps.db, ctx.installation.id, {
     teamName: ctx.team.name,
     date: ctx.date,
@@ -313,12 +349,15 @@ export async function sendProductionReport(
       await completeDelivery(deps.db, key, claim.token, null);
       return;
     }
+    const envs = new Set(stored.items.map((i) => i.environment ?? 'production'));
+    const environments = envs.size > 1 ? 'both' : ([...envs][0] ?? 'production');
     const chunks = buildProductionReport({
       lang: team.language,
       team: team.name,
       from: localDate(stored.windowStart, team.timezone),
       to: job.date,
       items: stored.items,
+      environments,
     });
     const threads: { ref: MessageRef; items: number[] }[] = [];
     for (const [index, chunk] of chunks.entries()) {

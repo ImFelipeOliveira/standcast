@@ -101,8 +101,6 @@ async function onPush(deps: Deps, payload: GitHubEventPayload): Promise<void> {
   const installationId = payload.installation?.id;
   const repository = payload.repository;
   if (installationId === undefined || !repository || !payload.after) return;
-  // Not caught: a failed enqueue answers 5xx, so GitHub keeps the delivery as failed and it can be
-  // redelivered. A config repository returns before any I/O there, so its flow below is unaffected.
   await enqueueProductionPush(deps, payload);
   const repo = repository.name;
   if (!isConfigRepo(repo) || payload.deleted || !repository.owner?.login) return;
