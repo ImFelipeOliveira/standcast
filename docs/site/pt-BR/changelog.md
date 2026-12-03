@@ -14,6 +14,9 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 - A `/daily` faz você entrar pela própria conversa (link do GitHub e código) e lista os vínculos que faltam (Slack, Google Chat, Linear), uma linha para cada, sem travar a daily. O `standcast whoami` e o rascunho agora trazem `links`, e a API tem o `GET /v1/me/links?org=`.
 - Conectar o Slack, ou um `standcast.yml` válido com o Slack conectado, agora coloca na fila um job em segundo plano que tenta vincular os membros existentes pelo e-mail do GitHub guardado, então quem já tinha entrado normalmente não precisa entrar de novo.
 - O lembrete aponta para o guia da primeira vez, e a aba Pessoas agora diz que o Google Chat é vinculado clicando em **Vincular minha conta** embaixo do consolidado ou mencionando o app no espaço do time.
+
+### 0.21.0 — 03/12/2026
+
 - Os relatórios do time podem ser diários ou semanais e cobrir homologação, produção ou ambas. Veja [Relatório de produção](/pt-BR/admin/production-report).
 
 ### 0.20.0 — 01/12/2026

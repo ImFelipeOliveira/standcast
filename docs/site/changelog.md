@@ -14,6 +14,9 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 - `/daily` signs you in inside the conversation (GitHub link and code) and lists the links you are missing (Slack, Google Chat, Linear), one line each, without blocking the daily. `standcast whoami` and the draft now include `links`, and the API has `GET /v1/me/links?org=`.
 - Connecting Slack, or a valid `standcast.yml` while Slack is connected, now queues a background job that tries to link the existing members by their stored GitHub email, so people who signed in before usually no longer need to sign in again.
 - The reminder points to the first-time guide, and the People tab now says that Google Chat is linked by clicking **Link my account** under the digest or by mentioning the app in the team's space.
+
+### 0.21.0 — 2026-12-03
+
 - Team reports can be daily or weekly and can cover staging, production or both. See [Production report](/admin/production-report).
 
 ### 0.20.0 — 2026-12-01

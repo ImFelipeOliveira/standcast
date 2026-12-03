@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.21.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.20.0...standcast-v0.21.0) (2026-12-03)
+
+
+### Features
+
+* **report:** build staging and production items in one report ([e5a53c2](https://github.com/ImFelipeOliveira/standcast/commit/e5a53c2989df5917dd8bcd8deeac6e7a9d7a495b))
+* **report:** group report items by staging and production ([fd6f935](https://github.com/ImFelipeOliveira/standcast/commit/fd6f935bdee0a7cf97ed592ac4e65b41a7d0ed47))
+* **report:** save report frequency, environments and staging branch ([0b09b64](https://github.com/ImFelipeOliveira/standcast/commit/0b09b643d397944f5e395dc4c9f73b8694f099ad))
+* **report:** send daily reports on the team's workdays ([e7101ea](https://github.com/ImFelipeOliveira/standcast/commit/e7101eaf43c40a817f292e5b06d2a96fd0236f0f))
+* **report:** staging and daily production reports ([#257](https://github.com/ImFelipeOliveira/standcast/issues/257)) ([9537c38](https://github.com/ImFelipeOliveira/standcast/commit/9537c3889e1782adf57c0a3691a6ea1bd854eb28))
+* **report:** store report frequency, environments and staging branch ([2ab2461](https://github.com/ImFelipeOliveira/standcast/commit/2ab2461c00cc8edc8c4891e34289a99f02549521))
+* **web:** choose report frequency, environments and staging branch ([18b2ecb](https://github.com/ImFelipeOliveira/standcast/commit/18b2ecb07973e6a9d747a8a638e138ac2a0103c7))
+
+
+### Bug Fixes
+
+* **api:** accept team report bodies from clients that omit frequency, environments and stagingBranch ([24c775c](https://github.com/ImFelipeOliveira/standcast/commit/24c775ce7c09a2e6ba9c7aad1938355338fc1df9))
+* **orchestrator:** render a stored production report from its own items on retry ([7852d21](https://github.com/ImFelipeOliveira/standcast/commit/7852d21984182b17593e1944374ad6a15739ba79))
+* **report:** always record the production branch ([6cb46d5](https://github.com/ImFelipeOliveira/standcast/commit/6cb46d5503da115407754b46c45e5851203019c8))
+* **report:** list staging on the production branch and render retries as built ([b0379b9](https://github.com/ImFelipeOliveira/standcast/commit/b0379b975f520564042012a5b6bae55d3475a2ec))
+* **web:** always show the production branch and validate it before saving a report ([ff83183](https://github.com/ImFelipeOliveira/standcast/commit/ff83183ae307b848ae89be4deb704fd9847091af))
+* **web:** describe daily reports correctly in the read-only summary ([941d8e8](https://github.com/ImFelipeOliveira/standcast/commit/941d8e83b564b747802266c11be001db18fc62ad))
+* **web:** say why the staging branch is rejected before saving ([fcc81da](https://github.com/ImFelipeOliveira/standcast/commit/fcc81da47a80e489ac78dcad980dd1217962a5f5))
+
+
+### Refactoring
+
+* **report:** use isWorkday for the daily report schedule ([3d7091e](https://github.com/ImFelipeOliveira/standcast/commit/3d7091ebbf047990edaab8040627771508f72ee1))
+
 ## [0.20.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.19.0...standcast-v0.20.0) (2026-12-01)
 
 
