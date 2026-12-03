@@ -5,7 +5,6 @@ import { queryGraphql } from './graphql';
 const PER_PAGE = 100;
 const REQUEST_TIMEOUT_MS = 5000;
 const MAX_PULL_COMMIT_PAGES = 3;
-// GitHub lists at most 250 commits of a pull request
 const PULL_COMMIT_LIMIT = 250;
 
 export const MAX_COMPARE_PAGES = 10;
@@ -110,7 +109,6 @@ export async function mergedPullRequestsForCommits(
       commitsQuery(batch.length),
       variables,
     );
-    // a failed alias would lose its pull requests for good; failing lets the job retry the push
     if (errors.length > 0) {
       throw new Error(`commit lookup failed for ${errors.length} of ${batch.length} commits`);
     }

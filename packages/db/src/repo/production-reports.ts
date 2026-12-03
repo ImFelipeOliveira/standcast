@@ -1,4 +1,11 @@
-import type { LlmProvider, ReportItem, Weekday } from '@standcast/core';
+import {
+  type LlmProvider,
+  type ReportEnvironments,
+  type ReportFrequency,
+  type ReportItem,
+  reportBranches,
+  type Weekday,
+} from '@standcast/core';
 import { and, asc, eq, gt, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { decryptSecret, encryptSecret } from '../crypto';
@@ -87,7 +94,6 @@ export async function deleteLlmSettings(db: Db, installationId: number): Promise
   return rows.length > 0;
 }
 
-// Only while keyCiphertext is still stored: a key saved since then is not the one that failed.
 export async function markLlmKeyRejected(
   db: Db,
   installationId: number,
@@ -113,6 +119,9 @@ export type TeamReportRow = {
   weekday: Weekday;
   time: string;
   productionBranch: string;
+  frequency: ReportFrequency;
+  environments: ReportEnvironments;
+  stagingBranch: string | null;
   cutoffAt: Date;
 };
 
@@ -124,6 +133,9 @@ const teamReportColumns = {
   weekday: teamReports.weekday,
   time: teamReports.time,
   productionBranch: teamReports.productionBranch,
+  frequency: teamReports.frequency,
+  environments: teamReports.environments,
+  stagingBranch: teamReports.stagingBranch,
   cutoffAt: teamReports.cutoffAt,
 };
 
@@ -163,6 +175,9 @@ export async function upsertTeamReport(
         weekday: input.weekday,
         time: input.time,
         productionBranch: input.productionBranch,
+        frequency: input.frequency,
+        environments: input.environments,
+        stagingBranch: input.stagingBranch,
         cutoffAt: sql`CASE WHEN ${input.enabled} AND NOT ${teamReports.enabled} THEN ${now.toISOString()}::timestamptz ELSE ${teamReports.cutoffAt} END`,
         updatedAt: now,
       },
@@ -198,10 +213,18 @@ export async function setTeamReportCutoff(
 
 export async function listProductionBranches(db: Db, installationId: number): Promise<string[]> {
   const rows = await db
-    .selectDistinct({ branch: teamReports.productionBranch })
+    .select({
+      productionBranch: teamReports.productionBranch,
+      stagingBranch: teamReports.stagingBranch,
+      environments: teamReports.environments,
+    })
     .from(teamReports)
     .where(and(eq(teamReports.installationId, installationId), eq(teamReports.enabled, true)));
-  return rows.map((r) => r.branch);
+  return [
+    ...new Set(
+      rows.flatMap((r) => [r.productionBranch, ...reportBranches(r).map((b) => b.branch)]),
+    ),
+  ];
 }
 
 export type ProductionPullRequestRow = {
@@ -234,8 +257,6 @@ const pullRequestColumns = {
   recordedAt: productionPullRequests.recordedAt,
 };
 
-// recorded_at is the transaction start. A report reads rows recorded up to its settle window (60 s)
-// before now and then moves its cutoff past them, so a recording must commit well inside that window.
 export const RECORD_STATEMENT_TIMEOUT_MS = 30_000;
 
 export async function recordProductionPullRequests(
@@ -272,6 +293,27 @@ export async function listProductionPullRequests(
       ),
     )
     .orderBy(asc(productionPullRequests.reachedAt), asc(productionPullRequests.number));
+}
+
+export async function pullRequestsOnBranch(
+  db: Db,
+  input: { installationId: number; branch: string; upTo: Date; numbers: number[] },
+): Promise<{ repository: string; number: number }[]> {
+  if (input.numbers.length === 0) return [];
+  return db
+    .select({
+      repository: productionPullRequests.repository,
+      number: productionPullRequests.number,
+    })
+    .from(productionPullRequests)
+    .where(
+      and(
+        eq(productionPullRequests.installationId, input.installationId),
+        eq(productionPullRequests.branch, input.branch),
+        lte(productionPullRequests.recordedAt, input.upTo),
+        inArray(productionPullRequests.number, input.numbers),
+      ),
+    );
 }
 
 export type ProductionReportRow = {
