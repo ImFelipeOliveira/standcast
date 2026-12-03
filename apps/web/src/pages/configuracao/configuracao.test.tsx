@@ -120,10 +120,16 @@ function renderPage(
   context: OrgContext = memberContext,
   connected?: 'slack' | 'linear',
   tab: 'general' | 'api' = 'general',
+  linkCode?: string,
 ): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={seeded(status, context)}>
-      <ConfiguracaoPage installationId={status.installationId} connected={connected} tab={tab} />
+      <ConfiguracaoPage
+        installationId={status.installationId}
+        connected={connected}
+        tab={tab}
+        linkCode={linkCode}
+      />
     </QueryClientProvider>,
   );
 }
@@ -639,6 +645,19 @@ describe('configuração', () => {
     expect(empty).toContain('Nenhum espaço vinculado ainda.');
     expect(empty).toContain('Opcional');
     expect(empty).toContain('<form');
+  });
+
+  test('prefills the link code input', () => {
+    const html = googleChatCard(
+      renderPage(
+        adminStatus({ googleChat: { available: true, spaces: [] } }),
+        adminContext,
+        undefined,
+        'general',
+        'ABC12345',
+      ),
+    );
+    expect(html).toContain('value="ABC12345"');
   });
 
   test('unavailable server shows the notice', () => {

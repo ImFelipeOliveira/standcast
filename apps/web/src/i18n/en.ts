@@ -46,6 +46,9 @@ export const en: Record<MessageKey, string> = {
     'You will need to sign in with GitHub again in each browser. The CLI and plugin stay connected; to disconnect them, run standcast logout.',
   'account.signOutAll.confirm': 'Sign out everywhere',
   'account.signOutAll.failed': 'Could not end the sessions right now. Try again in a moment.',
+  'spaceLink.title': 'Which organization should this Google Chat space join?',
+  'spaceLink.incomplete':
+    'This link is incomplete. Mention the Standcast app in the space to get a new one.',
   'noInstallations.title': 'Install Standcast on your organization',
   'noInstallations.body':
     'You are not part of any organization with Standcast yet. Install the GitHub App on your organization to get started.',

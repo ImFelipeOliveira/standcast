@@ -45,6 +45,9 @@ export const ptBR = {
   'account.signOutAll.confirm': 'Sair de todas',
   'account.signOutAll.failed':
     'Não foi possível encerrar as sessões agora. Tente de novo em instantes.',
+  'spaceLink.title': 'Em qual organização este espaço do Google Chat deve entrar?',
+  'spaceLink.incomplete':
+    'Este link está incompleto. Mencione o app Standcast no espaço para receber um novo.',
   'noInstallations.title': 'Instale o Standcast na sua organização',
   'noInstallations.body':
     'Você ainda não faz parte de nenhuma organização com o Standcast. Instale o app do GitHub na sua organização para começar.',
