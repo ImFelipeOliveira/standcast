@@ -189,10 +189,11 @@ describe('linked space picker', () => {
     expect(html).toContain('value="spaces/OLD"');
   });
 
-  test('spaceChoice returns the channel when listed and other otherwise', () => {
+  test('spaceChoice returns the channel when listed, and other otherwise or while typing by hand', () => {
     expect(spaceChoice('spaces/AAA1', spaces)).toBe('spaces/AAA1');
     expect(spaceChoice('spaces/OLD', spaces)).toBe('other');
     expect(spaceChoice('spaces/AAA1', [])).toBe('other');
+    expect(spaceChoice('spaces/AAA1', spaces, true)).toBe('other');
   });
 
   test('switching to google-chat presets the only linked space', () => {

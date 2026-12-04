@@ -38,8 +38,8 @@ function useDebounced<T>(value: T, delay: number): T {
 
 export type LinkedSpace = { name: string; displayName: string };
 
-export function spaceChoice(channel: string, spaces: LinkedSpace[]): string {
-  return spaces.some((space) => space.name === channel) ? channel : 'other';
+export function spaceChoice(channel: string, spaces: LinkedSpace[], manual = false): string {
+  return !manual && spaces.some((space) => space.name === channel) ? channel : 'other';
 }
 
 export function channelPreset(provider: string, spaces: LinkedSpace[]): string {
@@ -179,6 +179,8 @@ function TeamForm({
   const t = useT();
   const id = (name: string) => `team-${index}-${name}`;
   const set = (patch: Partial<TeamDraft>) => onChange({ ...team, ...patch });
+  const [manualSpace, setManualSpace] = useState(false);
+  const choice = spaceChoice(team.chat.channel, spaces, manualSpace);
   return (
     <div className="flex flex-col">
       <div className="grid grid-cols-1 gap-3 p-4 desk:grid-cols-2">
@@ -238,15 +240,16 @@ function TeamForm({
             { value: 'google-chat', label: 'Google Chat' },
             { value: 'teams' as never, label: t('editor.teamsSoon'), disabled: true },
           ]}
-          onChange={(provider) =>
+          onChange={(provider) => {
+            setManualSpace(false);
             set({
               chat: {
                 ...team.chat,
                 provider,
                 channel: channelPreset(provider, spaces),
               },
-            })
-          }
+            });
+          }}
         />
         <Field
           id={id('channel')}
@@ -260,15 +263,17 @@ function TeamForm({
               <select
                 id={id('channel')}
                 className={field}
-                value={spaceChoice(team.chat.channel, spaces)}
-                onChange={(e) =>
+                value={choice}
+                onChange={(e) => {
+                  const other = e.target.value === 'other';
+                  setManualSpace(other);
                   set({
                     chat: {
                       ...team.chat,
-                      channel: e.target.value === 'other' ? 'spaces/' : e.target.value,
+                      channel: other ? 'spaces/' : e.target.value,
                     },
-                  })
-                }
+                  });
+                }}
               >
                 {spaces.map((space) => (
                   <option key={space.name} value={space.name}>
@@ -277,12 +282,15 @@ function TeamForm({
                 ))}
                 <option value="other">{t('editor.spaceOther')}</option>
               </select>
-              {spaceChoice(team.chat.channel, spaces) === 'other' ? (
+              {choice === 'other' ? (
                 <input
                   aria-label={t('editor.space')}
                   className={cn(field, 'font-mono')}
                   value={team.chat.channel}
-                  onChange={(e) => set({ chat: { ...team.chat, channel: e.target.value } })}
+                  onChange={(e) => {
+                    setManualSpace(true);
+                    set({ chat: { ...team.chat, channel: e.target.value } });
+                  }}
                 />
               ) : null}
             </>
