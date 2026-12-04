@@ -10,7 +10,7 @@ A origem do rascunho: pull requests abertos, mergeados e revisados, e commits, d
 
 ### Linear
 
-Tracker opcional. Um admin conecta um workspace do Linear na página de setup, só leitura. Os seus cards que começaram ou terminaram aparecem no rascunho. Um impedimento ligado a um card vai para quem é dono do card que bloqueia, depois para o responsável pelo card, para quem o criou ou para os gestores do time. Um card parado em andamento pode virar uma sugestão que só você vê. Veja [Instalar](/pt-BR/admin/install#_5-conecte-o-linear-opcional).
+Tracker opcional. Um admin conecta um workspace do Linear na página de setup, só leitura. Os seus cards que começaram ou terminaram aparecem no rascunho. Um impedimento ligado a um card vai para quem é dono do card que bloqueia, depois para o responsável pelo card, para quem o criou ou para os gestores do time. Um card parado em andamento pode virar uma sugestão que só você vê. Veja [Instalar](/pt-BR/admin/install#_4-conecte-o-linear-opcional).
 
 ### Slack
 

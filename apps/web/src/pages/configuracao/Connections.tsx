@@ -9,40 +9,20 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { useT } from '../../i18n';
 import { linkErrorMessage, reasonText, TRACKER_NOTICES, type Translate } from './labels';
+import { linearState, usesLinear } from './setup-steps';
 
-type LinearState = 'done' | 'todo' | 'error';
-
-export const usesLinear = (status: SetupStatus) =>
-  status.teams.some((team) => team.tracker === 'linear');
-
-export const linearState = (status: SetupStatus): LinearState => {
-  if (!status.linear.connected) return 'todo';
-  return status.linear.invalid ? 'error' : 'done';
-};
-
-export const chatConnected = (status: SetupStatus) =>
-  status.slack.connected || status.googleChat.spaces.length > 0;
-
-export function setupProgress(status: SetupStatus): { done: number; total: number } {
-  const steps = [
-    true,
-    chatConnected(status),
-    status.config.status === 'configured',
-    ...(usesLinear(status) ? [linearState(status) === 'done'] : []),
-  ];
-  return { done: steps.filter(Boolean).length, total: steps.length };
-}
-
-const connectUrl = (provider: 'slack' | 'linear', installationId: number) =>
+export const connectUrl = (provider: 'slack' | 'linear', installationId: number) =>
   `${apiUrl}/connect/${provider}?installation_id=${installationId}`;
 
 function ConnectionCard({
+  id,
   title,
   badge,
   description,
   action,
   children,
 }: {
+  id?: string;
   title: string;
   badge: ReactNode;
   description: ReactNode;
@@ -50,7 +30,10 @@ function ConnectionCard({
   children?: ReactNode;
 }) {
   return (
-    <article className="flex flex-col gap-2.5 rounded-[14px] border border-border bg-surface px-5 py-[18px]">
+    <article
+      id={id}
+      className="flex flex-col gap-2.5 rounded-[14px] border border-border bg-surface px-5 py-[18px]"
+    >
       <div className="flex items-center justify-between gap-2">
         <h3 className="m-0 font-bold text-[15px]">{title}</h3>
         {badge}
@@ -104,6 +87,7 @@ function SlackCard({ t, status }: { t: Translate; status: SetupStatus }) {
   const { slack } = status;
   return (
     <ConnectionCard
+      id="setup-slack"
       title={t('setup.slack.title')}
       badge={
         slack.connected ? (
@@ -305,6 +289,7 @@ function GoogleChatCard({ t, status }: { t: Translate; status: SetupStatus }) {
   if (!googleChat.available && !connected) {
     return (
       <ConnectionCard
+        id="setup-google-chat"
         title={t('setup.googleChat.title')}
         badge={badge}
         description={t('setup.googleChat.unavailable')}
@@ -314,6 +299,7 @@ function GoogleChatCard({ t, status }: { t: Translate; status: SetupStatus }) {
 
   return (
     <ConnectionCard
+      id="setup-google-chat"
       title={t('setup.googleChat.title')}
       badge={badge}
       description={
@@ -395,6 +381,7 @@ function LinearCard({ t, status }: { t: Translate; status: SetupStatus }) {
   ) : null;
   return (
     <ConnectionCard
+      id="setup-linear"
       title={t('setup.linear.title')}
       badge={badge}
       description={

@@ -148,6 +148,7 @@ export const ptBR = {
   'setup.pending.body':
     'O GitHub ainda não terminou de avisar o Standcast sobre esta instalação. Atualize esta página em instantes.',
   'setup.pending.refresh': 'Atualizar a página',
+  'setup.pending.checking': 'Verificando de novo…',
   'setup.heading': 'Configuração',
   'setup.subtitle':
     'Conecte o Standcast às ferramentas do time e confira se tudo está funcionando.',
@@ -161,6 +162,34 @@ export const ptBR = {
   'setup.badge.needsAttention': 'Requer atenção',
   'setup.badge.unavailable': 'Indisponível',
   'setup.badge.todo': 'Pendente',
+  'setup.start.title': 'Primeiros passos',
+  'setup.start.complete': 'Configuração concluída',
+  'setup.start.hide': 'Ocultar',
+  'setup.start.badge.done': 'Feito',
+  'setup.start.badge.next': 'Próximo',
+  'setup.start.badge.todo': 'Pendente',
+  'setup.start.badge.error': 'Requer atenção',
+  'setup.start.github.title': 'Instale o GitHub App',
+  'setup.start.github.description':
+    'O Standcast lê pull requests e revisões dos seus repositórios.',
+  'setup.start.chat.title': 'Conecte o Slack ou o Google Chat',
+  'setup.start.chat.description': 'Lembretes e consolidados são postados no chat dos seus times.',
+  'setup.start.chat.google':
+    'No Google Chat, adicione o app do Standcast ao espaço do time; ele posta um código. Cole o código no card do Google Chat abaixo.',
+  'setup.start.chat.unavailable':
+    'O chat do standcast.yml não está disponível neste servidor. Peça a quem opera o Standcast para ativá-lo, ou troque o chat do time.',
+  'setup.start.chat.adminOnly': 'Um admin da sua organização faz isso.',
+  'setup.start.config.title': 'Crie o standcast.yml',
+  'setup.start.config.description':
+    'O Standcast lê os times do standcast.yml no repositório .github-private da sua organização, ou no .github se ele não existir. Prefira o .github-private: ele é privado, e os e-mails e ids de chat das pessoas não ficam públicos.',
+  'setup.start.config.review': 'Revisar o standcast.yml',
+  'setup.start.linear.title': 'Conecte o Linear',
+  'setup.start.linear.description': 'Times que usam o Linear levam os cards para a daily.',
+  'setup.start.team.title': 'Traga o seu time',
+  'setup.start.team.description': 'Envie o guia do membro para todos vincularem suas contas.',
+  'setup.start.team.copy': 'Copiar link',
+  'setup.start.team.copied': 'Copiado',
+  'setup.start.team.people': 'Abrir Pessoas e vínculos',
   'setup.github.title': 'GitHub App',
   'setup.github.installed': 'Instalado em {owner}',
   'setup.accessWarning': 'O Standcast continua usando a configuração atual.',
@@ -225,7 +254,9 @@ export const ptBR = {
   'setup.config.instruction':
     'Crie o arquivo standcast.yml na raiz do repositório privado .github-private da organização, na branch padrão. O Standcast lê o .github-private primeiro e, sem ele, o .github.',
   'setup.config.templateHint':
-    'O modelo tem um time no Slack e um time no Google Chat. Mantenha o que você usa, ajuste o canal dele e apague o outro antes do commit.',
+    'Troque o canal pelo canal do seu time e adicione os logins do GitHub do time em members antes de fazer o commit.',
+  'setup.config.templateHintGoogleChat':
+    'Adicione os logins do GitHub do time em members antes de fazer o commit.',
   'setup.config.createFile': 'Criar standcast.yml com o modelo',
   'setup.config.createRepo': 'Criar o repositório {repo}',
   'setup.config.selectedRepositories':

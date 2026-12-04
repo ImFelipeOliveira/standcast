@@ -76,6 +76,7 @@ export type SetupStatus = {
 export type SetupTeam = {
   name: string;
   channel: string | null;
+  chat: ChatProvider;
   remindAt: string;
   digestAt: string;
   tracker: 'linear' | 'jira' | null;
@@ -85,6 +86,7 @@ function setupTeams(config: StandcastConfig | null): SetupTeam[] {
   return (config?.teams ?? []).map((team) => ({
     name: team.name,
     channel: team.chat.channel || null,
+    chat: team.chat.provider,
     remindAt: team.remindAt,
     digestAt: team.digestAt,
     tracker: team.tracker?.provider ?? null,

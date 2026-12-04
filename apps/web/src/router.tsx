@@ -20,6 +20,7 @@ import {
   configQuery,
   orgContextQuery,
   sessionQuery,
+  setupStatusQuery,
   useSession,
   useSetupStatus,
 } from './api/queries';
@@ -36,7 +37,7 @@ import { HistoryPage, type HistorySearch } from './pages/history/HistoryPage';
 import { HojePage } from './pages/hoje/HojePage';
 import { NoInstallations } from './pages/NoInstallations';
 import { Loading, NotFound, RouteError } from './pages/RouteStates';
-import { SetupPending } from './pages/SetupPending';
+import { SETUP_MAX_RETRIES, SetupPending } from './pages/SetupPending';
 import { SignIn } from './pages/SignIn';
 import { AppShell } from './shell/AppShell';
 import { Logo } from './shell/Logo';
@@ -99,23 +100,39 @@ const setupRoute = createRoute({
   path: '/setup',
   validateSearch: (
     search: Record<string, unknown>,
-  ): { installation_id?: number; resynced?: '1' } => {
+  ): { installation_id?: number; resynced?: '1'; retry?: number } => {
     const id = parseInstallationId(search.installation_id);
     const resynced = search.resynced === '1' || search.resynced === 1 ? '1' : undefined;
+    const retry = Math.min(SETUP_MAX_RETRIES, Math.max(0, Math.trunc(Number(search.retry)) || 0));
     return {
       ...(id === null ? {} : { installation_id: id }),
       ...(resynced ? { resynced } : {}),
+      ...(retry > 0 ? { retry } : {}),
     };
   },
   beforeLoad: async ({ context, search }) => {
     if (search.installation_id === undefined) throw redirect({ to: '/', replace: true });
     const session = await context.queryClient.ensureQueryData(sessionQuery);
-    if (session.installations.some((installation) => installation.id === search.installation_id)) {
-      throw redirect({
+    const toSettings = () =>
+      redirect({
         to: '/orgs/$installationId/settings',
-        params: { installationId: search.installation_id },
+        params: { installationId: search.installation_id as number },
         replace: true,
       });
+    if (session.installations.some((installation) => installation.id === search.installation_id)) {
+      throw toSettings();
+    }
+    if (search.resynced === '1') {
+      const linked = await context.queryClient
+        .fetchQuery(setupStatusQuery(search.installation_id))
+        .then(
+          () => true,
+          () => false,
+        );
+      if (linked) {
+        await context.queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+        throw toSettings();
+      }
     }
     if (search.resynced !== '1') {
       throw redirect({
@@ -125,9 +142,9 @@ const setupRoute = createRoute({
     }
   },
   component: function SetupHold() {
-    const { installation_id: installationId } = setupRoute.useSearch();
+    const { installation_id: installationId, retry = 0 } = setupRoute.useSearch();
     if (installationId === undefined) return null;
-    return <SetupPending installationId={installationId} />;
+    return <SetupPending installationId={installationId} retry={retry} />;
   },
 });
 

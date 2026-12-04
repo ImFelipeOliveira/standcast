@@ -148,6 +148,7 @@ export const en: Record<MessageKey, string> = {
   'setup.pending.body':
     'GitHub has not finished telling Standcast about this installation. Refresh this page in a moment.',
   'setup.pending.refresh': 'Refresh the page',
+  'setup.pending.checking': 'Checking again…',
   'setup.heading': 'Setup',
   'setup.subtitle': 'Connect Standcast to your team tools and check that everything is running.',
   'setup.progress': '{done} of {total} steps done',
@@ -160,6 +161,34 @@ export const en: Record<MessageKey, string> = {
   'setup.badge.needsAttention': 'Needs attention',
   'setup.badge.unavailable': 'Unavailable',
   'setup.badge.todo': 'To do',
+  'setup.start.title': 'Get started',
+  'setup.start.complete': 'Setup complete',
+  'setup.start.hide': 'Hide',
+  'setup.start.badge.done': 'Done',
+  'setup.start.badge.next': 'Next',
+  'setup.start.badge.todo': 'To do',
+  'setup.start.badge.error': 'Needs attention',
+  'setup.start.github.title': 'Install the GitHub App',
+  'setup.start.github.description':
+    'Standcast reads pull requests and reviews from your repositories.',
+  'setup.start.chat.title': 'Connect Slack or Google Chat',
+  'setup.start.chat.description': "Reminders and digests are posted in your team's chat.",
+  'setup.start.chat.google':
+    "For Google Chat, add the Standcast app to your team's space; it posts a code. Paste it in the Google Chat card below.",
+  'setup.start.chat.unavailable':
+    "The chat in standcast.yml is not available on this server. Ask whoever runs Standcast to enable it, or change the team's chat.",
+  'setup.start.chat.adminOnly': 'An admin of your organization does this.',
+  'setup.start.config.title': 'Create standcast.yml',
+  'setup.start.config.description':
+    "Standcast reads your teams from standcast.yml in your organization's .github-private repository, or in .github if there is none. Prefer .github-private: it is private, so people's emails and chat ids stay out of public view.",
+  'setup.start.config.review': 'Review standcast.yml',
+  'setup.start.linear.title': 'Connect Linear',
+  'setup.start.linear.description': 'Teams that use Linear get their cards in the daily.',
+  'setup.start.team.title': 'Bring your team',
+  'setup.start.team.description': 'Send the member guide so everyone links their accounts.',
+  'setup.start.team.copy': 'Copy link',
+  'setup.start.team.copied': 'Copied',
+  'setup.start.team.people': 'Open People and links',
   'setup.github.title': 'GitHub App',
   'setup.github.installed': 'Installed on {owner}',
   'setup.accessWarning': 'Standcast keeps using the current configuration.',
@@ -220,7 +249,9 @@ export const en: Record<MessageKey, string> = {
   'setup.config.instruction':
     "Create standcast.yml at the root of the organization's private .github-private repository, on the default branch. Standcast reads .github-private first and falls back to .github.",
   'setup.config.templateHint':
-    'The template has one Slack team and one Google Chat team. Keep the one you use, set its channel, and delete the other before committing.',
+    "Change the channel to your team's channel and add your team's GitHub logins to members before committing.",
+  'setup.config.templateHintGoogleChat':
+    "Add your team's GitHub logins to members before committing.",
   'setup.config.createFile': 'Create standcast.yml from the template',
   'setup.config.createRepo': 'Create the {repo} repository',
   'setup.config.selectedRepositories':

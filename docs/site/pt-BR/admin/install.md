@@ -1,12 +1,12 @@
 # Instalação
 
-Configure o Standcast na sua organização em quatro passos. Você precisa ser dono da organização do GitHub (ou da conta pessoal) para instalar o app.
+Configure o Standcast na sua organização em cinco passos, os mesmos da lista **Primeiros passos** na página de setup. Você precisa ser dono da organização do GitHub (ou da conta pessoal) para instalar o app.
 
 ## 1. Instale o GitHub App
 
 Na [página do GitHub App do Standcast](https://github.com/apps/standcast/installations/new), clique em **Install** e escolha a organização ou a conta pessoal.
 
-Escolha **All repositories**, ou **Only select repositories** incluindo o repositório `.github-private` (recomendado) e o repositório `.github`. O Standcast lê a configuração do `.github-private` quando ele tem o `standcast.yml`, e do `.github` nos outros casos. Se nenhum dos dois existe ainda, você pode criar o `.github-private` no passo 4 e liberá-lo para o app depois.
+Escolha **All repositories**, ou **Only select repositories** incluindo o repositório `.github-private` (recomendado) e o repositório `.github`. O Standcast lê a configuração do `.github-private` quando ele tem o `standcast.yml`, e do `.github` nos outros casos. Se nenhum dos dois existe ainda, você pode criar o `.github-private` no passo 3 e liberá-lo para o app depois.
 
 Mantenha o arquivo em um repositório **privado**: o `.github-private`, ou um `.github` que você tornou privado. Na maioria das organizações o `.github` é público, e o `standcast.yml` cita as pessoas dos seus times. Veja [Onde fica o arquivo](/pt-BR/admin/configuration#onde-fica-o-arquivo).
 
@@ -22,37 +22,47 @@ O app pede estas permissões:
 | Members | read | Resolver times do GitHub (`@org/time`) e conferir participação e papel |
 | Email addresses (conta) | read | Ligar cada pessoa ao usuário dela no Slack ou no Google Chat pelo e-mail |
 
-## 2. Abra a página de setup
+## Abra a página de setup
 
-Depois da instalação, o GitHub leva você para `https://app.standcast.app/setup?installation_id=<id>`. Entre com o GitHub quando pedir. Uma instalação que ainda abre `https://api.standcast.app/setup` é redirecionada para lá, e o `installation_id` é mantido.
+Depois da instalação, o GitHub leva você para `https://app.standcast.app/setup?installation_id=<id>`. Entre com o GitHub quando pedir. Uma instalação que ainda abre `https://api.standcast.app/setup` é redirecionada para lá, e o `installation_id` é mantido. Se a página disser "Esta instalação ainda está sendo processada", deixe-a aberta: ela verifica de novo sozinha a cada 3 segundos, até 20 vezes, e vai para a página de setup assim que a instalação fica pronta. Depois disso, **Atualizar a página** verifica de novo.
 
 Qualquer membro da organização que entrar pode abrir a página de setup. Só admins podem conectar ou reconectar o Slack e o Linear e vincular espaços do Google Chat, e só admins veem as seções **API keys** e **Webhooks**. Admin é quem é admin da organização no GitHub, ou o dono da conta, numa conta pessoal.
 
-A página é uma lista de etapas. Um selo no topo conta as etapas, por exemplo **2 de 3 etapas concluídas**, e fica verde quando todas estão concluídas. Cada etapa tem um ícone de estado (um visto quando concluída, o número dela enquanto pendente, um x quando requer atenção) e um selo:
+No topo fica o cartão **Primeiros passos**, uma lista de cinco passos nesta ordem:
+
+1. **Instale o GitHub App**
+2. **Conecte o Slack ou o Google Chat**
+3. **Crie o standcast.yml**
+4. **Conecte o Linear**, listado só quando algum time usa `tracker.provider: linear`
+5. **Traga o seu time**
+
+Um selo no cabeçalho conta os passos, por exemplo **2 de 3 etapas concluídas**. Ele conta todos os passos, menos **Traga o seu time**. A tela numera os passos em ordem, então sem o Linear **Traga o seu time** é o passo 4; o passo do Linear só aparece quando um time usa o Linear. Cada passo tem um selo: **Feito**, **Pendente**, **Requer atenção** ou **Próximo**. O primeiro passo que não está feito é o próximo: ele leva o selo **Próximo** e a sua ação, como **Conectar Slack**, **Criar standcast.yml com o modelo** ou **Conectar o Linear**. Quando todos os passos contados estão feitos, o título vira **Configuração concluída** e aparece o botão **Ocultar**. Ocultar o cartão vale só nesse navegador.
+
+Abaixo do cartão, a página tem uma seção para cada peça:
 
 - **GitHub App**: instalado na sua organização, com um aviso quando o Standcast perdeu o acesso ao repositório de configuração;
 - **Slack**: **Conectar Slack**, ou **Reconectar Slack** depois de conectado, para admins;
-- **Linear**: **Conectar o Linear**, ou **Reconectar o Linear** depois de conectado, para admins. Só conta como etapa quando algum time usa o Linear, e aí vem antes do arquivo standcast.yml. Nos outros casos, mostra **Opcional** e vem depois do arquivo standcast.yml;
-- **Google Chat**: os espaços vinculados e, para admins, um campo **Código de vínculo** com **Vincular espaço**. Mostra **Opcional** até um espaço ser vinculado, e **Indisponível** quando o servidor não tem app do Google Chat. Vem por último. O selo do topo conta o Slack e o Google Chat como uma etapa só de chat, concluída quando o Slack está conectado ou um espaço está vinculado;
+- **Linear**: **Conectar o Linear**, ou **Reconectar o Linear** depois de conectado, para admins. Mostra **Opcional** quando nenhum time usa o Linear;
+- **Google Chat**: os espaços vinculados e, para admins, um campo **Código de vínculo** com **Vincular espaço**. Mostra **Opcional** até um espaço ser vinculado, e **Indisponível** quando o servidor não tem app do Google Chat;
 - **Arquivo standcast.yml**: o estado do arquivo e o repositório de onde ele vem. Quando ele não existe, um botão para criá-lo a partir de um modelo, e o próprio modelo. Quando existe, **Editar no GitHub**, mesmo com o arquivo inválido. Um arquivo válido mostra também um cartão por time, com o canal e os horários, e um inválido, uma tabela com os erros. Quando o arquivo está em um repositório público e tem overrides de identidade em `members`, um aviso pede para movê-lo para o `.github-private` ou remover os overrides.
 
-A coluna lateral mostra as últimas entregas com falha e, para admins, as API keys e os webhooks, e depois o endereço de suporte.
+A página mostra também as últimas entregas com falha e, para admins, as API keys e os webhooks, e depois o endereço de suporte.
 
-## 3. Conecte o Slack ou o Google Chat
+## 2. Conecte o Slack ou o Google Chat
 
-Cada time publica no Slack ou no Google Chat, conforme o `standcast.yml`. Conecte os que os seus times usam.
+Cada time publica no Slack ou no Google Chat, conforme o `standcast.yml`. Conecte os que os seus times usam. O passo fica feito quando todo time do arquivo tem o chat pronto: Slack conectado para um time no Slack, e um espaço vinculado para um time no Google Chat. Antes de o arquivo existir, basta um dos dois. Usa o Google Chat em vez do Slack? O passo aponta para o cartão do Google Chat.
 
-**Slack.** Um admin clica em **Conectar Slack** e aprova o app no workspace do Slack. A etapa do Slack passa a mostrar um visto, o selo **Conectado** e "Conectado a" com o nome do workspace, e um botão **Reconectar Slack** para conectar de novo. Os outros membros veem a conexão só para leitura. Enquanto o Slack ainda não está conectado, eles veem "Só um admin pode conectar ou reconectar o Slack." Veja [Slack](/pt-BR/admin/slack) para as permissões e os canais privados.
+**Slack.** Um admin clica em **Conectar Slack** e aprova o app no workspace do Slack. O card do Slack passa a mostrar o selo **Conectado** e "Conectado a" com o nome do workspace, e um botão **Reconectar Slack** para conectar de novo. Os outros membros veem a conexão só para leitura. Enquanto o Slack ainda não está conectado, eles veem "Só um admin pode conectar ou reconectar o Slack." Veja [Slack](/pt-BR/admin/slack) para as permissões e os canais privados.
 
-**Google Chat.** Adicione o app do Standcast ao espaço do Google Chat; ele publica um código de vínculo. Um admin cola o código na etapa **Google Chat**, ou no card do Google Chat do [app web](/pt-BR/admin/web-app), e clica em **Vincular espaço**. Depois, cada pessoa clica em **Vincular minha conta** embaixo do consolidado do time, ou menciona o app no espaço, para vincular o usuário dela no Google Chat. Veja [Google Chat](/pt-BR/admin/google-chat).
+**Google Chat.** Adicione o app do Standcast ao espaço do Google Chat; ele publica um código de vínculo. Um admin cola o código no card do Google Chat do [app web](/pt-BR/admin/web-app), e clica em **Vincular espaço**. Depois, cada pessoa clica em **Vincular minha conta** embaixo do consolidado do time, ou menciona o app no espaço, para vincular o usuário dela no Google Chat. Veja [Google Chat](/pt-BR/admin/google-chat).
 
-## 4. Crie o `standcast.yml`
+## 3. Crie o `standcast.yml`
 
-Na etapa **Arquivo standcast.yml**, clique em **Criar standcast.yml com o modelo**. O GitHub abre o editor na branch padrão do repositório `.github-private`, ou do `.github` quando só ele existe, com o arquivo já preenchido. O modelo tem um time no Slack e um no Google Chat, e usa o seu login como gestor e membro:
+Na etapa **Arquivo standcast.yml**, clique em **Criar standcast.yml com o modelo**. O GitHub abre o editor na branch padrão do repositório `.github-private`, ou do `.github` quando só ele existe, com o arquivo já preenchido. O modelo tem um time, no chat que você conectou: Google Chat com o primeiro espaço vinculado quando o Slack não está conectado, e o Slack com `#daily` nos outros casos. O fuso é o do seu navegador, e o seu login é o gestor e o membro:
 
 ```text
 teams:
-  - name: Time Slack
+  - name: Time
     language: pt-BR
     timezone: America/Sao_Paulo
     remind_at: "09:00"
@@ -62,29 +72,19 @@ teams:
     chat:
       provider: slack
       channel: "#daily"
-  - name: Time Google Chat
-    language: pt-BR
-    timezone: America/Sao_Paulo
-    remind_at: "09:00"
-    digest_at: "10:00"
-    managers: [seu-login]
-    members: [seu-login]
-    chat:
-      provider: google-chat
-      channel: spaces/AAAAAAAAAAA
 ```
 
-Apague o time do chat que você não usa. Troque o nome do time, o fuso, os horários, as pessoas e o canal e faça o commit. No Google Chat, o canal é o nome do espaço que aparece no card do Google Chat. O arquivo tem que ficar na **raiz** do repositório, na branch padrão. Se nem o `.github-private` nem o `.github` existirem, a página mostra **Criar o repositório .github-private**, que abre o formulário de novo repositório do GitHub com a sua organização como dona, o nome preenchido e a visibilidade privada. Se o GitHub App só tem acesso a repositórios selecionados, a página também avisa e mostra **Escolher repositórios no GitHub**: depois de criar o repositório, adicione-o ao app ali, ou o Standcast não vai encontrá-lo.
+Troque o nome do time, o fuso horário, os horários, as pessoas e o canal, acrescente um time para cada outro chat se precisar, e faça o commit. No Google Chat, o canal é o nome do espaço que aparece no card do Google Chat. O arquivo tem que ficar na **raiz** do repositório, na branch padrão. Se nem o `.github-private` nem o `.github` existirem, a página mostra **Criar o repositório .github-private**, que abre o formulário de novo repositório do GitHub com a sua organização como dona, o nome preenchido e a visibilidade privada. Se o GitHub App só tem acesso a repositórios selecionados, a página também avisa e mostra **Escolher repositórios no GitHub**: depois de criar o repositório, adicione-o ao app ali, ou o Standcast não vai encontrá-lo.
 
 O modelo lista o seu login. Para um time maior, prefira um time do GitHub (`members: ["@org/team-slug"]`), para o arquivo não listar logins, e deixe de fora o mapa `members` do nível de cima: as pessoas são vinculadas pelo e-mail verificado da conta do GitHub quando entram (pela `/daily` no Claude Code ou com `standcast login`), e no Google Chat por um clique ou uma menção no espaço do time. Os overrides em `members.<login>` são só para exceções, e são rejeitados em repositório público. Veja [Mapeamento de identidades](/pt-BR/admin/configuration#mapeamento-de-identidades).
 
 Referência completa: [standcast.yml](/pt-BR/admin/configuration).
 
-O Standcast recarrega o arquivo a cada push na branch padrão do `.github-private` ou do `.github`, e quando os repositórios da instalação mudam. Atualize a página de setup para ver o novo estado. Quando o arquivo existe, a etapa mostra **Editar no GitHub**, que abre o `standcast.yml` no GitHub, mesmo com o arquivo inválido.
+O Standcast recarrega o arquivo a cada push na branch padrão do `.github-private` ou do `.github`, e quando os repositórios da instalação mudam. Atualize a página de setup para ver o novo estado. Com o arquivo válido, a etapa mostra **Feito** e o próximo passo aparece. Quando o arquivo existe, a etapa mostra **Editar no GitHub**, que abre o `standcast.yml` no GitHub, mesmo com o arquivo inválido.
 
-## 5. Conecte o Linear (opcional)
+## 4. Conecte o Linear (opcional)
 
-Pule este passo se os seus times não usam o Linear. Um admin clica em **Conectar o Linear** na etapa do Linear da página de setup e aprova o app no workspace do Linear. A etapa passa a mostrar `Conectado ao workspace <workspace>.` e um botão **Reconectar o Linear**.
+Este passo só é listado em **Primeiros passos** quando algum time usa `tracker.provider: linear`. Pule-o se os seus times não usam o Linear. Um admin clica em **Conectar o Linear** na etapa do Linear da página de setup e aprova o app no workspace do Linear. A etapa passa a mostrar `Conectado ao workspace <workspace>.` e um botão **Reconectar o Linear**.
 
 - A conexão é só leitura (escopo `read`) e o app age como ele mesmo, não como o admin. Há um workspace do Linear por instalação. Os tokens são criptografados e renovados automaticamente.
 - Só um admin pode conectar ou reconectar o Linear. Enquanto o Linear não está conectado, ou parou de funcionar, os outros membros veem "Só um admin pode conectar ou reconectar o Linear."
@@ -93,6 +93,10 @@ Pule este passo se os seus times não usam o Linear. Um admin clica em **Conecta
 - A página avisa "Este time usa o Linear, mas o Linear ainda não está conectado a esta instalação." quando um time tem `tracker.provider: linear` e o Linear não está conectado. Para `tracker.provider: jira`, mostra "A integração com o Jira ainda não está disponível."
 
 Depois, defina o tracker de cada time no `standcast.yml`. Veja [`tracker`](/pt-BR/admin/configuration#tracker) e [Mapeamento de identidades](/pt-BR/admin/configuration#mapeamento-de-identidades). O que o Standcast lê está em [Privacidade](/pt-BR/privacy#linear).
+
+## 5. Traga o seu time
+
+Este passo não entra na conta do selo. Ele leva ao [guia do membro](/pt-BR/members/getting-started) e tem um botão **Copiar link**, para você enviar o guia a todos. Para admins, **Abrir Pessoas e vínculos** também aparece e mostra quem já está vinculado. Veja os [Próximos passos](#proximos-passos) para o que cada membro faz.
 
 ## Estados da configuração
 

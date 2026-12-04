@@ -12,8 +12,10 @@ import { SectionHeader } from '../../shell/SectionHeader';
 import { Loading } from '../RouteStates';
 import { ApiKeys } from './ApiKeys';
 import { ConfigFile } from './ConfigFile';
-import { Connections, setupProgress } from './Connections';
+import { Connections } from './Connections';
 import { FailedDeliveries } from './FailedDeliveries';
+import { GetStarted } from './GetStarted';
+import { setupProgress } from './setup-steps';
 import { Webhooks } from './Webhooks';
 
 export function LoadError({ onRetry, header = true }: { onRetry: () => void; header?: boolean }) {
@@ -89,6 +91,7 @@ export function ConfiguracaoPage({
       </div>
       {tab === 'general' ? (
         <>
+          <GetStarted key={installationId} status={status} installationId={installationId} />
           <Connections status={status} />
           <ConfigFile status={status} />
           <FailedDeliveries status={status} />

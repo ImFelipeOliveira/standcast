@@ -14,6 +14,9 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 - With the plugin's MCP server running, `/daily` signs you in inside the conversation (GitHub link and code); with the CLI fallback, run `standcast login` first. `/daily` also lists the links you are missing (Slack, Google Chat, Linear), one line each, without blocking the daily. If Standcast cannot check your links, the daily goes on without that list. `standcast whoami` shows your links for each organization it could check.
 - Connecting Slack, or a valid `standcast.yml` while Slack is connected, now queues a background job that tries to link the existing members by their stored GitHub email, so people who signed in before usually no longer need to sign in again.
 - The reminder points to the first-time guide, and the People tab now says that Google Chat is linked by clicking **Link my account** under the digest or by mentioning the app in the team's space.
+- Setup page: a **Get started** checklist with five steps (install the GitHub App, connect Slack or Google Chat, create `standcast.yml`, connect Linear when a team uses it, bring your team). It marks the next step and shows its action, shows **Setup complete** when every step except **Bring your team** is done, and can be hidden in that browser. See [Install](/admin/install).
+- The `standcast.yml` template now has one team, in the chat you connected (Google Chat with your first linked space when Slack is not connected, otherwise Slack with `#daily`), with the time zone of your browser.
+- The "still being processed" page after an install checks again by itself every 3 seconds, up to 20 times, and goes to the setup page when the installation is ready.
 
 ### 0.21.0 — 2026-12-03
 
