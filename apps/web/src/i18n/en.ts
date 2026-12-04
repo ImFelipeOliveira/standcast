@@ -504,9 +504,9 @@ export const en: Record<MessageKey, string> = {
     'They are not mentioned in the digest and get no reminder. Their daily still works from the CLI and the plugin.',
   'people.option.self': 'Each person fixes it',
   'people.option.selfGoogleChat':
-    'After signing in to Standcast once, the person sends a direct message to the Standcast app in Google Chat. The link uses their primary GitHub email.',
+    "The person clicks Link my account under the team's digest in Google Chat, or mentions the Standcast app in the team's space. To get reminders, they also send the app a direct message once.",
   'people.option.selfSlack':
-    'Linking is automatic when the primary GitHub email matches the Slack email. The person can run standcast login to try again.',
+    'Linking is automatic when the primary GitHub email matches the Slack email. The person can ask Claude Code to sign in again, or run standcast login, to try again.',
   'people.option.admin': 'An admin maps it',
   'people.option.adminGoogleChat':
     'Set members.<login>.google_chat (users/…) in standcast.yml when the GitHub email differs from the Google email.',

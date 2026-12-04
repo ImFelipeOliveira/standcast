@@ -25,6 +25,13 @@ afterEach(async () => {
   for (const server of servers.splice(0)) server.stop(true);
 });
 
+const MY_LINKS = {
+  login: 'alice',
+  teams: ['backend'],
+  email: null,
+  chat: [{ provider: 'slack', status: 'linked', source: 'identity' }],
+  tracker: [],
+};
 const DRAFT = {
   org: 'acme',
   date: '2026-10-28',
@@ -116,11 +123,15 @@ function fakeApi(overrides: Record<string, unknown> = {}) {
         confirmation: req.headers.get('x-standcast-confirmation'),
         body: await req.text(),
       });
-      if (url.pathname in overrides) return Response.json(overrides[url.pathname]);
+      if (url.pathname in overrides) {
+        const override = overrides[url.pathname];
+        return override instanceof Response ? override : Response.json(override);
+      }
       if (url.pathname === '/v1/today') {
         return Response.json({ org: 'acme', date: '2026-10-29', teams: ['backend'] });
       }
       if (url.pathname === '/v1/draft') return Response.json(DRAFT);
+      if (url.pathname === '/v1/me/links') return Response.json(MY_LINKS);
       if (url.pathname === `/v1/suggestions/${SUGGESTION_ID}/decision`) {
         return new Response(null, { status: 204 });
       }
@@ -233,6 +244,8 @@ const TOOLS = [
   'standcast_list_blockers',
   'standcast_list_dailies',
   'standcast_list_teams',
+  'standcast_login_finish',
+  'standcast_login_start',
   'standcast_submit_daily',
   'standcast_whoami',
 ];
@@ -277,6 +290,8 @@ describe('mcp server', () => {
       'standcast_decide_suggestion',
       'standcast_away_mark',
       'standcast_away_cancel',
+      'standcast_login_start',
+      'standcast_login_finish',
     ];
     for (const tool of tools.filter((t) => !writes.includes(t.name))) {
       expect(tool.annotations).toMatchObject({
@@ -319,7 +334,11 @@ describe('mcp server', () => {
     const { client } = await loggedIn();
     const result = await client.callTool({ name: 'standcast_whoami', arguments: {} });
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual({ login: 'alice', orgs: ORGS });
+    expect(result.structuredContent).toEqual({
+      login: 'alice',
+      orgs: ORGS,
+      links: ORGS.map((o) => ({ org: o.login, links: MY_LINKS })),
+    });
   });
 
   test('draft passthrough', async () => {
@@ -577,6 +596,26 @@ describe('mcp server', () => {
     });
     expect(chosen.isError).toBeFalsy();
     expect(api.seen.map((s) => s.path)).toEqual(['/v1/draft?org=beta']);
+  });
+
+  test('a rejected session is not_logged_in so the sign-in can start', async () => {
+    const rejected = Response.json(
+      { error: { code: 'unauthorized', message: 'missing or invalid session' } },
+      { status: 401 },
+    );
+    const { client } = await loggedIn(ORGS, undefined, { '/v1/draft': rejected });
+    const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('not_logged_in');
+  });
+
+  test('an account with no organization is no_organization in any language', async () => {
+    const { client, api } = await loggedIn([], undefined, {}, { STANDCAST_LANG: 'pt-BR' });
+    const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('no_organization');
+    expect(text(result)).toContain('Nenhuma organização');
+    expect(api.seen).toEqual([]);
   });
 
   test('submit requires confirmation', async () => {

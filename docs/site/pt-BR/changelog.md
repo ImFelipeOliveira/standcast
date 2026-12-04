@@ -10,6 +10,10 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Quem entra começa em dois passos: instalar o plugin e rodar `/daily`. Com o Node.js instalado, o plugin do Claude Code inicia o servidor MCP com uma `standcast` instalada de versão pelo menos igual à do plugin, ou com o `npx`, então não há CLI para instalar nem reinício. Sem o Node.js, a `/daily` usa a CLI.
+- Com o servidor MCP do plugin rodando, a `/daily` faz você entrar pela própria conversa (link do GitHub e código); no modo CLI, rode `standcast login` antes. A `/daily` também lista os vínculos que faltam (Slack, Google Chat, Linear), uma linha para cada, sem travar a daily. Se o Standcast não conseguir consultar os seus vínculos, a daily segue sem essa lista. O `standcast whoami` mostra os seus vínculos de cada organização que ele conseguiu consultar.
+- Conectar o Slack, ou um `standcast.yml` válido com o Slack conectado, agora coloca na fila um job em segundo plano que tenta vincular os membros existentes pelo e-mail do GitHub guardado, então quem já tinha entrado normalmente não precisa entrar de novo.
+- O lembrete aponta para o guia da primeira vez, e a aba Pessoas agora diz que o Google Chat é vinculado clicando em **Vincular minha conta** embaixo do consolidado ou mencionando o app no espaço do time.
 - Google Chat: mencionar o app do Standcast num espaço não vinculado a uma organização publica um código de vínculo novo, então não precisa remover e adicionar o app de novo. A mensagem agora traz um link além do código.
 - Google Chat: o link dessa mensagem abre a página de setup com o código preenchido, e pergunta em qual organização o espaço deve entrar quando você é admin de várias. A página avisa para vincular só um espaço seu.
 - Editor do standcast.yml: o espaço de chat de um time é um seletor com os seus espaços vinculados, com **Outro nome de espaço…** para digitar outro nome.

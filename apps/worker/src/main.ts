@@ -28,6 +28,7 @@ import {
   createTextModelFor,
   createTrackerFor,
   DELIVER_WEBHOOK_JOB,
+  LINK_CHAT_IDENTITIES_JOB,
   LINK_TRACKER_IDENTITIES_JOB,
   LINK_TRACKER_IDENTITY_JOB,
   LOAD_CONFIG_JOB,
@@ -50,6 +51,7 @@ import { sendEmail } from '@standcast/resend';
 import { chatFactories } from './chat-factories';
 import { parseEnv } from './env';
 import { deliverWebhookJob, requeueWebhooksJob } from './jobs/deliver-webhook';
+import { linkChatIdentitiesJob } from './jobs/link-chat-identities';
 import { linkTrackerIdentitiesJob } from './jobs/link-tracker-identities';
 import { linkTrackerIdentityJob } from './jobs/link-tracker-identity';
 import { loadConfigJob } from './jobs/load-config';
@@ -161,6 +163,7 @@ await queue.work(SCAN_MEMBER_SIGNALS_JOB, scanMemberSignalsJob(deps), stately);
 await queue.work(RESOLVE_CHECK_SUITE_JOB, resolveCheckSuiteJob(deps), plain);
 await queue.work(VALIDATE_CONFIG_JOB, validateConfigJob(deps), keyed);
 await queue.work(LOAD_CONFIG_JOB, loadConfigJob(deps), stately);
+await queue.work(LINK_CHAT_IDENTITIES_JOB, linkChatIdentitiesJob(deps), stately);
 await queue.work(LINK_TRACKER_IDENTITIES_JOB, linkTrackerIdentitiesJob(deps), stately);
 await queue.work(LINK_TRACKER_IDENTITY_JOB, linkTrackerIdentityJob(deps), stately);
 await queue.work(DELIVER_WEBHOOK_JOB, deliverWebhookJob(deps), plain);

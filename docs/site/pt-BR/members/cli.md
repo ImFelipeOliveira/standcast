@@ -4,7 +4,7 @@
 standcast <comando> [opções]
 ```
 
-Os comandos imprimem o resultado em JSON na saída padrão e as mensagens na saída de erro, para scripts e agentes conseguirem ler. Para instalar a CLI, veja [Escreva sua primeira daily](/pt-BR/members/getting-started#_1-instale-a-cli).
+Os comandos imprimem o resultado em JSON na saída padrão e as mensagens na saída de erro, para scripts e agentes conseguirem ler. Para instalar a CLI, veja [Sem Node.js ou em outros clientes MCP](/pt-BR/members/getting-started#sem-nodejs-ou-em-outros-clientes-mcp).
 
 ## Comandos
 
@@ -16,7 +16,7 @@ Entra com o GitHub pelo device flow. A CLI mostra uma URL e um código, abre o n
 standcast login
 ```
 
-Entrar também liga o seu usuário do Slack para as menções no consolidado. Rode de novo quando entrar numa organização nova, quando o app for instalado em outra organização, ou quando o admin conectar o Slack ou mudar o seu mapeamento de identidade. No Google Chat, o vínculo é feito pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, não ao entrar.
+Entrar também liga o seu usuário do Slack para as menções no consolidado. Rode de novo (no Claude Code, peça para entrar de novo) quando entrar numa organização nova, quando o app for instalado em outra organização, ou quando o admin mudar o seu mapeamento de identidade. Você não precisa entrar de novo quando o admin conecta o Slack: o Standcast vincula quem já entrou. No Google Chat, o vínculo é feito pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, não ao entrar.
 
 ### `standcast logout`
 
@@ -24,7 +24,7 @@ Revoga a sessão no servidor e apaga o arquivo local de credenciais. Ele mostra 
 
 ### `standcast whoami`
 
-Mostra o seu login e as suas organizações a partir das credenciais guardadas, sem chamar a API.
+Mostra o seu login e as suas organizações a partir das credenciais guardadas, mais `links`: os seus vínculos (Slack, Google Chat, Linear) em cada organização. `links` fica de fora quando a API não responde.
 
 ```json
 {"login":"alice","orgs":[{"installationId":12345678,"login":"acme"}]}

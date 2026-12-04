@@ -4,7 +4,7 @@
 standcast <command> [options]
 ```
 
-Commands print their result as JSON on standard output and messages on standard error, so scripts and agents can read them. To install the CLI, see [Write your first daily](/members/getting-started#_1-install-the-cli).
+Commands print their result as JSON on standard output and messages on standard error, so scripts and agents can read them. To install the CLI, see [Without Node.js or in other MCP clients](/members/getting-started#without-nodejs-or-in-other-mcp-clients).
 
 ## Commands
 
@@ -16,7 +16,7 @@ Signs in with GitHub using the device flow. The CLI shows a URL and a code, open
 standcast login
 ```
 
-Signing in also links your Slack user for mentions in the digest. Run it again when you join a new organization, when the app is installed in a new one, or when your admin connects Slack or changes your identity mapping. Google Chat users are linked from the team's space, with **Link my account** or a mention of the app, not by signing in.
+Signing in also links your Slack user for mentions in the digest. Run it again (in Claude Code, ask to sign in again) when you join a new organization, when the app is installed in a new one, or when your admin changes your identity mapping. You do not need to sign in again when your admin connects Slack: Standcast links the people who already signed in. Google Chat users are linked from the team's space, with **Link my account** or a mention of the app, not by signing in.
 
 ### `standcast logout`
 
@@ -24,7 +24,7 @@ Revokes the session on the server and deletes the local credentials file. It pri
 
 ### `standcast whoami`
 
-Prints your login and organizations from the saved credentials, without calling the API.
+Prints your login and organizations from the saved credentials, plus `links`: your links (Slack, Google Chat, Linear) in each organization. `links` is left out when the API does not answer.
 
 ```json
 {"login":"alice","orgs":[{"installationId":12345678,"login":"acme"}]}

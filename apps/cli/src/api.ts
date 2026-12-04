@@ -29,6 +29,8 @@ export type Org = { installationId: number; login: string };
 export type Meta = { githubClientId: string; supportEmail: string };
 export type Session = { token: string; login: string; orgs: Org[] };
 
+const LINKS_TIMEOUT_MS = 8000;
+
 async function request<T>(
   apiUrl: string,
   path: string,
@@ -37,6 +39,7 @@ async function request<T>(
     token?: string;
     body?: unknown;
     headers?: Record<string, string>;
+    timeoutMs?: number;
   } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
@@ -47,6 +50,7 @@ async function request<T>(
     response = await fetch(`${apiUrl.replace(/\/+$/, '')}${path}`, {
       method: options.method ?? 'GET',
       redirect: 'error',
+      signal: options.timeoutMs === undefined ? undefined : AbortSignal.timeout(options.timeoutMs),
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
@@ -72,6 +76,27 @@ export const createSession = (apiUrl: string, githubToken: string) =>
 
 export const getDraft = (apiUrl: string, token: string, org: string) =>
   request<unknown>(apiUrl, `/v1/draft?org=${encodeURIComponent(org)}`, { token });
+
+export type MyLinks = {
+  login: string;
+  teams: string[];
+  email: string | null;
+  chat: { provider: string; status: string; source: string | null }[];
+  tracker: { provider: string; status: string; source: string | null }[];
+};
+
+export const getMyLinks = async (apiUrl: string, token: string, org: string) => {
+  const links = await request<MyLinks | null>(
+    apiUrl,
+    `/v1/me/links?org=${encodeURIComponent(org)}`,
+    {
+      token,
+      timeoutMs: LINKS_TIMEOUT_MS,
+    },
+  );
+  if (!links) throw new NetworkError(apiUrl);
+  return links;
+};
 
 export const postDaily = (
   apiUrl: string,
