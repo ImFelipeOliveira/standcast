@@ -108,7 +108,7 @@ describe('GetStarted', () => {
     );
     expect(chat).not.toContain('/connect/slack');
     expect(chat).toContain('href="#setup-google-chat"');
-    expect(chat).toContain('Paste it in the Google Chat card below.');
+    expect(chat).toContain('paste the code in the Google Chat card below.');
   });
 
   test('a Slack team not yet connected shows Connect Slack and no Google Chat link', () => {

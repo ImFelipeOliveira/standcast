@@ -54,7 +54,7 @@ Each team posts to Slack or Google Chat, set per team in `standcast.yml`. Connec
 
 **Slack.** An admin clicks **Connect Slack** and approves the app in the Slack workspace. The Slack card then shows the **Connected** badge and "Connected to" the workspace name, and a **Reconnect Slack** button to connect again. Other members see the connection read-only. While Slack is not connected yet, they see "Only an admin can connect or reconnect Slack." See [Slack](/admin/slack) for the permissions and for private channels.
 
-**Google Chat.** Add the Standcast app to the Google Chat space; it posts a link code. An admin pastes the code in the Google Chat card of the [web app](/admin/web-app), and clicks **Link space**. Then each person clicks **Link my account** under the team digest, or mentions the app in the space, to link their Google Chat user. See [Google Chat](/admin/google-chat).
+**Google Chat.** Add the Standcast app to the Google Chat space; it posts a link and a code. An admin opens the link, or pastes the code in the Google Chat card of the [web app](/admin/web-app), and clicks **Link space**. Then each person clicks **Link my account** under the team digest, or mentions the app in the space, to link their Google Chat user. See [Google Chat](/admin/google-chat).
 
 ## 3. Create `standcast.yml`
 

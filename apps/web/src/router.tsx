@@ -33,6 +33,7 @@ import { ConfiguracaoPage, LoadError } from './pages/configuracao/ConfiguracaoPa
 import { PeopleTab } from './pages/configuracao/PeopleTab';
 import { ReportsTab } from './pages/configuracao/ReportsTab';
 import { SettingsTabs } from './pages/configuracao/SettingsTabs';
+import { GoogleChatSpaceLink, spaceLinkTarget } from './pages/GoogleChatSpaceLink';
 import { HistoryPage, type HistorySearch } from './pages/history/HistoryPage';
 import { HojePage } from './pages/hoje/HojePage';
 import { NoInstallations } from './pages/NoInstallations';
@@ -260,6 +261,36 @@ const chatLinkRoute = createRoute({
   },
 });
 
+const spaceLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/link/google-chat-space',
+  validateSearch: (search: Record<string, unknown>): { code: string } => ({
+    code: typeof search.code === 'string' ? search.code : '',
+  }),
+  beforeLoad: async ({ context, search }) => {
+    const session = await context.queryClient.ensureQueryData(sessionQuery);
+    const target = spaceLinkTarget(session.installations, search.code);
+    if (target.kind === 'redirect') throw redirect({ href: target.to, replace: true });
+  },
+  component: function GoogleChatSpaceLinkRoute() {
+    const { code } = spaceLinkRoute.useSearch();
+    const installations = useSession().data?.installations ?? [];
+    const page = <GoogleChatSpaceLink code={code} installations={installations} />;
+    const first = installations[0];
+    if (first) return <AppShell installationId={first.id}>{page}</AppShell>;
+    if (code) return page;
+    return (
+      <main className="mx-auto box-border flex min-h-screen max-w-xl flex-col gap-6 px-4 py-10 text-sm leading-normal">
+        <div className="flex items-center gap-2.5">
+          <Logo />
+          <ThemeToggle />
+        </div>
+        {page}
+      </main>
+    );
+  },
+});
+
 const orgAccountRoute = createRoute({
   getParentRoute: () => orgRoute,
   path: 'account',
@@ -372,18 +403,25 @@ const historicoRoute = createRoute({
 const configuracaoRoute = createRoute({
   getParentRoute: () => orgRoute,
   path: 'settings',
-  validateSearch: (search: Record<string, unknown>): { connected?: 'slack' | 'linear' } =>
-    search.connected === 'slack' || search.connected === 'linear'
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { connected?: 'slack' | 'linear'; link_code?: string } => ({
+    ...(search.connected === 'slack' || search.connected === 'linear'
       ? { connected: search.connected }
-      : {},
+      : {}),
+    ...(typeof search.link_code === 'string' && search.link_code.length > 0
+      ? { link_code: search.link_code }
+      : {}),
+  }),
   component: function Configuracao() {
     const { installationId } = orgRoute.useParams();
-    const { connected } = configuracaoRoute.useSearch();
+    const { connected, link_code: linkCode } = configuracaoRoute.useSearch();
     return (
       <ConfiguracaoPage
         key={installationId}
         installationId={installationId}
         connected={connected}
+        linkCode={linkCode}
         tabs={<SettingsTabs installationId={installationId} current="general" />}
       />
     );
@@ -432,6 +470,7 @@ const settingsConfigRoute = createRoute({
         {status ? (
           <ConfigEditor
             installationId={installationId}
+            spaces={status.googleChat.spaces}
             editUrl={
               status.configRepo.exists
                 ? configEditUrl(
@@ -528,6 +567,7 @@ export const routeTree = rootRoute.addChildren([
   signedOutRoute,
   accountRoute,
   chatLinkRoute,
+  spaceLinkRoute,
   orgRoute.addChildren([
     orgIndexRoute,
     orgAccountRoute,

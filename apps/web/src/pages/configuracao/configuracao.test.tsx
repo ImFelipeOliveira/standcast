@@ -120,10 +120,16 @@ function renderPage(
   context: OrgContext = memberContext,
   connected?: 'slack' | 'linear',
   tab: 'general' | 'api' = 'general',
+  linkCode?: string,
 ): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={seeded(status, context)}>
-      <ConfiguracaoPage installationId={status.installationId} connected={connected} tab={tab} />
+      <ConfiguracaoPage
+        installationId={status.installationId}
+        connected={connected}
+        tab={tab}
+        linkCode={linkCode}
+      />
     </QueryClientProvider>,
   );
 }
@@ -620,7 +626,7 @@ describe('configuração', () => {
     expect(admin.match(/>Desvincular</g)?.length).toBe(2);
     expect(admin).toContain('Código de vínculo');
     expect(admin).toContain(
-      'Adicione o app do Standcast a um espaço do Google Chat; ele publica um código. Cole o código aqui.',
+      'Adicione o app do Standcast a um espaço do Google Chat; ele publica um link e um código. Abra o link ou cole o código aqui. Se o código expirou, mencione o app no espaço para receber outro.',
     );
     expect(admin).toContain('Vincular espaço');
     expect(admin).not.toContain('Só um admin');
@@ -639,6 +645,24 @@ describe('configuração', () => {
     expect(empty).toContain('Nenhum espaço vinculado ainda.');
     expect(empty).toContain('Opcional');
     expect(empty).toContain('<form');
+  });
+
+  test('prefills the link code input', () => {
+    const html = googleChatCard(
+      renderPage(
+        adminStatus({ googleChat: { available: true, spaces: [] } }),
+        adminContext,
+        undefined,
+        'general',
+        'ABC12345',
+      ),
+    );
+    expect(html).toContain('value="ABC12345"');
+    expect(html.includes('Este código veio de um link.')).toBe(true);
+    const typed = googleChatCard(
+      renderPage(adminStatus({ googleChat: { available: true, spaces: [] } }), adminContext),
+    );
+    expect(typed.includes('Este código veio de um link.')).toBe(false);
   });
 
   test('unavailable server shows the notice', () => {

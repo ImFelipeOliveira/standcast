@@ -39,11 +39,13 @@ export function ConfiguracaoPage({
   connected,
   tab = 'general',
   tabs,
+  linkCode,
 }: {
   installationId: number;
   connected?: 'slack' | 'linear';
   tab?: 'general' | 'api';
   tabs?: ReactNode;
+  linkCode?: string;
 }) {
   const t = useT();
   const lang = useLang();
@@ -92,7 +94,7 @@ export function ConfiguracaoPage({
       {tab === 'general' ? (
         <>
           <GetStarted key={installationId} status={status} installationId={installationId} />
-          <Connections status={status} />
+          <Connections status={status} linkCode={linkCode} />
           <ConfigFile status={status} />
           <FailedDeliveries status={status} />
         </>
