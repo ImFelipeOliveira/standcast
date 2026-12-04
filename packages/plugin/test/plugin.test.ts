@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const pluginRoot = join(import.meta.dir, '..');
@@ -31,9 +31,15 @@ describe('plugin manifests', () => {
     expect(plugin.author.name).toBe('Felipe Oliveira');
   });
 
-  test('mcp server declaration runs standcast mcp', () => {
+  test('mcp server declaration runs the launcher', () => {
     const mcp = readJson(join(pluginRoot, '.mcp.json'));
-    expect(mcp.mcpServers.standcast).toEqual({ command: 'standcast', args: ['mcp'] });
+    expect(mcp.mcpServers.standcast).toEqual({
+      command: 'node',
+      args: [`\${CLAUDE_PLUGIN_ROOT}/bin/standcast-mcp.js`],
+    });
+    const launcher = join(pluginRoot, 'bin', 'standcast-mcp.js');
+    expect(existsSync(launcher)).toBe(true);
+    expect(statSync(launcher).mode & 0o111).not.toBe(0);
   });
 
   test('marketplace.json lists the plugin by the same name', () => {
@@ -192,5 +198,30 @@ describe('daily skill', () => {
     expect(skill).toContain('standcast_decide_suggestion');
     expect(skill).toContain('standcast suggestion ignore');
     expect(skill).toContain("Never add a suggestion without the person's answer");
+  });
+
+  test('the daily skill signs in inside the conversation and lists missing links', () => {
+    expect(skill).toContain('standcast_login_start');
+    expect(skill).toContain('standcast_login_finish');
+    expect(skill).toContain(
+      'Standcast looks for you in Slack by your GitHub email ({email}). If your Slack email is different, ask an admin to link you under Settings → People.',
+    );
+    expect(skill).toContain(
+      "Click Link my account under your team's digest in Google Chat, or mention the Standcast app in your team's space. For reminders, also send the app a direct message once.",
+    );
+    expect(skill).toContain(
+      'Standcast looks for you in Linear by your GitHub email ({email}). If your Linear email is different, ask an admin to link you under Settings → People.',
+    );
+    expect(skill).toContain("to their team's digest");
+    expect(skill).not.toContain("posted to their team's Slack digest");
+    expect(skill).toContain('! npm install -g standcast');
+    expect(skill).toContain('! standcast login');
+    expect(skill).not.toContain('then `standcast login`');
+    expect(skill).toContain('`provider` (`slack` or `google-chat`)');
+    expect(skill).toContain('`not_logged_in` or `no_organization`');
+    expect(skill).not.toContain('No organization with Standcast installed');
+    expect(skill).toContain('when the person asks to sign in again');
+    expect(skill).toContain('without calling `standcast_get_draft` again');
+    expect(skill).toContain('say the link lines from `links` the same way as in the MCP flow');
   });
 });
