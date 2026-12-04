@@ -91,7 +91,7 @@ export function ConfiguracaoPage({
       </div>
       {tab === 'general' ? (
         <>
-          <GetStarted status={status} installationId={installationId} />
+          <GetStarted key={installationId} status={status} installationId={installationId} />
           <Connections status={status} />
           <ConfigFile status={status} />
           <FailedDeliveries status={status} />

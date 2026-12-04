@@ -45,7 +45,7 @@ function LinkButton({
 function MemberGuide({ installationId, admin }: { installationId: number; admin: boolean }) {
   const t = useT();
   const lang = useLang();
-  const [copied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const url = `${DOCS_URL}${lang === 'pt-BR' ? '/pt-BR' : ''}/members/getting-started`;
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -58,14 +58,21 @@ function MemberGuide({ installationId, admin }: { installationId: number; admin:
       <Button
         type="button"
         variant="outline"
-        onClick={async () => setCopied(await copyText(navigator.clipboard, url))}
+        onClick={async () =>
+          setCopy((await copyText(navigator.clipboard, url)) ? 'copied' : 'failed')
+        }
       >
-        {copied ? t('setup.start.team.copied') : t('setup.start.team.copy')}
+        {copy === 'copied' ? t('setup.start.team.copied') : t('setup.start.team.copy')}
       </Button>
       {admin ? (
         <LinkButton href={`/orgs/${installationId}/settings/people`}>
           {t('setup.start.team.people')}
         </LinkButton>
+      ) : null}
+      {copy === 'failed' ? (
+        <p role="status" className="m-0 basis-full text-[13px] text-muted">
+          {t('setup.secret.copyFailed')}
+        </p>
       ) : null}
     </div>
   );
