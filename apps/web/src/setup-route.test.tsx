@@ -46,10 +46,23 @@ function stubWindow(): string[] {
   return navigated;
 }
 
-async function open(path: string, ids: number[]) {
+let setupStatus: 'ok' | 'pending' = 'pending';
+const originalFetch = globalThis.fetch;
+
+async function open(path: string, ids: number[], refreshedIds: number[] = ids) {
   const navigated = stubWindow();
   const queryClient = createQueryClient();
   queryClient.setQueryData(sessionQuery.queryKey, session(ids));
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/setup')) {
+      return setupStatus === 'ok'
+        ? Response.json({ steps: [] })
+        : Response.json({ error: 'installation_pending' }, { status: 409 });
+    }
+    if (url.includes('/v1/app/session')) return Response.json(session(refreshedIds));
+    return Response.json({});
+  }) as typeof fetch;
   const router = createAppRouter(queryClient, {
     history: createMemoryHistory({ initialEntries: [path] }),
     isServer: false,
@@ -71,6 +84,8 @@ describe('setup route', () => {
   beforeEach(() => applyLang('en'));
 
   afterEach(() => {
+    globalThis.fetch = originalFetch;
+    setupStatus = 'pending';
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
     else Reflect.deleteProperty(globalThis, 'window');
   });
@@ -103,5 +118,32 @@ describe('setup route', () => {
     expect(pt.navigated).toEqual([]);
     expect(pt.html).toContain('Esta instalação ainda está sendo processada');
     expect(pt.html).toContain('Atualizar a página');
+  });
+
+  test('after the resync a now-linked installation opens its settings', async () => {
+    setupStatus = 'ok';
+    const { router, navigated } = await open(
+      '/setup?installation_id=777&resynced=1',
+      [42],
+      [42, 777],
+    );
+    expect(navigated).toEqual([]);
+    expect(router.state.location.href).toBe('/orgs/777/settings');
+  });
+
+  test('a rejected setup status keeps the pending page', async () => {
+    const { html, router } = await open('/setup?installation_id=777&resynced=1', [42]);
+    expect(router.state.location.pathname).toBe('/setup');
+    expect(html).toContain('This installation is still being processed');
+  });
+
+  test('retry is clamped to 0..20', async () => {
+    const { router } = await open('/setup?installation_id=777&resynced=1', [42]);
+    const validate = router.routesById['/setup'].options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => { retry?: number };
+    expect(validate({ retry: 'abc' }).retry ?? 0).toBe(0);
+    expect(validate({ retry: '999' }).retry).toBe(20);
+    expect(validate({ retry: '3' }).retry).toBe(3);
   });
 });

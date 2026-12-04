@@ -21,7 +21,9 @@ export const LINK_TRACKER_BATCH = 200;
 export type LinkTrackerIdentitiesJob = { installationId: number; afterLogin?: string };
 export type LinkTrackerIdentityJob = { installationId: number; memberId: string };
 
-type LinkDeps = Pick<WorkerDeps, 'db' | 'encryptionKey' | 'linear' | 'now' | 'env'>;
+type LinkDeps = Pick<WorkerDeps, 'db' | 'encryptionKey' | 'linear' | 'now'> & {
+  env: Pick<Deps['env'], 'linearClientId' | 'linearClientSecret'>;
+};
 
 type StopReason = 'auth' | 'rate_limited' | 'workspace_changed';
 

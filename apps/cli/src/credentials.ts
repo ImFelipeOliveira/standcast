@@ -1,4 +1,6 @@
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { renameSync } from 'node:fs';
+import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 
@@ -28,14 +30,19 @@ export async function readCredentials(env: Env): Promise<Credentials | null> {
   }
 }
 
-export async function writeCredentials(env: Env, credentials: Credentials): Promise<void> {
+export async function writeCredentials(
+  env: Env,
+  credentials: Credentials,
+  signal?: AbortSignal,
+): Promise<void> {
   const path = credentialsPath(env);
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await chmod(dirname(path), 0o700);
-  const temp = `${path}.${process.pid}.tmp`;
+  const temp = `${path}.${process.pid}.${randomUUID()}.tmp`;
   try {
     await writeFile(temp, `${JSON.stringify(credentials)}\n`, { mode: 0o600 });
-    await rename(temp, path);
+    signal?.throwIfAborted();
+    renameSync(temp, path);
   } catch (error) {
     await rm(temp, { force: true });
     throw error;

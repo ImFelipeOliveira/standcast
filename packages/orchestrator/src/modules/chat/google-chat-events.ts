@@ -10,15 +10,18 @@ import {
 import {
   deleteGoogleChatConnectionIfUnused,
   deleteInstallationIdentities,
+  findGoogleChatIdentities,
   findMemberByIdentity,
   findMembersByEmail,
   getConnectionExternalId,
+  getInstallation,
   getLinkedGoogleChatSpaceInstallation,
   issueGoogleChatLinkCode,
   issueGoogleChatSignInToken,
   listGoogleChatSpaceConfigs,
   listMemberInstallations,
   type MemberRow,
+  operationalConfig,
   removeGoogleChatSpace,
   writeIdentityIfConnected,
 } from '@standcast/db';
@@ -86,7 +89,12 @@ async function issueLinkCode(
     expiresAt: new Date(deps.now().getTime() + LINK_CODE_TTL_MS),
     now: deps.now(),
   });
-  return reply(await spaceLanguage(deps, space.name), 'googleChat.linkCode', { code });
+  const language = await spaceLanguage(deps, space.name);
+  if (!deps.env.appUrl) return reply(language, 'googleChat.linkCodeNoUrl', { code });
+  return reply(language, 'googleChat.linkCode', {
+    code,
+    url: linkSpaceUrl(deps.env.appUrl, code),
+  });
 }
 
 async function removeSpace(deps: EventDeps, spaceName: string): Promise<null> {
@@ -125,6 +133,10 @@ export function signInLinkUrl(appUrl: string, token: string): string {
   return `${appUrl}/link/google-chat?token=${token}`;
 }
 
+export function linkSpaceUrl(appUrl: string, code: string): string {
+  return `${appUrl}/link/google-chat-space?code=${code}`;
+}
+
 async function membersWithEmail(
   deps: EventDeps,
   email: string,
@@ -158,7 +170,7 @@ async function offerSignInLink(
   });
   return {
     text: [
-      t(language, 'googleChat.notFound'),
+      t(language, 'googleChat.notFoundEmail', { email: input.chatEmail }),
       `${t(language, 'googleChat.signInLink')}:`,
       signInLinkUrl(deps.env.appUrl, token),
       t(language, 'googleChat.mapHint', { userId: input.chatUserId }),
@@ -214,6 +226,22 @@ async function linkFromSpace(
   return { ...(await linkIdentity(deps, space, user, language)), privateTo: user.name };
 }
 
+async function directMessageReply(
+  deps: EventDeps,
+  user: GoogleChatEvent['user'],
+): Promise<GoogleChatReply> {
+  const rows =
+    user && GOOGLE_CHAT_USER_ID.test(user.name)
+      ? await findGoogleChatIdentities(deps.db, user.name)
+      : [];
+  const [first] = rows;
+  if (!first) return reply('en', 'googleChat.dmNotLinked');
+  const config = operationalConfig(await getInstallation(deps.db, first.installationId));
+  return reply(config?.teams[0]?.language ?? 'en', 'googleChat.dmLinked', {
+    logins: [...new Set(rows.map((row) => `@${row.login}`))].join(', '),
+  });
+}
+
 function asksToLink(event: GoogleChatEvent): boolean {
   if (event.type === 'MESSAGE') return true;
   return event.type === 'CARD_CLICKED' && event.action === LINK_CHAT_ACCOUNT_ACTION;
@@ -228,9 +256,17 @@ export async function handleGoogleChatEvent(
   if (event.type === 'REMOVED_FROM_SPACE') return removeSpace(deps, space.name);
   if (isDirectMessage(space)) {
     if (event.type !== 'MESSAGE' && event.type !== 'ADDED_TO_SPACE') return null;
-    return reply('en', 'googleChat.useSpace');
+    return directMessageReply(deps, event.user);
   }
   if (event.type === 'ADDED_TO_SPACE') return issueLinkCode(deps, space);
+  if (
+    event.type === 'MESSAGE' &&
+    event.user &&
+    GOOGLE_CHAT_USER_ID.test(event.user.name) &&
+    !(await getLinkedGoogleChatSpaceInstallation(deps.db, space.name))
+  ) {
+    return issueLinkCode(deps, space);
+  }
   if (asksToLink(event)) return linkFromSpace(deps, space, event.user);
   return null;
 }

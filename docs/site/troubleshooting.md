@@ -8,7 +8,7 @@ Reminders go only to people who have not sent the daily, at most once per day, a
 
 ## `no_chat_identity`
 
-Standcast has no Slack user for you, so it cannot send you a reminder or a routed blocker. The failed delivery shows on the setup page. Sign in again with `standcast login` after Slack was connected, or ask your admin to add `members.<your-login>.slack` to `standcast.yml`. See [My name shows as @login](#my-name-shows-as-login).
+Standcast has no Slack user for you, so it cannot send you a reminder or a routed blocker. The failed delivery shows on the setup page. Standcast links everyone who already signed in when Slack is connected, by their GitHub email, so check that your Slack email matches it, or ask your admin to add `members.<your-login>.slack` to `standcast.yml`. See [My name shows as @login](#my-name-shows-as-login).
 
 On Google Chat, Standcast has no Google Chat user for you. Click **Link my account** under your team digest, or ask your admin to add `members.<your-login>.google_chat`. Linking does not open a direct message, so send the Standcast app a direct message to receive reminders. See [Google Chat does not link me](#google-chat-does-not-link-me).
 
@@ -25,10 +25,10 @@ A blocker was reported but there was nobody to send it to at all. This happens, 
 
 ## My name shows as @login
 
-The digest shows `@` and your GitHub login, as plain text, when Standcast does not know your Slack user. Your Slack user is linked when you sign in, so check:
+The digest shows `@` and your GitHub login, as plain text, when Standcast does not know your Slack user. Your Slack user is linked when you sign in, and for everyone who already signed in when an admin connects Slack. Check:
 
-1. **You signed in after Slack was connected.** Run `standcast login` again.
-2. **`standcast.yml` had a valid version when you signed in.** If it was missing or had never been valid, run `standcast login` again after it is fixed.
+1. **You signed in to Standcast.** People who signed in before Slack was connected are linked when it is connected, and you do not need to sign in again. If you never signed in, run `/daily` in Claude Code or `standcast login`.
+2. **`standcast.yml` had a valid version.** If it was missing or had never been valid, ask your admin to fix it. Connecting Slack again, or a valid `standcast.yml`, links everyone who already signed in.
 3. **Your emails match.** Standcast looks up your Slack user by the primary verified email of your GitHub account. If your Slack account uses another email, ask your admin to add `members.<your-login>.slack` with your Slack member id to `standcast.yml` (see [Identity mapping](/admin/configuration#identity-mapping)). The mapping is used from the next digest on.
 
 ## The setup page shows a notice about a GitHub team
@@ -39,8 +39,8 @@ The notice says that a GitHub team named in `standcast.yml` was not found, or is
 
 You link yourself in Google Chat from your team's space, by clicking **Link my account** under the team digest or mentioning the Standcast app there. A direct message to the app does not link. Check the app's answer, which only you see:
 
-1. **"No Standcast account in this organization uses this email"**: open the sign-in link in the answer, sign in with GitHub and confirm. It works even when your Google email is not on your GitHub account. If the link expired, click again. If you cannot sign in, ask your admin to add `members.<your-login>.google_chat` with your user id, such as `users/123456789`.
-2. **"none of your organizations has connected Google Chat"**: an admin must first link a space. See [Google Chat](/admin/google-chat#_2-link-the-space).
+1. **"No Standcast account in this organization uses the email you@company.com"**: open the sign-in link in the answer, sign in with GitHub and confirm. It works even when your Google email is not on your GitHub account. If the link expired, click again. If you cannot sign in, ask your admin to add `members.<your-login>.google_chat` with your user id, such as `users/123456789`.
+2. **"This space is not linked to an organization on Standcast yet. Ask an admin to link it, then click Link my account again."**: an admin must first link the space. See [Google Chat](/admin/google-chat#_2-link-the-space).
 3. **No answer at all**: the app may not be available in your Google Workspace yet. See [Availability](/admin/google-chat#availability).
 
 ## `no_dm_space`
@@ -49,7 +49,7 @@ You are linked to Google Chat, but you never opened a direct message with the St
 
 ## `space_not_linked`
 
-The team's `chat.channel` names a Google Chat space that is not linked to your organization. Nothing is posted. Add the Standcast app to the space and ask an admin to paste the code it posts in the Google Chat card. If the code says the space is linked to another organization, an admin there must unlink it first.
+The team's `chat.channel` names a Google Chat space that is not linked to your organization. Nothing is posted. Add the Standcast app to the space and ask an admin to open the link it posts, or paste its code in the Google Chat card. Mention the app in the space to get a new code. If the code says the space is linked to another organization, an admin there must unlink it first.
 
 ## How do I sign out of the setup page?
 
@@ -59,7 +59,7 @@ To end the web app in every browser at once (for example on a shared or lost com
 
 ## Slack stopped finding me
 
-When Slack answers `user_not_found` or `user_disabled` for a person, Standcast removes the stored Slack identity automatically, so it does not keep sending messages to the wrong place. Sign in again with `standcast login` to link your current Slack user.
+When Slack answers `user_not_found` or `user_disabled` for a person, Standcast removes the stored Slack identity automatically, so it does not keep sending messages to the wrong place. To link your current Slack user, ask Claude Code to sign in again (or run `/daily` and ask to sign in again), or run `standcast login` in the CLI.
 
 ## The setup page says the Linear connection stopped working
 
@@ -69,7 +69,7 @@ The setup page says that the connection to your Linear workspace "stopped workin
 
 1. **Linear is connected.** Check the setup page. If it says the connection to the workspace "stopped working", ask an admin to reconnect. The **Reconnect Linear** button is always there for admins, so its presence alone does not mean anything is wrong.
 2. **Your first team uses Linear.** Cards come from the tracker of your first team in `standcast.yml`, the first one that lists you. Check `tracker: { provider: linear, team: <KEY> }` on that team. The team key limits the cards to that Linear team.
-3. **You are linked to your Linear user.** Standcast uses `members.<your-login>.linear` (an email) or, without it, your primary verified GitHub email. If your Linear email is different, ask your admin to set `members.<your-login>.linear`. Links are made when you sign in after Linear is connected, so run `standcast login` again.
+3. **You are linked to your Linear user.** Standcast uses `members.<your-login>.linear` (an email) or, without it, your primary verified GitHub email. If your Linear email is different, ask your admin to set `members.<your-login>.linear`. Links are made when you sign in after Linear is connected, and `/daily` looks again on every draft, so the next `/daily` picks it up once your emails match.
 4. **The card moved in the window.** Only cards you own that moved to in progress, or were completed, since your last daily show up. Cards from another Linear workspace are never read.
 
 ## The digest did not arrive
@@ -88,7 +88,7 @@ You belong to more than one organization with Standcast. Pass `--org` to the CLI
 
 ## My organization is missing, or `org_not_found`
 
-Your saved session lists the organizations from when you signed in. If the app was installed in your organization after that, or you just joined it, run `standcast login` again. If it still fails, check that you are a member of the organization on GitHub.
+Your saved session lists the organizations from when you signed in. If the app was installed in your organization after that, or you just joined it, ask Claude Code to sign in again (or run `/daily` and ask to sign in again); with the CLI, run `standcast login` again. If it still fails, check that you are a member of the organization on GitHub.
 
 ## `org_not_configured`
 
@@ -100,7 +100,7 @@ You are not in any team of `standcast.yml`. Ask your admin to add your GitHub lo
 
 ## My token expired, or exit code 2
 
-The CLI session expired (after 90 days without use) or was revoked. Run:
+The session expired (after 90 days without use) or was revoked. In Claude Code with the plugin, run `/daily` again: it signs you in inside the conversation. In the terminal, run:
 
 ```bash
 standcast login

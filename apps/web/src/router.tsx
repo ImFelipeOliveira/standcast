@@ -20,6 +20,7 @@ import {
   configQuery,
   orgContextQuery,
   sessionQuery,
+  setupStatusQuery,
   useSession,
   useSetupStatus,
 } from './api/queries';
@@ -32,11 +33,12 @@ import { ConfiguracaoPage, LoadError } from './pages/configuracao/ConfiguracaoPa
 import { PeopleTab } from './pages/configuracao/PeopleTab';
 import { ReportsTab } from './pages/configuracao/ReportsTab';
 import { SettingsTabs } from './pages/configuracao/SettingsTabs';
+import { GoogleChatSpaceLink, spaceLinkTarget } from './pages/GoogleChatSpaceLink';
 import { HistoryPage, type HistorySearch } from './pages/history/HistoryPage';
 import { HojePage } from './pages/hoje/HojePage';
 import { NoInstallations } from './pages/NoInstallations';
 import { Loading, NotFound, RouteError } from './pages/RouteStates';
-import { SetupPending } from './pages/SetupPending';
+import { SETUP_MAX_RETRIES, SetupPending } from './pages/SetupPending';
 import { SignIn } from './pages/SignIn';
 import { AppShell } from './shell/AppShell';
 import { Logo } from './shell/Logo';
@@ -99,23 +101,39 @@ const setupRoute = createRoute({
   path: '/setup',
   validateSearch: (
     search: Record<string, unknown>,
-  ): { installation_id?: number; resynced?: '1' } => {
+  ): { installation_id?: number; resynced?: '1'; retry?: number } => {
     const id = parseInstallationId(search.installation_id);
     const resynced = search.resynced === '1' || search.resynced === 1 ? '1' : undefined;
+    const retry = Math.min(SETUP_MAX_RETRIES, Math.max(0, Math.trunc(Number(search.retry)) || 0));
     return {
       ...(id === null ? {} : { installation_id: id }),
       ...(resynced ? { resynced } : {}),
+      ...(retry > 0 ? { retry } : {}),
     };
   },
   beforeLoad: async ({ context, search }) => {
     if (search.installation_id === undefined) throw redirect({ to: '/', replace: true });
     const session = await context.queryClient.ensureQueryData(sessionQuery);
-    if (session.installations.some((installation) => installation.id === search.installation_id)) {
-      throw redirect({
+    const toSettings = () =>
+      redirect({
         to: '/orgs/$installationId/settings',
-        params: { installationId: search.installation_id },
+        params: { installationId: search.installation_id as number },
         replace: true,
       });
+    if (session.installations.some((installation) => installation.id === search.installation_id)) {
+      throw toSettings();
+    }
+    if (search.resynced === '1') {
+      const linked = await context.queryClient
+        .fetchQuery(setupStatusQuery(search.installation_id))
+        .then(
+          () => true,
+          () => false,
+        );
+      if (linked) {
+        await context.queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+        throw toSettings();
+      }
     }
     if (search.resynced !== '1') {
       throw redirect({
@@ -125,9 +143,9 @@ const setupRoute = createRoute({
     }
   },
   component: function SetupHold() {
-    const { installation_id: installationId } = setupRoute.useSearch();
+    const { installation_id: installationId, retry = 0 } = setupRoute.useSearch();
     if (installationId === undefined) return null;
-    return <SetupPending installationId={installationId} />;
+    return <SetupPending installationId={installationId} retry={retry} />;
   },
 });
 
@@ -231,6 +249,36 @@ const chatLinkRoute = createRoute({
     const first = useSession().data?.installations[0];
     const page = <ChatLinkPage key={token} token={token} />;
     if (first) return <AppShell installationId={first.id}>{page}</AppShell>;
+    return (
+      <main className="mx-auto box-border flex min-h-screen max-w-xl flex-col gap-6 px-4 py-10 text-sm leading-normal">
+        <div className="flex items-center gap-2.5">
+          <Logo />
+          <ThemeToggle />
+        </div>
+        {page}
+      </main>
+    );
+  },
+});
+
+const spaceLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/link/google-chat-space',
+  validateSearch: (search: Record<string, unknown>): { code: string } => ({
+    code: typeof search.code === 'string' ? search.code : '',
+  }),
+  beforeLoad: async ({ context, search }) => {
+    const session = await context.queryClient.ensureQueryData(sessionQuery);
+    const target = spaceLinkTarget(session.installations, search.code);
+    if (target.kind === 'redirect') throw redirect({ href: target.to, replace: true });
+  },
+  component: function GoogleChatSpaceLinkRoute() {
+    const { code } = spaceLinkRoute.useSearch();
+    const installations = useSession().data?.installations ?? [];
+    const page = <GoogleChatSpaceLink code={code} installations={installations} />;
+    const first = installations[0];
+    if (first) return <AppShell installationId={first.id}>{page}</AppShell>;
+    if (code) return page;
     return (
       <main className="mx-auto box-border flex min-h-screen max-w-xl flex-col gap-6 px-4 py-10 text-sm leading-normal">
         <div className="flex items-center gap-2.5">
@@ -355,18 +403,25 @@ const historicoRoute = createRoute({
 const configuracaoRoute = createRoute({
   getParentRoute: () => orgRoute,
   path: 'settings',
-  validateSearch: (search: Record<string, unknown>): { connected?: 'slack' | 'linear' } =>
-    search.connected === 'slack' || search.connected === 'linear'
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { connected?: 'slack' | 'linear'; link_code?: string } => ({
+    ...(search.connected === 'slack' || search.connected === 'linear'
       ? { connected: search.connected }
-      : {},
+      : {}),
+    ...(typeof search.link_code === 'string' && search.link_code.length > 0
+      ? { link_code: search.link_code }
+      : {}),
+  }),
   component: function Configuracao() {
     const { installationId } = orgRoute.useParams();
-    const { connected } = configuracaoRoute.useSearch();
+    const { connected, link_code: linkCode } = configuracaoRoute.useSearch();
     return (
       <ConfiguracaoPage
         key={installationId}
         installationId={installationId}
         connected={connected}
+        linkCode={linkCode}
         tabs={<SettingsTabs installationId={installationId} current="general" />}
       />
     );
@@ -415,6 +470,7 @@ const settingsConfigRoute = createRoute({
         {status ? (
           <ConfigEditor
             installationId={installationId}
+            spaces={status.googleChat.spaces}
             editUrl={
               status.configRepo.exists
                 ? configEditUrl(
@@ -511,6 +567,7 @@ export const routeTree = rootRoute.addChildren([
   signedOutRoute,
   accountRoute,
   chatLinkRoute,
+  spaceLinkRoute,
   orgRoute.addChildren([
     orgIndexRoute,
     orgAccountRoute,
