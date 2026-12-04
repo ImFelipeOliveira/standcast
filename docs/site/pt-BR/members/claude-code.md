@@ -1,18 +1,25 @@
 # Skill do Claude Code
 
-O plugin do Standcast para o Claude Code adiciona a skill `/daily` e registra o servidor MCP do Standcast para você.
+O plugin do Standcast para o Claude Code adiciona a skill `/daily` e registra o servidor MCP do Standcast para você. Ela faz você entrar pela própria conversa e avisa o que falta na sua conta.
 
 ## Instalar
 
-1. [Instale a CLI e entre](/pt-BR/members/getting-started). O plugin usa o binário `standcast` do seu `PATH`; ele não o instala.
-2. No Claude Code, adicione o marketplace e instale o plugin:
+Você precisa do [Node.js](https://nodejs.org) 18 ou mais novo. Não precisa instalar a CLI antes.
+
+No Claude Code, adicione o marketplace e instale o plugin:
 
 ```text
 /plugin marketplace add ImFelipeOliveira/standcast
 /plugin install standcast@standcast
 ```
 
-3. Reinicie o Claude Code para ele carregar a skill e o servidor MCP.
+Não há mais nada para instalar nem para reiniciar. O plugin inicia o servidor MCP com uma `standcast` já instalada na sua máquina, se a versão for pelo menos a do plugin, e senão roda `npx -y standcast@<versão do plugin> mcp` a partir da sua pasta pessoal. Na primeira vez o download da CLI pode levar um instante. Se o download estiver bloqueado (por exemplo por um proxy) ou o Node.js não estiver instalado, o servidor MCP não inicia e a `/daily` usa a CLI. Veja [Sem Node.js ou em outros clientes MCP](/pt-BR/members/getting-started#sem-nodejs-ou-em-outros-clientes-mcp).
+
+## Entrar e vínculos
+
+Na primeira vez, se você ainda não entrou ou a sua conta não tinha organização com o Standcast, a `/daily` mostra um link do GitHub e um código, e o navegador abre. Autorize o Standcast; a `/daily` espera você e segue. As credenciais ficam no mesmo lugar do `standcast login`.
+
+Depois a `/daily` lista os vínculos que faltam na sua conta (Slack, Google Chat, Linear), uma linha para cada, com o que fazer. Isso nunca trava a daily. Veja [Escreva sua primeira daily](/pt-BR/members/getting-started#_2-rode-daily).
 
 ## Usar
 
@@ -94,8 +101,8 @@ Claude:  Enviada para 2026-10-28. Ela é publicada no canal do backend.
 
 | Situação | O que a skill faz |
 | --- | --- |
-| O `standcast` não está instalado | Explica como instalar a CLI e para. |
-| Você não entrou, ou a sessão expirou | Pede para você rodar `standcast login` e para. |
+| O servidor MCP não inicia (sem Node.js, ou o download pelo `npx` está bloqueado) | Usa a CLI `standcast`. Se ela não estiver instalada, explica como instalar e para. |
+| Você não entrou, ou a sessão expirou | Mostra um link do GitHub e um código, espera você autorizar e segue. Com a CLI, pede para você rodar `standcast login` e para. |
 | Mais de uma organização | Pergunta qual e tenta de novo com ela. |
 | Uma sugestão já foi decidida | Avisa você e segue em frente. |
 | A daily é inválida | Mostra os problemas, corrige com você sem mudar o sentido e pede uma nova confirmação. |

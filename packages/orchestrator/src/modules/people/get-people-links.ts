@@ -1,4 +1,9 @@
-import { type ChatProvider, memberOverrides } from '@standcast/core';
+import {
+  type ChatProvider,
+  memberOverrides,
+  type ResolvedTeam,
+  type StandcastConfig,
+} from '@standcast/core';
 import {
   getInstallationMemberIds,
   listMemberIdentities,
@@ -36,6 +41,34 @@ function linearLink(override: boolean, identity: boolean): PersonTrackerLink {
   return { provider: 'linear', status: 'missing', source: null };
 }
 
+export function personLinks(
+  config: StandcastConfig,
+  teams: readonly ResolvedTeam[],
+  login: string,
+  hasIdentity: (provider: ChatProvider | 'linear') => boolean,
+): Omit<PersonLinks, 'cli'> {
+  const overrides = memberOverrides(config, login);
+  const inTeams = teams.filter((team) => team.memberLogins.includes(login));
+  const managed = teams.filter((team) => team.managerLogins.includes(login));
+  const related = [...new Set([...inTeams, ...managed])];
+  const providers = [...new Set(related.map((team) => team.chat.provider))].sort();
+  const linear = related.some((team) => team.tracker?.provider === 'linear');
+  return {
+    login,
+    teams: inTeams.map((team) => team.name).sort((a, b) => a.localeCompare(b)),
+    managerOf: managed.map((team) => team.name).sort((a, b) => a.localeCompare(b)),
+    chat: providers.map((provider) => {
+      if (overrides[CHAT_OVERRIDE[provider]]) {
+        return { provider, status: 'linked' as const, source: 'config' as const };
+      }
+      return hasIdentity(provider)
+        ? { provider, status: 'linked' as const, source: 'identity' as const }
+        : { provider, status: 'missing' as const, source: null };
+    }),
+    tracker: linear ? [linearLink(overrides.linear !== undefined, hasIdentity('linear'))] : [],
+  };
+}
+
 export async function getPeopleLinks(
   deps: Deps,
   isMember: MembershipCheck,
@@ -60,26 +93,10 @@ export async function getPeopleLinks(
   return {
     people: logins.map((login) => {
       const row = byLogin.get(login);
-      const overrides = memberOverrides(config, login);
-      const inTeams = teams.filter((team) => team.memberLogins.includes(login));
-      const managed = teams.filter((team) => team.managerLogins.includes(login));
-      const related = [...new Set([...inTeams, ...managed])];
-      const hasIdentity = (provider: string) => (row ? linked.has(`${row.id}:${provider}`) : false);
-      const providers = [...new Set(related.map((team) => team.chat.provider))].sort();
-      const linear = related.some((team) => team.tracker?.provider === 'linear');
       return {
-        login,
-        teams: inTeams.map((team) => team.name).sort((a, b) => a.localeCompare(b)),
-        managerOf: managed.map((team) => team.name).sort((a, b) => a.localeCompare(b)),
-        chat: providers.map((provider) => {
-          if (overrides[CHAT_OVERRIDE[provider]]) {
-            return { provider, status: 'linked' as const, source: 'config' as const };
-          }
-          return hasIdentity(provider)
-            ? { provider, status: 'linked' as const, source: 'identity' as const }
-            : { provider, status: 'missing' as const, source: null };
-        }),
-        tracker: linear ? [linearLink(overrides.linear !== undefined, hasIdentity('linear'))] : [],
+        ...personLinks(config, teams, login, (provider) =>
+          row ? linked.has(`${row.id}:${provider}`) : false,
+        ),
         cli: row ? cli.has(row.id) : false,
       };
     }),

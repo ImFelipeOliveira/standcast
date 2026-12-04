@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "standcast": {
-      "command": "standcast",
-      "args": ["mcp"]
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/standcast-mcp.js"]
     }
   }
 }

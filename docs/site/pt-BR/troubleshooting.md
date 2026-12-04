@@ -8,7 +8,7 @@ Os lembretes vão só para quem ainda não enviou a daily, no máximo uma vez po
 
 ## `no_chat_identity`
 
-O Standcast não conhece o seu usuário no Slack, então não consegue mandar um lembrete nem um impedimento encaminhado. A entrega com falha aparece na página de setup. Rode `standcast login` de novo depois que o Slack foi conectado, ou peça ao admin para adicionar `members.<seu-login>.slack` no `standcast.yml`. Veja [Meu nome aparece como @login](#meu-nome-aparece-como-login).
+O Standcast não conhece o seu usuário no Slack, então não consegue mandar um lembrete nem um impedimento encaminhado. A entrega com falha aparece na página de setup. O Standcast vincula quem já entrou quando o Slack é conectado, pelo e-mail do GitHub, então confira se o seu e-mail do Slack é o mesmo, ou peça ao admin para adicionar `members.<seu-login>.slack` no `standcast.yml`. Veja [Meu nome aparece como @login](#meu-nome-aparece-como-login).
 
 No Google Chat, o Standcast não conhece o seu usuário no Google Chat. Clique em **Vincular minha conta** embaixo do consolidado do time, ou peça ao admin para adicionar `members.<seu-login>.google_chat`. Vincular a conta não abre uma mensagem direta, então mande uma mensagem direta para o app do Standcast para receber lembretes. Veja [O Google Chat não me vincula](#o-google-chat-nao-me-vincula).
 
@@ -25,10 +25,10 @@ Um impedimento foi reportado, mas não havia ninguém para recebê-lo. Isso acon
 
 ## Meu nome aparece como @login
 
-O consolidado mostra `@` e o seu login do GitHub, em texto, quando o Standcast não conhece o seu usuário no Slack. O seu usuário do Slack é ligado quando você entra, então confira:
+O consolidado mostra `@` e o seu login do GitHub, em texto, quando o Standcast não conhece o seu usuário no Slack. O seu usuário do Slack é ligado quando você entra e, para quem já entrou, quando um admin conecta o Slack. Confira:
 
-1. **Você entrou depois que o Slack foi conectado.** Rode `standcast login` de novo.
-2. **O `standcast.yml` tinha uma versão válida quando você entrou.** Se não existia ou nunca tinha sido válido, rode `standcast login` de novo depois de corrigido.
+1. **Você entrou no Standcast.** Quem entrou antes de o Slack ser conectado é vinculado quando ele é conectado, e você não precisa entrar de novo. Se você nunca entrou, rode `/daily` no Claude Code ou `standcast login`.
+2. **O `standcast.yml` tinha uma versão válida.** Se não existia ou nunca tinha sido válido, peça ao admin para corrigir. Conectar o Slack de novo, ou um `standcast.yml` válido, vincula quem já entrou.
 3. **Os seus e-mails batem.** O Standcast busca o seu usuário do Slack pelo e-mail principal verificado da sua conta do GitHub. Se a sua conta do Slack usa outro e-mail, peça ao admin para adicionar `members.<seu-login>.slack` com o seu id de membro do Slack no `standcast.yml` (veja [Mapeamento de identidades](/pt-BR/admin/configuration#mapeamento-de-identidades)). O mapeamento vale a partir do próximo consolidado.
 
 ## A página de setup mostra um aviso sobre um time do GitHub
@@ -59,7 +59,7 @@ O `chat.channel` do time aponta para um espaço do Google Chat que não está vi
 
 ## O Slack parou de me encontrar
 
-Quando o Slack responde `user_not_found` ou `user_disabled` para uma pessoa, o Standcast remove a identidade do Slack guardada automaticamente, para não continuar enviando mensagens para o lugar errado. Entre de novo com `standcast login` para vincular o seu usuário atual do Slack.
+Quando o Slack responde `user_not_found` ou `user_disabled` para uma pessoa, o Standcast remove a identidade do Slack guardada automaticamente, para não continuar enviando mensagens para o lugar errado. Para vincular o seu usuário atual do Slack, peça ao Claude Code para entrar de novo (ou rode a `/daily` e peça para entrar de novo), ou rode `standcast login` na CLI.
 
 ## A página de setup diz que a conexão com o Linear parou de funcionar
 
@@ -69,7 +69,7 @@ A página de setup diz que a conexão com o seu workspace do Linear "parou de fu
 
 1. **O Linear está conectado.** Veja a página de setup. Se ela diz que a conexão com o workspace "parou de funcionar", peça a um admin para reconectar. O botão **Reconectar o Linear** aparece sempre para admins, então ele sozinho não quer dizer que há algo errado.
 2. **O seu primeiro time usa o Linear.** Os cards vêm do tracker do seu primeiro time no `standcast.yml`, o primeiro que lista você. Confira `tracker: { provider: linear, team: <CHAVE> }` nesse time. A chave do time limita os cards a esse time do Linear.
-3. **Você está ligado ao seu usuário no Linear.** O Standcast usa `members.<seu-login>.linear` (um e-mail) ou, sem ele, o seu e-mail principal verificado do GitHub. Se o seu e-mail no Linear é outro, peça ao admin para definir `members.<seu-login>.linear`. As ligações são feitas quando você entra depois que o Linear foi conectado, então rode `standcast login` de novo.
+3. **Você está ligado ao seu usuário no Linear.** O Standcast usa `members.<seu-login>.linear` (um e-mail) ou, sem ele, o seu e-mail principal verificado do GitHub. Se o seu e-mail no Linear é outro, peça ao admin para definir `members.<seu-login>.linear`. As ligações são feitas quando você entra depois que o Linear foi conectado, e a `/daily` procura de novo a cada rascunho, então a próxima `/daily` pega assim que os e-mails baterem.
 4. **O card mudou na janela.** Só aparecem os cards seus que foram para em andamento, ou foram concluídos, desde a sua última daily. Cards de outro workspace do Linear nunca são lidos.
 
 ## O consolidado não chegou
@@ -88,7 +88,7 @@ Você está em mais de uma organização com o Standcast. Passe `--org` para a C
 
 ## A minha organização não aparece, ou `org_not_found`
 
-A sua sessão guardada lista as organizações do momento em que você entrou. Se o app foi instalado na sua organização depois disso, ou se você acabou de entrar nela, rode `standcast login` de novo. Se continuar falhando, confira se você é membro da organização no GitHub.
+A sua sessão guardada lista as organizações do momento em que você entrou. Se o app foi instalado na sua organização depois disso, ou se você acabou de entrar nela, peça ao Claude Code para entrar de novo (ou rode a `/daily` e peça para entrar de novo); na CLI, rode `standcast login` de novo. Se continuar falhando, confira se você é membro da organização no GitHub.
 
 ## `org_not_configured`
 
@@ -100,7 +100,7 @@ Você não está em nenhum time do `standcast.yml`. Peça ao admin para adiciona
 
 ## Meu token expirou, ou código de saída 2
 
-A sessão da CLI expirou (depois de 90 dias sem uso) ou foi revogada. Rode:
+A sessão expirou (depois de 90 dias sem uso) ou foi revogada. No Claude Code com o plugin, rode a `/daily` de novo: ela faz você entrar pela própria conversa. No terminal, rode:
 
 ```bash
 standcast login

@@ -22,11 +22,14 @@ import {
   markAway,
   NetworkError,
   postDaily,
+  type Session as SignedInSession,
 } from '../api';
+import { canOpen, DeviceFlowError } from '../device-flow';
 import { type Draft, draftWithWork } from '../draft/with-sessions';
 import { type Ctx, EXIT, ExitError, type Io } from '../io';
 import { cliLanguage } from '../language';
-import { requireBoundCredentials, requireCredentials, resolveOrg } from '../session';
+import { linksPerOrg, requireBoundCredentials, requireCredentials, resolveOrg } from '../session';
+import { deviceMessage, finishSignIn, type StartedSignIn, startSignIn } from '../sign-in';
 
 const EXIT_CODES: Record<number, string> = {
   [EXIT.unauthenticated]: 'not_logged_in',
@@ -145,6 +148,33 @@ const draftOut = z.looseObject({
   untrusted,
 });
 
+const linksOut = z
+  .array(
+    z.object({
+      org: z.string(),
+      links: z.object({
+        login: z.string(),
+        teams: z.array(z.string()),
+        email: z.string().nullable(),
+        chat: z.array(
+          z.object({
+            provider: z.string(),
+            status: z.string(),
+            source: z.string().nullable(),
+          }),
+        ),
+        tracker: z.array(
+          z.object({
+            provider: z.string(),
+            status: z.string(),
+            source: z.string().nullable(),
+          }),
+        ),
+      }),
+    }),
+  )
+  .optional();
+
 class ToolError extends Error {
   constructor(
     readonly code: string,
@@ -161,9 +191,13 @@ function toolError(error: unknown): CallToolResult {
   });
   if (error instanceof ToolError) return failure(error.code, error.message);
   if (error instanceof ExitError) {
-    return failure(EXIT_CODES[error.exitCode] ?? 'cli_error', error.message);
+    return failure(error.code ?? EXIT_CODES[error.exitCode] ?? 'cli_error', error.message);
   }
-  if (error instanceof ApiError) return failure(error.code, error.message);
+  if (error instanceof ApiError) {
+    return error.status === 401
+      ? failure('not_logged_in', error.message)
+      : failure(error.code, error.message);
+  }
   if (error instanceof NetworkError) {
     return failure('network_error', `could not reach ${stripUnsafeChars(error.url)}`);
   }
@@ -303,7 +337,15 @@ async function session(io: Io, orgLogin?: string) {
   return { token: credentials.token, apiUrl, org: resolveOrg(ctx, credentials) };
 }
 
+const SIGN_IN_WAIT_MS = 50_000;
+
+type SignInOutcome = { session: SignedInSession } | { error: unknown };
+
 export function registerTools(server: McpServer, io: Io): void {
+  let pendingSignIn:
+    | { started: StartedSignIn; outcome: Promise<SignInOutcome>; abort: AbortController }
+    | undefined;
+
   server.registerTool(
     'standcast_whoami',
     {
@@ -313,6 +355,7 @@ export function registerTools(server: McpServer, io: Io): void {
       outputSchema: {
         login: z.string(),
         orgs: z.array(z.object({ installationId: z.number(), login: z.string() })),
+        links: linksOut,
       },
       annotations: {
         readOnlyHint: true,
@@ -323,8 +366,100 @@ export function registerTools(server: McpServer, io: Io): void {
     },
     () =>
       respond(async () => {
-        const { login, orgs } = await requireCredentials(toolCtx(io));
-        return { login, orgs };
+        const credentials = await requireCredentials(toolCtx(io));
+        const links = await linksPerOrg(credentials);
+        return { login: credentials.login, orgs: credentials.orgs, ...(links ? { links } : {}) };
+      }),
+  );
+
+  server.registerTool(
+    'standcast_login_start',
+    {
+      title: 'Start signing in',
+      description:
+        'Starts signing the person in to Standcast with GitHub and opens the browser when it can. Show the person the userCode and the verificationUri so they can authorize in the browser, then call standcast_login_finish. A new call replaces any sign-in in progress.',
+      inputSchema: {},
+      outputSchema: { verificationUri: z.string(), userCode: z.string(), expiresIn: z.number() },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    () =>
+      respond(async () => {
+        const ctx = toolCtx(io);
+        const started = await startSignIn(ctx);
+        const { code, override } = started;
+
+        pendingSignIn?.abort.abort();
+        const abort = new AbortController();
+        pendingSignIn = {
+          started,
+          abort,
+          outcome: finishSignIn(ctx, started, abort.signal).then(
+            (session) => ({ session }),
+            (error: unknown) => ({ error }),
+          ),
+        };
+        if (canOpen(code.verificationUri, override)) io.openBrowser(code.verificationUri);
+        return {
+          verificationUri: stripUnsafeChars(code.verificationUri),
+          userCode: stripUnsafeChars(code.userCode),
+          expiresIn: code.expiresIn,
+        };
+      }),
+  );
+
+  server.registerTool(
+    'standcast_login_finish',
+    {
+      title: 'Finish signing in',
+      description:
+        'Waits up to 50 seconds for the person to authorize the sign-in started by standcast_login_start. Returns signed_in with the login, organizations and links; pending when they have not authorized yet (call it again); expired or denied when the sign-in ended (call standcast_login_start again); none when no sign-in was started.',
+      inputSchema: {},
+      outputSchema: {
+        status: z.enum(['signed_in', 'pending', 'expired', 'denied', 'none']),
+        login: z.string().optional(),
+        orgs: z.array(z.object({ installationId: z.number(), login: z.string() })).optional(),
+        links: linksOut,
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    () =>
+      respond(async () => {
+        const flow = pendingSignIn;
+        if (!flow) return { status: 'none' };
+        const outcome = await Promise.race([
+          flow.outcome,
+          io.sleep(SIGN_IN_WAIT_MS).then(() => undefined),
+        ]);
+        if (!outcome) return { status: 'pending' };
+        if (pendingSignIn === flow) pendingSignIn = undefined;
+        if ('error' in outcome) {
+          const { error } = outcome;
+          if (error instanceof ApiError && error.status === 401) {
+            throw new ToolError('sign_in_failed', error.message);
+          }
+          if (!(error instanceof DeviceFlowError)) throw error;
+          if (error.reason === 'expired_token') return { status: 'expired' };
+          if (error.reason === 'access_denied') return { status: 'denied' };
+          throw new ToolError('sign_in_failed', deviceMessage(toolCtx(io), error));
+        }
+        const { login, orgs } = outcome.session;
+        const links = await linksPerOrg({
+          apiUrl: flow.started.apiUrl,
+          token: outcome.session.token,
+          login,
+          orgs,
+        });
+        return { status: 'signed_in', login, orgs, ...(links ? { links } : {}) };
       }),
   );
 

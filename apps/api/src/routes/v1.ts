@@ -8,6 +8,7 @@ import {
   decideDraftSuggestion,
   endSession,
   getDraft,
+  getMyLinks,
   getToday,
   listAway,
   markAway,
@@ -36,6 +37,8 @@ import {
   DraftSchema,
   errorResponse,
   MetaSchema,
+  MY_LINKS_EXAMPLE,
+  MyLinksSchema,
   RATE_LIMITED,
   rateHeaders,
   SESSION_EXAMPLE,
@@ -170,6 +173,32 @@ const draft = createRoute({
       invalid_request: 'org is required',
       not_in_team: 'you are not in any team of this organization',
     }),
+    429: RATE_LIMITED,
+  },
+});
+
+const myLinks = createRoute({
+  method: 'get',
+  path: '/v1/me/links',
+  tags: ['Daily'],
+  summary: 'Get my own links',
+  description:
+    "Returns whether the person's chat and tracker accounts are linked in the organization. Any member can read their own links, including members in no team. `org` is required.\n\nRetorna se as contas de chat e de tracker da pessoa estão vinculadas na organização. Qualquer membro lê os próprios vínculos, inclusive quem não está em nenhum time. `org` é obrigatório.",
+  security: [{ session: [] }],
+  request: { query: orgQuery },
+  responses: {
+    200: {
+      description: "The person's links.",
+      headers: rateHeaders,
+      content: { 'application/json': { schema: MyLinksSchema, example: MY_LINKS_EXAMPLE } },
+    },
+    401: UNAUTHORIZED,
+    403: errorResponse('The person has no access to the organization.', {
+      forbidden: 'not a member of this organization',
+    }),
+    404: ORG_ERRORS[404],
+    409: ORG_ERRORS[409],
+    422: errorResponse('The request is not valid.', { invalid_request: 'org is required' }),
     429: RATE_LIMITED,
   },
 });
@@ -454,6 +483,7 @@ export function v1Routes(deps: Deps, options: V1Options): OpenAPIHono<Env> {
   for (const path of [
     '/v1/sessions/current',
     '/v1/draft',
+    '/v1/me/links',
     '/v1/today',
     '/v1/dailies',
     '/v1/suggestions/*',
@@ -489,6 +519,13 @@ export function v1Routes(deps: Deps, options: V1Options): OpenAPIHono<Env> {
     draft,
     async (c) =>
       c.json(await getDraft(deps, isMember, c.get('member'), c.req.valid('query').org), 200),
+    requireOrg,
+  );
+
+  app.openapi(
+    myLinks,
+    async (c) =>
+      c.json(await getMyLinks(deps, isMember, c.get('member'), c.req.valid('query').org), 200),
     requireOrg,
   );
 
