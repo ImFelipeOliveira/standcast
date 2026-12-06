@@ -21,7 +21,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 - Setup page: a **Get started** checklist with five steps (install the GitHub App, connect Slack or Google Chat, create `standcast.yml`, connect Linear when a team uses it, bring your team). It marks the next step and shows its action, shows **Setup complete** when every step except **Bring your team** is done, and can be hidden in that browser. See [Install](/admin/install).
 - The `standcast.yml` template now has one team, in the chat you connected (Google Chat with your first linked space when Slack is not connected, otherwise Slack with `#daily`), with the time zone of your browser.
 - The "still being processed" page after an install checks again by itself every 3 seconds, up to 20 times, and goes to the setup page when the installation is ready.
-- A blocker link on `www.github.com` or `www.linear.app` now matches the same link on `github.com` or `linear.app` when Standcast decides whether that blocker was already routed.
+- A blocker link on `www.github.com` or `www.linear.app` now matches the same link on `github.com` or `linear.app` when Standcast decides whether that blocker was already routed. A blocker already saved from a `www.` link starts its age over on the next daily, and it can receive the stale alert again.
 
 ### 0.21.0 — 2026-12-03
 
