@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.22.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.21.0...standcast-v0.22.0) (2026-12-10)
+
+
+### Features
+
+* **google-chat:** linking without hand-offs (WIP) ([#265](https://github.com/ImFelipeOliveira/standcast/issues/265)) ([28adf92](https://github.com/ImFelipeOliveira/standcast/commit/28adf9274ba4a0ae0afd7d0b16300ba52effc428))
+* member's first daily without help (plugin launcher, sign-in in the conversation, own links) ([#258](https://github.com/ImFelipeOliveira/standcast/issues/258)) ([2c88238](https://github.com/ImFelipeOliveira/standcast/commit/2c8823812c18052445a843ad160346915854e1b9))
+* **web:** Get started checklist, a template that works and a setup page that finishes ([#264](https://github.com/ImFelipeOliveira/standcast/issues/264)) ([8c9efae](https://github.com/ImFelipeOliveira/standcast/commit/8c9efae86b3198668f857f9d5bbd06ff32ee69a9))
+
+
+### Bug Fixes
+
+* **orchestrator:** do not store Slack overrides from the relink job ([b1807cf](https://github.com/ImFelipeOliveira/standcast/commit/b1807cf7135766f81457b7ecef11a4d7c3af8509))
+* **orchestrator:** keep the draft when the links lookup fails ([d29b29d](https://github.com/ImFelipeOliveira/standcast/commit/d29b29d34e1d25ee08ee93f1646b114c96651a4e))
+* **orchestrator:** retry the Slack relink job after a failed identity write ([d6de4ce](https://github.com/ImFelipeOliveira/standcast/commit/d6de4ce64d231c7eaf1b89a42bc92be8030537e3))
+* **plugin:** decide the npx retry after stderr closes ([be05800](https://github.com/ImFelipeOliveira/standcast/commit/be058007a2f6d70c66e683f30eaf65acc3ff582d))
+* **web:** keep the space name input while typing; clarify email refresh and the space picker ([aaba7b7](https://github.com/ImFelipeOliveira/standcast/commit/aaba7b7bebf0d4ff3bcef440978205607f9b1844))
+* **web:** say when copying the guide link fails; remount Get started per installation ([d469a77](https://github.com/ImFelipeOliveira/standcast/commit/d469a77a6f620010913adec22a23bb3f9139bbb7))
+
 ## [0.21.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.20.0...standcast-v0.21.0) (2026-12-03)
 
 
