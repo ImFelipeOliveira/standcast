@@ -4,7 +4,8 @@ import { type MessageKey, t } from '../src/i18n';
 const chatLinkKeys: MessageKey[] = [
   'googleChat.notFound',
   'googleChat.signInLink',
-  'googleChat.useSpace',
+  'googleChat.dmLinked',
+  'googleChat.dmNotLinked',
   'googleChat.replaced',
 ];
 

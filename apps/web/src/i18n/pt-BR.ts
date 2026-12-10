@@ -45,6 +45,9 @@ export const ptBR = {
   'account.signOutAll.confirm': 'Sair de todas',
   'account.signOutAll.failed':
     'Não foi possível encerrar as sessões agora. Tente de novo em instantes.',
+  'spaceLink.title': 'Em qual organização este espaço do Google Chat deve entrar?',
+  'spaceLink.incomplete':
+    'Este link está incompleto. Mencione o app Standcast no espaço para receber um novo.',
   'noInstallations.title': 'Instale o Standcast na sua organização',
   'noInstallations.body':
     'Você ainda não faz parte de nenhuma organização com o Standcast. Instale o app do GitHub na sua organização para começar.',
@@ -148,6 +151,7 @@ export const ptBR = {
   'setup.pending.body':
     'O GitHub ainda não terminou de avisar o Standcast sobre esta instalação. Atualize esta página em instantes.',
   'setup.pending.refresh': 'Atualizar a página',
+  'setup.pending.checking': 'Verificando de novo…',
   'setup.heading': 'Configuração',
   'setup.subtitle':
     'Conecte o Standcast às ferramentas do time e confira se tudo está funcionando.',
@@ -161,6 +165,34 @@ export const ptBR = {
   'setup.badge.needsAttention': 'Requer atenção',
   'setup.badge.unavailable': 'Indisponível',
   'setup.badge.todo': 'Pendente',
+  'setup.start.title': 'Primeiros passos',
+  'setup.start.complete': 'Configuração concluída',
+  'setup.start.hide': 'Ocultar',
+  'setup.start.badge.done': 'Feito',
+  'setup.start.badge.next': 'Próximo',
+  'setup.start.badge.todo': 'Pendente',
+  'setup.start.badge.error': 'Requer atenção',
+  'setup.start.github.title': 'Instale o GitHub App',
+  'setup.start.github.description':
+    'O Standcast lê pull requests e revisões dos seus repositórios.',
+  'setup.start.chat.title': 'Conecte o Slack ou o Google Chat',
+  'setup.start.chat.description': 'Lembretes e consolidados são postados no chat dos seus times.',
+  'setup.start.chat.google':
+    'No Google Chat, adicione o app do Standcast ao espaço do time; ele posta um link e um código. Abra o link, ou cole o código no card do Google Chat abaixo.',
+  'setup.start.chat.unavailable':
+    'O chat do standcast.yml não está disponível neste servidor. Peça a quem opera o Standcast para ativá-lo, ou troque o chat do time.',
+  'setup.start.chat.adminOnly': 'Um admin da sua organização faz isso.',
+  'setup.start.config.title': 'Crie o standcast.yml',
+  'setup.start.config.description':
+    'O Standcast lê os times do standcast.yml no repositório .github-private da sua organização, ou no .github se ele não existir. Prefira o .github-private: ele é privado, e os e-mails e ids de chat das pessoas não ficam públicos.',
+  'setup.start.config.review': 'Revisar o standcast.yml',
+  'setup.start.linear.title': 'Conecte o Linear',
+  'setup.start.linear.description': 'Times que usam o Linear levam os cards para a daily.',
+  'setup.start.team.title': 'Traga o seu time',
+  'setup.start.team.description': 'Envie o guia do membro para todos vincularem suas contas.',
+  'setup.start.team.copy': 'Copiar link',
+  'setup.start.team.copied': 'Copiado',
+  'setup.start.team.people': 'Abrir Pessoas e vínculos',
   'setup.github.title': 'GitHub App',
   'setup.github.installed': 'Instalado em {owner}',
   'setup.accessWarning': 'O Standcast continua usando a configuração atual.',
@@ -177,7 +209,9 @@ export const ptBR = {
     'Lembretes e consolidados são publicados em espaços do Google Chat.',
   'setup.googleChat.unavailable': 'O Google Chat não está disponível neste servidor.',
   'setup.googleChat.instructions':
-    'Adicione o app do Standcast a um espaço do Google Chat; ele publica um código. Cole o código aqui.',
+    'Adicione o app do Standcast a um espaço do Google Chat; ele publica um link e um código. Abra o link ou cole o código aqui. Se o código expirou, mencione o app no espaço para receber outro.',
+  'setup.googleChat.fromLink':
+    'Este código veio de um link. Só vincule o espaço se você ou alguém do seu time adicionou o app do Standcast a um espaço do Google Chat de vocês. Depois de vincular, confira o nome do espaço em Espaços vinculados e desvincule se não reconhecer.',
   'setup.googleChat.spaces': 'Espaços vinculados',
   'setup.googleChat.none': 'Nenhum espaço vinculado ainda.',
   'setup.googleChat.code': 'Código de vínculo',
@@ -225,7 +259,9 @@ export const ptBR = {
   'setup.config.instruction':
     'Crie o arquivo standcast.yml na raiz do repositório privado .github-private da organização, na branch padrão. O Standcast lê o .github-private primeiro e, sem ele, o .github.',
   'setup.config.templateHint':
-    'O modelo tem um time no Slack e um time no Google Chat. Mantenha o que você usa, ajuste o canal dele e apague o outro antes do commit.',
+    'Troque o canal pelo canal do seu time e adicione os logins do GitHub do time em members antes de fazer o commit.',
+  'setup.config.templateHintGoogleChat':
+    'Adicione os logins do GitHub do time em members antes de fazer o commit.',
   'setup.config.createFile': 'Criar standcast.yml com o modelo',
   'setup.config.createRepo': 'Criar o repositório {repo}',
   'setup.config.selectedRepositories':
@@ -257,7 +293,7 @@ export const ptBR = {
   'setup.teams.channelNotMember':
     'Time {team}: o bot do Standcast não está no canal {reference} do Slack. Convide-o com /invite @Standcast no canal.',
   'setup.teams.spaceNotLinked':
-    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço e cole o código que ele publicar em Configuração → Google Chat.',
+    'Time {team}: este espaço do Google Chat ({reference}) ainda não está vinculado a esta organização. Adicione o app do Standcast ao espaço, depois abra o link que ele publica ou cole o código no card do Google Chat da página de setup. Mencione o app no espaço para receber um código novo.',
   'setup.teams.spaceNotFound':
     'Time {team}: o espaço {reference} do Google Chat não foi encontrado. Confira o nome do espaço e adicione o app do Standcast a ele.',
   'setup.teams.spaceNotMember':
@@ -477,9 +513,9 @@ export const ptBR = {
     'Elas não são marcadas no consolidado e não recebem lembrete. A daily delas continua funcionando pela CLI e pelo plugin.',
   'people.option.self': 'Cada pessoa resolve',
   'people.option.selfGoogleChat':
-    'Depois de entrar no Standcast uma vez, a pessoa manda uma mensagem direta para o app Standcast no Google Chat. O vínculo usa o e-mail principal do GitHub.',
+    'A pessoa clica em Vincular minha conta embaixo do consolidado do time no Google Chat, ou menciona o app do Standcast no espaço do time. Para receber lembretes, ela também manda uma mensagem direta para o app uma vez.',
   'people.option.selfSlack':
-    'O vínculo é automático quando o e-mail principal do GitHub é o mesmo do Slack. A pessoa pode rodar standcast login para tentar de novo.',
+    'O vínculo é automático quando o e-mail principal do GitHub é o mesmo do Slack. A pessoa pode pedir ao Claude Code para entrar de novo, ou rodar standcast login, para tentar de novo.',
   'people.option.admin': 'Admin mapeia',
   'people.option.adminGoogleChat':
     'Informe members.<login>.google_chat (users/…) no standcast.yml quando o e-mail do GitHub for diferente do e-mail do Google.',
@@ -523,7 +559,9 @@ export const ptBR = {
   'editor.channel': 'Canal',
   'editor.channelHint': 'Ex.: #daily. Convide o app do Standcast para o canal.',
   'editor.space': 'Espaço',
-  'editor.spaceHint': 'Ex.: spaces/AAAA. Adicione o app do Standcast ao espaço.',
+  'editor.spaceHint':
+    'Escolha um espaço vinculado na página de setup, ou digite o nome (spaces/…).',
+  'editor.spaceOther': 'Outro nome de espaço…',
   'editor.tracker': 'Rastreador',
   'editor.none': 'Nenhum',
   'editor.trackerTeam': 'Time no rastreador',

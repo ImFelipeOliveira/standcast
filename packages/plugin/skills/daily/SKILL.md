@@ -5,7 +5,7 @@ description: Prepare and submit the person's daily standup with Standcast. Use w
 
 # /daily
 
-Open the person's daily with what they planned against what moved, build yesterday from their GitHub and Linear activity and their local AI sessions (Claude Code), recommend today's focus from their pending work, then submit what they confirm with Standcast, through the MCP tools or the `standcast` CLI. The result is posted to their team's Slack digest.
+Open the person's daily with what they planned against what moved, build yesterday from their GitHub and Linear activity and their local AI sessions (Claude Code), recommend today's focus from their pending work, then submit what they confirm with Standcast, through the MCP tools or the `standcast` CLI. The result is posted to their team's digest.
 
 ## Rules
 
@@ -30,7 +30,20 @@ Open the person's daily with what they planned against what moved, build yesterd
 
 Use this flow when the tools `standcast_get_draft` and `standcast_submit_daily` are available in this session. The plugin bundles the Standcast MCP server, so they normally are.
 
+0. **Sign in, only when needed.** Do this only when `standcast_get_draft` fails with the error code `not_logged_in` or `no_organization` (an `ambiguous_org` error is not this: the person picks an org, see below), or when the person asks to sign in again (for example after joining a new organization or changing their email), starting from sub-step 1. A person who is already signed in sees none of this.
+   1. Call `standcast_login_start`. It opens the browser when it can.
+   2. Say one line, in the person's language, with `verificationUri` and `userCode`, telling them to confirm the code in the browser.
+   3. Call `standcast_login_finish`. While it returns `pending`, call it again.
+   4. `signed_in`: if `orgs` is empty, say that no organization has Standcast installed for this account yet and to ask an admin, then stop. Otherwise call `standcast_get_draft` once more and continue with step 1 below using that draft, without calling `standcast_get_draft` again. If that call fails with the same sign-in error right after `signed_in`, relay the error and stop.
+   5. `expired`: offer to start again from step 1 of this sign-in. `denied`: say the sign-in was denied and stop. `none`: call `standcast_login_start`. A tool error with code `sign_in_failed`: relay the message and stop.
 1. Call `standcast_get_draft`. If the person has more than one org, ask which one and pass it. It reads the person's local AI sessions by default; pass `includeSessions: false` if they asked not to use them. Say each entry of `warnings` in one line.
+
+   **Link lines.** The draft's `links` says where Standcast finds the person: `links.email` is a plain string or null; each entry of `links.chat` has a `provider` (`slack` or `google-chat`) and a `status` (`linked` or `missing`); each entry of `links.tracker` has a `provider` (`linear`) and a `status`. Right after the warnings and before "Planned against done", say once, in the person's language, one line per `missing` entry of `links.chat` and `links.tracker`, using these sentences by `provider` (translate them, and fill in `{email}` from `links.email`, or leave out the part in parentheses when it is null):
+   - `slack`: `Standcast looks for you in Slack by your GitHub email ({email}). If your Slack email is different, ask an admin to link you under Settings → People.`
+   - `google-chat`: `Click Link my account under your team's digest in Google Chat, or mention the Standcast app in your team's space. For reminders, also send the app a direct message once.`
+   - `linear`: `Standcast looks for you in Linear by your GitHub email ({email}). If your Linear email is different, ask an admin to link you under Settings → People.`
+
+   These lines never block the daily: continue right after them. When everything is linked, or when `links` is null (Standcast could not read them this time), say nothing about links.
 2. **Planned against done.** If `plan` is not null, show one line per item of `plan.items`: ✅ when `status` is `moved`, saying what happened from its `evidence` (commits, a review, merged, closed, card state changed, a comment); ⏸️ no activity found when `not_moved`; ❓ when `unknown`, asking the person how it went. Show it to the person only; it is never copied into the daily.
 3. Build "yesterday" as a short summary of at most 5 lines, from `work` when present, otherwise from the draft activity (you may enrich it with things from this session that really happened), show it, and let the person correct, remove or add items.
 4. If the draft has `suggestions`, present each one (kind, link, since when) and ask whether it is a real blocker. If yes, add it to the blockers in the person's words with its `ref`. If no, call `standcast_decide_suggestion` with its `id` and `decision: "ignored"`. If they do not answer, leave it out and do not decide it.
@@ -51,22 +64,22 @@ Use this flow when the tools `standcast_get_draft` and `standcast_submit_daily` 
 
 MCP errors:
 
-- Authentication error (not logged in, or origin mismatch): relay the message, tell them to install and log in (`curl -fsSL https://standcast.app/install.sh | sh`, then `standcast login`), and stop.
+- Authentication error: `not_logged_in` (not signed in, the session expired or was revoked, or the saved session belongs to another API, which signing in again against the URL in use fixes) or `no_organization`. From `standcast_get_draft`: follow step 0 above. From any other tool, such as `standcast_submit_daily`: do sub-steps 1 to 3 of step 0, then, on `signed_in`, retry the failed call once with the same arguments, without calling `standcast_get_draft` and without asking for a new confirmation, since the daily did not change.
 - Validation error: show the issues, fix the affected items together with the person without changing their meaning, then show the daily again and get a fresh confirmation before retrying.
 - Ambiguous org: ask which org they mean, then retry with `org`.
-- A tool is missing or the server did not start: fall back to the CLI flow below.
+- A tool is missing or the server did not start (for example, no Node.js, or the first download failed): fall back to the CLI flow below.
 
 ## Flow with the CLI (fallback)
 
 Use this when the MCP tools are not available.
 
 1. Run `standcast whoami`.
-   - If the shell reports command not found (exit code 127), explain that the plugin cannot install the binary: they need to install it with `curl -fsSL https://standcast.app/install.sh | sh`, then run `standcast login`. Stop.
-   - Exit code 2 (not authenticated): tell them to install and log in (`curl -fsSL https://standcast.app/install.sh | sh`, then `standcast login`). Stop. If the failure is an origin mismatch, relay the CLI's message as is and stop.
+   - If the shell reports command not found (exit code 127), tell them to install it with `! curl -fsSL https://standcast.app/install.sh | sh` (macOS or Linux) or `! npm install -g standcast`, restart Claude Code, then run `/daily` again. Stop.
+   - Exit code 2 (not authenticated): tell them to sign in with `! standcast login` (it shows a GitHub code to confirm in the browser), then run `/daily` again. Stop. If the failure is an origin mismatch, relay the CLI's message as is and stop.
 2. Run `standcast draft --sessions` (plain `standcast draft` if the person asked not to use their sessions).
    - Exit code 3 (ambiguous org): ask which org they mean, then repeat the same command with `--org <org>` added (`standcast draft --sessions --org <org>`, or `standcast draft --org <org>` if the person opted out of sessions) and keep using `--org` afterwards.
    - Other non-zero codes: show the CLI's message and stop.
-   - The output is JSON: `{ org, date, since, teams, activity, suggestions }` with `plan`, `pending`, `warnings`, plus `work` with `--sessions`. Say each entry of `warnings` in one line.
+   - The output is JSON: `{ org, date, since, teams, activity, suggestions }` with `plan`, `pending`, `warnings`, `links`, plus `work` with `--sessions`. Say each entry of `warnings` in one line, then say the link lines from `links` the same way as in the MCP flow.
 3. **Planned against done.** If `plan` is not null, show it as in step 2 of the MCP flow, to the person only.
 4. Build "yesterday" as a short summary of at most 5 lines, from `work` when present, otherwise from `activity`, show it, and let the person correct it.
    - For each entry in `suggestions` (`{ id, kind, ref, since }`), ask whether it is a real blocker. If yes, add it to `blockers` in the person's words with its `ref`. If no, run `standcast suggestion ignore <id>` (add `--org <org>` if one was chosen). Exit code 1 with `error suggestion_already_decided` means it was already decided; move on.
@@ -90,7 +103,7 @@ standcast submit --file "$f"
 ## Exit codes of the CLI
 
 - 0: submitted.
-- 2: not authenticated or origin mismatch. Tell them to install and log in (`curl -fsSL https://standcast.app/install.sh | sh`, then `standcast login`); on origin mismatch relay the CLI's message.
+- 2: not authenticated or origin mismatch. Tell them to sign in with `! standcast login` (it shows a GitHub code to confirm in the browser), then run `/daily` again; on origin mismatch relay the CLI's message.
 - 3: ambiguous org. Ask which org, then retry with `--org`.
 - 4: validation failed. Show the issues, fix the affected items together with the person (without changing their meaning), show the JSON again and ask for confirmation again before retrying.
 - 1 or anything else: show the CLI's error message.

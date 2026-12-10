@@ -183,7 +183,7 @@ tracker:
   team: BE
 ```
 
-- `provider: linear`: Standcast reads the cards of the Linear workspace that an admin connected on the setup page. `team` is the Linear team key, such as `BE`, and limits the activity and the signals to that Linear team. See [Install](/admin/install#_5-connect-linear-optional).
+- `provider: linear`: Standcast reads the cards of the Linear workspace that an admin connected on the setup page. `team` is the Linear team key, such as `BE`, and limits the activity and the signals to that Linear team. See [Install](/admin/install#_4-connect-linear-optional).
 - `provider: jira` is accepted by the parser, but Jira is still coming soon. The setup page shows a notice and nothing else happens. ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord are not accepted yet. See [Integrations](/integrations).
 - If a team uses Linear and Linear is not connected, the setup page warns about it. Nothing breaks: the draft just has no cards.
 
@@ -248,7 +248,7 @@ teams:
 
 ## Identity mapping
 
-By default nobody needs an entry in the file. Standcast mentions people in Slack by matching the primary verified email of their GitHub account, captured when they sign in with `standcast login`, with the email of their Slack user. In Google Chat, people link themselves from their team's space, with **Link my account** or a mention of the app, matched with any verified email of their GitHub account, or by the sign-in link the app sends. Linear users are linked by the same GitHub email.
+By default nobody needs an entry in the file. Standcast mentions people in Slack by matching the primary verified email of their GitHub account, captured when they sign in (with `/daily` in Claude Code or `standcast login`), with the email of their Slack user. In Google Chat, people link themselves from their team's space, with **Link my account** or a mention of the app, matched with any verified email of their GitHub account, or by the sign-in link the app sends. Linear users are linked by the same GitHub email.
 
 Only when the emails differ, map the person by hand under the top-level `members` key, using their GitHub login. Each entry puts the person's login next to a work email or a chat user id, so it is personal data: the mapping is accepted only when `standcast.yml` is in a private repository. In a public repository, the `Standcast config` check fails with "standcast.yml exposes personal data", annotated on the `members` key, and the setup page shows a warning. Move the file to `.github-private` (or make `.github` private), or remove the entries and let people link through the default above.
 
@@ -275,7 +275,7 @@ members:
 | `linear` | yes | Email of the person in Linear. Optional: without it, Standcast uses their primary verified GitHub email. It must be an email |
 | `jira` | coming soon | Jira account |
 
-A `slack` mapping is used from the next digest on, even for people who have never signed in. People without a mapping are linked by email when they sign in with `standcast login` or on the setup page. If you connect a different Slack workspace, the email links are cleared and made again at the next sign-in.
+A `slack` mapping is used from the next digest on, even for people who have never signed in. People without a mapping are linked by email when they sign in (with `/daily` in Claude Code or `standcast login`) or on the setup page. If you connect a different Slack workspace, the email links are cleared and a background job tries to make them again from the GitHub emails Standcast has stored; anyone it cannot link signs in again.
 
 A `google_chat` mapping wins over the link made from the chat for digest mentions. When the mapping differs from that link, direct messages use it only if that user is a member of a Google Chat space linked to your organization; otherwise they fail with `no_chat_identity`. See [Google Chat](/admin/google-chat#how-people-are-linked).
 

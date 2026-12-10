@@ -10,6 +10,18 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- Members start in two steps: install the plugin, then run `/daily`. With Node.js installed, the Claude Code plugin starts the MCP server with an installed `standcast` of at least the plugin's version, or with `npx`, so there is no CLI to install and no restart. Without Node.js, `/daily` falls back to the CLI.
+- With the plugin's MCP server running, `/daily` signs you in inside the conversation (GitHub link and code); with the CLI fallback, run `standcast login` first. `/daily` also lists the links you are missing (Slack, Google Chat, Linear), one line each, without blocking the daily. If Standcast cannot check your links, the daily goes on without that list. `standcast whoami` shows your links for each organization it could check.
+- Connecting Slack, or a valid `standcast.yml` while Slack is connected, now queues a background job that tries to link the existing members by their stored GitHub email, so people who signed in before usually no longer need to sign in again.
+- The reminder points to the first-time guide, and the People tab now says that Google Chat is linked by clicking **Link my account** under the digest or by mentioning the app in the team's space.
+- Google Chat: mentioning the Standcast app in a space not linked to an organization posts a new link code, so there is no need to remove and add the app again. The message now has a link as well as the code.
+- Google Chat: the link in that message opens the setup page, asking which organization the space should join when you belong to several. For an admin of that organization, the page shows the link form with the code filled in and warns you to link only a space of your own. Anyone else sees no form, only a note that only an admin can link or unlink a Google Chat space.
+- standcast.yml editor: the chat space of a team is a select of your linked spaces, with **Other space name…** to type another name.
+- Google Chat: a direct message to the app now says whether your account is linked, and with which logins. The answer for an email Standcast does not know now shows that email, and the ambiguous-email answer says to ask Claude Code to sign in again, or run `standcast login`.
+- Setup page: a **Get started** checklist with five steps (install the GitHub App, connect Slack or Google Chat, create `standcast.yml`, connect Linear when a team uses it, bring your team). It marks the next step and shows its action, shows **Setup complete** when every step except **Bring your team** is done, and can be hidden in that browser. See [Install](/admin/install).
+- The `standcast.yml` template now has one team, in the chat you connected (Google Chat with your first linked space when Slack is not connected, otherwise Slack with `#daily`), with the time zone of your browser.
+- The "still being processed" page after an install checks again by itself every 3 seconds, up to 20 times, and goes to the setup page when the installation is ready.
+
 ### 0.21.0 — 2026-12-03
 
 - Team reports can be daily or weekly and can cover staging, production or both. See [Production report](/admin/production-report).

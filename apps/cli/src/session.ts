@@ -1,5 +1,5 @@
 import { stripUnsafeChars, t } from '@standcast/core';
-import { DEFAULT_API_URL } from './api';
+import { DEFAULT_API_URL, getMyLinks, type MyLinks } from './api';
 import { type Credentials, readCredentials } from './credentials';
 import { type Ctx, EXIT, ExitError } from './io';
 import { assertSafeUrl } from './url';
@@ -36,7 +36,22 @@ export function resolveOrg(ctx: Ctx, credentials: Credentials): string {
   if (ctx.flags.org) return ctx.flags.org;
   const [only, ...rest] = credentials.orgs;
   if (only && rest.length === 0) return only.login;
-  if (!only) throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.noOrgs'));
+  if (!only) throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.noOrgs'), 'no_organization');
   const orgs = credentials.orgs.map((org) => org.login).join(', ');
   throw new ExitError(EXIT.ambiguousOrg, t(ctx.lang, 'cli.ambiguousOrg', { orgs }));
+}
+
+export async function linksPerOrg(
+  credentials: Credentials,
+): Promise<{ org: string; links: MyLinks }[] | undefined> {
+  const results = await Promise.allSettled(
+    credentials.orgs.map(async ({ login }) => ({
+      org: login,
+      links: await getMyLinks(credentials.apiUrl, credentials.token, login),
+    })),
+  );
+  const answered = results.flatMap((result) =>
+    result.status === 'fulfilled' ? [result.value] : [],
+  );
+  return answered.length === 0 && credentials.orgs.length > 0 ? undefined : answered;
 }

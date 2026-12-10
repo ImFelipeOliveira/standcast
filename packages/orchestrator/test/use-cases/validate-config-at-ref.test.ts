@@ -196,7 +196,7 @@ describe('validateConfigAtRef', () => {
     expect(check?.title).toBe('standcast.yml exposes personal data');
     expect(check?.summary).toContain('The .github repository is public');
     expect(check?.summary).toContain('.github-private');
-    expect(check?.summary).toContain('standcast login');
+    expect(check?.summary).toContain('Link my account in Google Chat');
     expect(check?.annotations).toEqual([
       { path: 'standcast.yml', line: 10, message: check?.summary ?? '' },
     ]);

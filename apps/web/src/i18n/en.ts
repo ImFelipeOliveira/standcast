@@ -46,6 +46,9 @@ export const en: Record<MessageKey, string> = {
     'You will need to sign in with GitHub again in each browser. The CLI and plugin stay connected; to disconnect them, run standcast logout.',
   'account.signOutAll.confirm': 'Sign out everywhere',
   'account.signOutAll.failed': 'Could not end the sessions right now. Try again in a moment.',
+  'spaceLink.title': 'Which organization should this Google Chat space join?',
+  'spaceLink.incomplete':
+    'This link is incomplete. Mention the Standcast app in the space to get a new one.',
   'noInstallations.title': 'Install Standcast on your organization',
   'noInstallations.body':
     'You are not part of any organization with Standcast yet. Install the GitHub App on your organization to get started.',
@@ -148,6 +151,7 @@ export const en: Record<MessageKey, string> = {
   'setup.pending.body':
     'GitHub has not finished telling Standcast about this installation. Refresh this page in a moment.',
   'setup.pending.refresh': 'Refresh the page',
+  'setup.pending.checking': 'Checking again…',
   'setup.heading': 'Setup',
   'setup.subtitle': 'Connect Standcast to your team tools and check that everything is running.',
   'setup.progress': '{done} of {total} steps done',
@@ -160,6 +164,34 @@ export const en: Record<MessageKey, string> = {
   'setup.badge.needsAttention': 'Needs attention',
   'setup.badge.unavailable': 'Unavailable',
   'setup.badge.todo': 'To do',
+  'setup.start.title': 'Get started',
+  'setup.start.complete': 'Setup complete',
+  'setup.start.hide': 'Hide',
+  'setup.start.badge.done': 'Done',
+  'setup.start.badge.next': 'Next',
+  'setup.start.badge.todo': 'To do',
+  'setup.start.badge.error': 'Needs attention',
+  'setup.start.github.title': 'Install the GitHub App',
+  'setup.start.github.description':
+    'Standcast reads pull requests and reviews from your repositories.',
+  'setup.start.chat.title': 'Connect Slack or Google Chat',
+  'setup.start.chat.description': "Reminders and digests are posted in your team's chat.",
+  'setup.start.chat.google':
+    "For Google Chat, add the Standcast app to your team's space; it posts a link and a code. Open the link, or paste the code in the Google Chat card below.",
+  'setup.start.chat.unavailable':
+    "The chat in standcast.yml is not available on this server. Ask whoever runs Standcast to enable it, or change the team's chat.",
+  'setup.start.chat.adminOnly': 'An admin of your organization does this.',
+  'setup.start.config.title': 'Create standcast.yml',
+  'setup.start.config.description':
+    "Standcast reads your teams from standcast.yml in your organization's .github-private repository, or in .github if there is none. Prefer .github-private: it is private, so people's emails and chat ids stay out of public view.",
+  'setup.start.config.review': 'Review standcast.yml',
+  'setup.start.linear.title': 'Connect Linear',
+  'setup.start.linear.description': 'Teams that use Linear get their cards in the daily.',
+  'setup.start.team.title': 'Bring your team',
+  'setup.start.team.description': 'Send the member guide so everyone links their accounts.',
+  'setup.start.team.copy': 'Copy link',
+  'setup.start.team.copied': 'Copied',
+  'setup.start.team.people': 'Open People and links',
   'setup.github.title': 'GitHub App',
   'setup.github.installed': 'Installed on {owner}',
   'setup.accessWarning': 'Standcast keeps using the current configuration.',
@@ -175,7 +207,9 @@ export const en: Record<MessageKey, string> = {
   'setup.googleChat.description': 'Reminders and digests are posted in Google Chat spaces.',
   'setup.googleChat.unavailable': 'Google Chat is not available on this server.',
   'setup.googleChat.instructions':
-    'Add the Standcast app to a Google Chat space; it posts a code. Paste it here.',
+    'Add the Standcast app to a Google Chat space; it posts a link and a code. Open the link or paste the code here. If the code expired, mention the app in the space to get a new one.',
+  'setup.googleChat.fromLink':
+    'This code came from a link. Link the space only if you or someone on your team added the Standcast app to your own Google Chat space. After linking, check the space name in Linked spaces, and unlink it if you do not recognize it.',
   'setup.googleChat.spaces': 'Linked spaces',
   'setup.googleChat.none': 'No space linked yet.',
   'setup.googleChat.code': 'Link code',
@@ -220,7 +254,9 @@ export const en: Record<MessageKey, string> = {
   'setup.config.instruction':
     "Create standcast.yml at the root of the organization's private .github-private repository, on the default branch. Standcast reads .github-private first and falls back to .github.",
   'setup.config.templateHint':
-    'The template has one Slack team and one Google Chat team. Keep the one you use, set its channel, and delete the other before committing.',
+    "Change the channel to your team's channel and add your team's GitHub logins to members before committing.",
+  'setup.config.templateHintGoogleChat':
+    "Add your team's GitHub logins to members before committing.",
   'setup.config.createFile': 'Create standcast.yml from the template',
   'setup.config.createRepo': 'Create the {repo} repository',
   'setup.config.selectedRepositories':
@@ -252,7 +288,7 @@ export const en: Record<MessageKey, string> = {
   'setup.teams.channelNotMember':
     'Team {team}: the Standcast bot is not in the Slack channel {reference}. Invite it with /invite @Standcast in the channel.',
   'setup.teams.spaceNotLinked':
-    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space and paste the code it posts in Settings → Google Chat.',
+    'Team {team}: this Google Chat space ({reference}) is not linked to this organization yet. Add the Standcast app to the space, then open the link it posts or paste its code in the Google Chat card of the setup page. Mention the app in the space to get a new code.',
   'setup.teams.spaceNotFound':
     'Team {team}: the Google Chat space {reference} was not found. Check the space name, and add the Standcast app to the space.',
   'setup.teams.spaceNotMember':
@@ -468,9 +504,9 @@ export const en: Record<MessageKey, string> = {
     'They are not mentioned in the digest and get no reminder. Their daily still works from the CLI and the plugin.',
   'people.option.self': 'Each person fixes it',
   'people.option.selfGoogleChat':
-    'After signing in to Standcast once, the person sends a direct message to the Standcast app in Google Chat. The link uses their primary GitHub email.',
+    "The person clicks Link my account under the team's digest in Google Chat, or mentions the Standcast app in the team's space. To get reminders, they also send the app a direct message once.",
   'people.option.selfSlack':
-    'Linking is automatic when the primary GitHub email matches the Slack email. The person can run standcast login to try again.',
+    'Linking is automatic when the primary GitHub email matches the Slack email. The person can ask Claude Code to sign in again, or run standcast login, to try again.',
   'people.option.admin': 'An admin maps it',
   'people.option.adminGoogleChat':
     'Set members.<login>.google_chat (users/…) in standcast.yml when the GitHub email differs from the Google email.',
@@ -515,7 +551,8 @@ export const en: Record<MessageKey, string> = {
   'editor.channel': 'Channel',
   'editor.channelHint': 'E.g. #daily. Invite the Standcast app to the channel.',
   'editor.space': 'Space',
-  'editor.spaceHint': 'E.g. spaces/AAAA. Add the Standcast app to the space.',
+  'editor.spaceHint': 'Pick a space linked on the setup page, or type its name (spaces/…).',
+  'editor.spaceOther': 'Other space name…',
   'editor.tracker': 'Tracker',
   'editor.none': 'None',
   'editor.trackerTeam': 'Tracker team',

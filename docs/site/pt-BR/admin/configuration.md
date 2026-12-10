@@ -184,7 +184,7 @@ tracker:
   team: BE
 ```
 
-- `provider: linear`: o Standcast lê os cards do workspace do Linear que um admin conectou na página de setup. `team` é a chave do time no Linear, como `BE`, e limita a atividade e os sinais a esse time do Linear. Veja [Instalar](/pt-BR/admin/install#_5-conecte-o-linear-opcional).
+- `provider: linear`: o Standcast lê os cards do workspace do Linear que um admin conectou na página de setup. `team` é a chave do time no Linear, como `BE`, e limita a atividade e os sinais a esse time do Linear. Veja [Instalar](/pt-BR/admin/install#_4-conecte-o-linear-opcional).
 - `provider: jira` é aceito pelo parser, mas o Jira ainda vem em breve. A página de setup mostra um aviso e mais nada acontece. ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord ainda não são aceitos. Veja [Integrações](/pt-BR/integrations).
 - Se um time usa o Linear e o Linear não está conectado, a página de setup avisa. Nada quebra: o rascunho só fica sem cards.
 
@@ -249,7 +249,7 @@ teams:
 
 ## Mapeamento de identidades
 
-Por padrão, ninguém precisa de item no arquivo. O Standcast menciona as pessoas no Slack comparando o e-mail principal verificado da conta do GitHub, capturado quando a pessoa entra com `standcast login`, com o e-mail do usuário no Slack. No Google Chat, cada pessoa se vincula pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, comparada com qualquer e-mail verificado da conta do GitHub, ou pelo link para entrar que o app manda. O usuário do Linear é vinculado pelo mesmo e-mail do GitHub.
+Por padrão, ninguém precisa de item no arquivo. O Standcast menciona as pessoas no Slack comparando o e-mail principal verificado da conta do GitHub, capturado quando a pessoa entra (com a `/daily` no Claude Code ou o `standcast login`), com o e-mail do usuário no Slack. No Google Chat, cada pessoa se vincula pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, comparada com qualquer e-mail verificado da conta do GitHub, ou pelo link para entrar que o app manda. O usuário do Linear é vinculado pelo mesmo e-mail do GitHub.
 
 Só quando os e-mails são diferentes, mapeie a pessoa à mão na chave `members` do nível de cima, pelo login do GitHub. Cada item põe o login da pessoa ao lado de um e-mail de trabalho ou de um id de usuário do chat, então é dado pessoal: o mapeamento só é aceito quando o `standcast.yml` está em um repositório privado. Em repositório público, o check `Standcast config` falha com "standcast.yml expõe dados pessoais", com anotação na chave `members`, e a página de configuração mostra um aviso. Mova o arquivo para o `.github-private` (ou torne o `.github` privado), ou remova os itens e deixe as pessoas se vincularem pelo padrão acima.
 
@@ -276,7 +276,7 @@ members:
 | `linear` | sim | E-mail da pessoa no Linear. Opcional: sem ele, o Standcast usa o e-mail principal verificado do GitHub. Precisa ser um e-mail |
 | `jira` | em breve | Conta no Jira |
 
-Um mapeamento `slack` vale a partir do próximo consolidado, mesmo para quem nunca entrou. Quem não tem mapeamento é ligado pelo e-mail ao entrar com `standcast login` ou na página de setup. Se você conectar outro workspace do Slack, as ligações por e-mail são apagadas e refeitas no próximo login.
+Um mapeamento `slack` vale a partir do próximo consolidado, mesmo para quem nunca entrou. Quem não tem mapeamento é ligado pelo e-mail ao entrar (com a `/daily` no Claude Code ou o `standcast login`) ou na página de setup. Se você conectar outro workspace do Slack, as ligações por e-mail são apagadas e um job em segundo plano tenta refazê-las a partir dos e-mails do GitHub que o Standcast guardou; quem ele não conseguir vincular entra de novo.
 
 Nas menções do consolidado, um mapeamento `google_chat` vale mais que o vínculo feito pelo chat. Quando o mapeamento é diferente desse vínculo, as mensagens diretas só o usam se esse usuário participa de um espaço do Google Chat vinculado à sua organização; caso contrário, falham com `no_chat_identity`. Veja [Google Chat](/pt-BR/admin/google-chat#como-as-pessoas-sao-vinculadas).
 
