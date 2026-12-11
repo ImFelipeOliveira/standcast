@@ -46,7 +46,21 @@ describe('DailySubmissionSchema', () => {
     expect(parsed.support[0]?.mentions).toEqual(['alice']);
   });
 
-  test('mentions reject more than 5 entries and invalid logins', () => {
+  test('mentions accept 5 people, repeated logins and a 39-character login', () => {
+    const accepted = [
+      ['a', 'b', 'c', 'd', 'e'],
+      ['a', 'b', 'c', 'd', 'e', 'A', 'b '],
+      ['a'.repeat(39)],
+    ];
+    for (const mentions of accepted) {
+      const parsed = DailySubmissionSchema.parse({ ...valid, blockers: [{ text: 'b', mentions }] });
+      expect(parsed.blockers[0]?.mentions).toEqual([
+        ...new Set(mentions.map((m) => m.trim().toLowerCase())),
+      ]);
+    }
+  });
+
+  test('mentions reject more than 5 people and invalid logins', () => {
     const invalid = [
       ['a', 'b', 'c', 'd', 'e', 'f'],
       ['-alice'],

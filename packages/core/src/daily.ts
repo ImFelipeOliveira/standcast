@@ -55,10 +55,10 @@ const MentionLoginSchema = z
 const MentionedItemBase = ItemSchema.extend({
   mentions: z
     .array(MentionLoginSchema)
-    .max(MENTIONS_MAX)
     .transform((logins) => [...new Set(logins)])
+    .pipe(z.array(z.string()).max(MENTIONS_MAX))
     .describe(
-      'GitHub logins of the people the author picked to resolve this blocker or support request, from standcast_list_people or GET /v1/people. At most 5; an empty list means nobody.',
+      'GitHub logins of the people the author picked to resolve this blocker or support request, from standcast_list_people or GET /v1/people. At most 5 people; an empty list means nobody was picked, and a blocker is still routed to reviewers, owners or managers.',
     )
     .optional(),
 });
