@@ -44,16 +44,33 @@ const ItemSchema = z.object({
   ref: RefSchema.optional(),
 });
 
+export const MENTIONS_MAX = 5;
+
+const MentionLoginSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9](?:[a-z0-9-]{0,38})$/);
+
+export const MentionedItemSchema = ItemSchema.extend({
+  mentions: z
+    .array(MentionLoginSchema)
+    .min(1)
+    .max(MENTIONS_MAX)
+    .transform((logins) => [...new Set(logins)])
+    .optional(),
+});
+
 export const DailySubmissionSchema = z.object({
   org: z.string().min(1),
   yesterday: z.array(ItemSchema).max(30),
   today: z.array(ItemSchema).min(1).max(30),
-  blockers: z.array(ItemSchema).max(10),
-  support: z.array(ItemSchema).max(10).default([]),
+  blockers: z.array(MentionedItemSchema).max(10),
+  support: z.array(MentionedItemSchema).max(10).default([]),
 });
 
 export type Ref = z.infer<typeof RefSchema>;
-export type Item = z.infer<typeof ItemSchema>;
+export type Item = z.infer<typeof MentionedItemSchema>;
 export type DailySubmission = z.output<typeof DailySubmissionSchema>;
 export type DailySubmissionInput = z.input<typeof DailySubmissionSchema>;
 export type DailyConfirmation = 'agent' | 'human';
