@@ -4,6 +4,11 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+- New route `GET /v1/people?org=`: the login, name and teams of the members and managers of the teams configured for the organization, for any signed-in member.
+- `POST /v1/dailies`: items of `blockers` and `support` accept `mentions`, up to 5 GitHub logins picked to resolve the item (an empty list means nobody). A mention of a person outside the teams of the organization, or of the author, is rejected with `422 invalid_daily` and issues that name the login. Standcast mentions them in chat posts, and the blocker direct message goes to them.
+- The `daily.submitted` webhook includes `mentions` in the items of `blockers` and `support`, only when the person picked someone.
+- CLI and MCP: new command `standcast people` and tool `standcast_list_people`. `standcast submit` exits with code `4` when the API rejects the daily as `invalid_daily`, and its error lists the issues.
+
 ## 0.22.1 — 2026-12-11
 
 - No public API changes.
