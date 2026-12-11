@@ -1221,7 +1221,7 @@ git commit -m "docs: present the Jira Cloud integration"
 - [ ] **Step 1:** Run `bun test`, `bun run lint`, `bun run typecheck` and `bun run docs:build`. Expected: all pass.
 - [ ] **Step 2:** Run these checks. Expected: every one prints nothing.
   - `git grep -n "jira_coming_soon"`
-  - `git grep -n "parseLinearIssueUrl" -- ':!packages/adapters/linear' ':!packages/core/src/linear-ref.ts' ':!packages/core/src/index.ts' ':!packages/core/test'`
+  - `git grep -n "parseLinearIssueUrl" -- ':!packages/adapters/linear' ':!packages/orchestrator/src/modules/linear' ':!packages/core/src/linear-ref.ts' ':!packages/core/src/index.ts' ':!packages/core/test'`
   - `git diff origin/dev... -- '*.ts' '*.tsx' | grep -E '^\+\s*(//|/\*)'`, which finds added comments.
 - [ ] **Step 3:** Read `git diff origin/dev... --stat`. Check that no real customer name and no token, secret or email of a real person appears.
 - [ ] **Step 4:** If anything was fixed, commit it: `chore: tidy the Jira integration`.
