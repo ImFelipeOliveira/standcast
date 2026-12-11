@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.24.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.23.0...standcast-v0.24.0) (2026-12-11)
+
+
+### Features
+
+* **mcp:** pick who resolves each blocker in the confirmation form ([c6a767c](https://github.com/ImFelipeOliveira/standcast/commit/c6a767c50310dcabecfd3acfb7253a968a91357b))
+* **mcp:** pick who resolves each blocker in the confirmation form ([#281](https://github.com/ImFelipeOliveira/standcast/issues/281)) ([1d4135f](https://github.com/ImFelipeOliveira/standcast/commit/1d4135fd5ccb383defe09361ca6c8751c0db4abe))
+
+
+### Bug Fixes
+
+* **install:** download only over HTTPS when falling back to wget ([#277](https://github.com/ImFelipeOliveira/standcast/issues/277)) ([eb47f4d](https://github.com/ImFelipeOliveira/standcast/commit/eb47f4d2380e629fa2af81e906983b3154cfae68))
+
 ## [0.23.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.22.1...standcast-v0.23.0) (2026-12-11)
 
 

@@ -4,6 +4,8 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.24.0 — 2026-12-11
+
 - MCP: when the client supports elicitation, the confirmation form of `standcast_submit_daily` has one multi-select list of people per blocker and support request, and the picks there replace the `mentions` the agent sent. `standcast_list_people` returns `pickInForm`, `true` when that form asks for the mentions.
 
 ## 0.23.0 — 2026-12-11
