@@ -51,7 +51,7 @@ It solves three problems that show up once a team writes dailies with AI:
 Around it, Standcast orchestrates the day:
 
 - at `remind_at`, people who have not sent the daily get one direct message;
-- each new blocker goes by direct message to the people you picked or, without a pick, to whoever can help: the pull request's reviewers, its CODEOWNERS, or the team managers;
+- each new blocker goes by direct message to the people you picked (the team managers when none of them can be reached in chat) or, without a pick, to whoever can help: the pull request's reviewers, its CODEOWNERS, or the team managers;
 - suggested blockers, such as a pull request waiting for review or with failing CI, appear only to you, in your own draft;
 - every change to `standcast.yml` is validated by a GitHub check run.
 

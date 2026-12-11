@@ -10,7 +10,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
-- In your daily you can pick who should resolve each blocker or support request. Standcast mentions them next to the item in the chat post, the digest and its summary, and sends a picked person's blocker by direct message instead of choosing recipients automatically (support requests get no direct message). Ask your agent for the list of people, or run `standcast people`. See [Blocker routing](/how-it-works#blocker-routing).
+- In your daily you can pick who should resolve each blocker or support request. Standcast mentions them next to the item in the chat post, the digest and its summary, and sends the blocker by direct message to the picked people instead of choosing recipients automatically; when none of them has a linked chat account, the team managers get it (support requests get no direct message). Ask your agent for the list of people, or run `standcast people`. See [Blocker routing](/how-it-works#blocker-routing).
 
 ### 0.22.1 — 2026-12-11
 

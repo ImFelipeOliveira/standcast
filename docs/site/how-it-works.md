@@ -70,9 +70,9 @@ Rules:
 
 - The author never receives their own blocker, and at most 5 people get it.
 - For cards, only people linked to Standcast are considered, and cards from another Linear workspace are never read: they go to the managers. If Linear is not connected or its access was revoked, a card blocker goes to the managers.
-- If none of the people picked or found has a chat identity, or GitHub could not be read, the blocker goes to the managers.
+- If none of the people picked or found has a chat identity, or GitHub could not be read, the blocker goes to the managers. If only some of them have one, only those get it, and the managers do not.
 - Pull requests from other organizations are not read, and go to the managers.
-- A blocker with a link is identified by the link, so rewording it or sending the daily again does not send it again. Without a link, the text identifies it. At most 10 different blockers per daily are routed.
+- A blocker with a link is identified by the link, so rewording it, changing the people picked or sending the daily again does not send it again. Without a link, the text identifies it. At most 10 different blockers per daily are routed.
 - The message says why the person got it: picked by the author, requested reviewer, code owner, owner of the blocking card, assignee, creator or team manager.
 - The message has only who reported it, the blocker text, the link and the date. It never includes the rest of the daily.
 - If there is no recipient at all, for example when the author is the team's only manager, the failed delivery `no_route_target` shows on the setup page. A manager without a chat identity shows as `no_chat_identity`.

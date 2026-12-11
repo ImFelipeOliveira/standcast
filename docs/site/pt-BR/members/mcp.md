@@ -129,7 +129,7 @@ Toda tool que recebe `org` aceita esse campo como opcional. Quando você está n
 | --- | --- | --- |
 | `standcast_whoami` | nenhuma | `{ login, orgs }` |
 | `standcast_get_draft` | `org?`, `includeSessions?` (padrão `true`) | O rascunho do trabalho de ontem, montado a partir da sua atividade no GitHub e no Linear, mais `plan`, `pending` e `warnings`, e o `work` agrupado com as suas sessões locais de IA |
-| `standcast_submit_daily` | `org?`, `yesterday`, `today`, `blockers`, `support?` (o que você precisa de outra pessoa sem estar travado; vazio quando falta; os itens de `blockers` e `support` aceitam `mentions`, até 5 logins da `standcast_list_people`; lista vazia significa ninguém), `confirmed?` (`true` quando o cliente não tem elicitation) | `{ date, teams, late, confirmation }` |
+| `standcast_submit_daily` | `org?`, `yesterday`, `today`, `blockers`, `support?` (o que você precisa de outra pessoa sem estar travado; vazio quando falta; os itens de `blockers` e `support` aceitam `mentions`, até 5 logins da `standcast_list_people`; lista vazia significa que ninguém foi escolhido, e o impedimento continua indo para revisores, responsáveis ou gestores), `confirmed?` (`true` quando o cliente não tem elicitation) | `{ date, teams, late, confirmation }` |
 | `standcast_decide_suggestion` | `org?`, `id`, `decision` (`confirmed` ou `ignored`) | `{ id, decision }` |
 | `standcast_away_mark` | `org?`, `from?` (padrão: hoje), `until` | O novo período de férias, com o `id`. Marca só você |
 | `standcast_away_list` | `org?` | Os seus períodos de férias ativos, cada um com o `id` |

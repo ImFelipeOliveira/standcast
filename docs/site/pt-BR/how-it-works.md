@@ -70,9 +70,9 @@ Regras:
 
 - O autor nunca recebe o próprio impedimento, e no máximo 5 pessoas recebem.
 - Para cards, só entram pessoas ligadas ao Standcast, e cards de outro workspace do Linear nunca são lidos: vão para os gestores. Se o Linear não está conectado ou o acesso foi revogado, o impedimento de card vai para os gestores.
-- Se nenhuma das pessoas escolhidas ou encontradas tem identidade no chat, ou o GitHub não pôde ser lido, o impedimento vai para os gestores.
+- Se nenhuma das pessoas escolhidas ou encontradas tem identidade no chat, ou o GitHub não pôde ser lido, o impedimento vai para os gestores. Se só algumas têm, só elas recebem, e os gestores não.
 - Pull requests de outras organizações não são lidos e vão para os gestores.
-- Um impedimento com link é identificado pelo link, então reescrever o texto ou enviar a daily de novo não envia outra vez. Sem link, o texto o identifica. No máximo 10 impedimentos diferentes por daily são encaminhados.
+- Um impedimento com link é identificado pelo link, então reescrever o texto, trocar as pessoas escolhidas ou enviar a daily de novo não envia outra vez. Sem link, o texto o identifica. No máximo 10 impedimentos diferentes por daily são encaminhados.
 - A mensagem diz por que a pessoa a recebeu: escolhida pelo autor, revisor solicitado, dono de código, responsável pelo card que trava, responsável, criador ou gestor do time.
 - A mensagem traz só quem reportou, o texto do impedimento, o link e a data. Nunca o resto da daily.
 - Se não há nenhum destinatário, por exemplo quando o autor é o único gestor do time, a entrega com falha `no_route_target` aparece na página de setup. Um gestor sem identidade no chat aparece como `no_chat_identity`.

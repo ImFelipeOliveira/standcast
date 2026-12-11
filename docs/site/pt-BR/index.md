@@ -52,7 +52,7 @@ Ele resolve três problemas que aparecem quando o time escreve a daily com IA:
 Em volta disso, o Standcast orquestra o dia:
 
 - no `remind_at`, quem ainda não enviou a daily recebe uma mensagem direta;
-- cada impedimento novo vai por mensagem direta para as pessoas que você escolheu ou, sem escolha, para quem pode ajudar: os revisores do pull request, os CODEOWNERS dele ou os gestores do time;
+- cada impedimento novo vai por mensagem direta para as pessoas que você escolheu (os gestores do time quando nenhuma delas pode ser alcançada no chat) ou, sem escolha, para quem pode ajudar: os revisores do pull request, os CODEOWNERS dele ou os gestores do time;
 - impedimentos sugeridos, como um pull request esperando revisão ou com CI falhando, aparecem só para você, no seu rascunho;
 - toda mudança no `standcast.yml` é validada por um check run no GitHub.
 
