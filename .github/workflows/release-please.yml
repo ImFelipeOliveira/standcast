@@ -129,7 +129,7 @@ jobs:
     needs: [release-please, cli-assets]
     if: ${{ !cancelled() && needs.cli-assets.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       id-token: write
@@ -205,10 +205,6 @@ jobs:
         if: steps.npm.outputs.ready == 'true'
         run: |
           version="${TAG_NAME#standcast-v}"
-          for _ in $(seq 1 12); do
-            if [ "$(npm view "standcast@$version" mcpName 2> /dev/null)" != "" ]; then break; fi
-            sleep 10
-          done
           curl -fsSL -o mcp-publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.7/mcp-publisher_linux_amd64.tar.gz
           echo "00b21004149a4ce66f0782508ae4a2bce67d1bea395a8da0bd8028159fb59579  mcp-publisher.tar.gz" | sha256sum -c -
           tar -xzf mcp-publisher.tar.gz mcp-publisher
@@ -230,5 +226,15 @@ jobs:
             echo "::error::the MCP registry answered $status for $name $version"
             exit 1
           fi
-          ./mcp-publisher login github-oidc
-          ./mcp-publisher publish
+          for _ in $(seq 1 20); do
+            ./mcp-publisher login github-oidc
+            if output=$(./mcp-publisher publish 2>&1); then
+              echo "$output"
+              exit 0
+            fi
+            echo "$output"
+            echo "$output" | grep -q "version '$version' was not found" || exit 1
+            sleep 30
+          done
+          echo "::error::npm still does not show standcast $version, so the MCP registry refused it"
+          exit 1
