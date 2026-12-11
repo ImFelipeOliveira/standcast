@@ -12,3 +12,4 @@ export * from './plan';
 export * from './production';
 export * from './pulls';
 export * from './user';
+export * from './user-names';

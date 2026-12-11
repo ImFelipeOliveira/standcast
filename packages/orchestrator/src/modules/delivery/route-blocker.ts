@@ -166,6 +166,8 @@ export async function resolveRouteTarget(
   deps: WorkerDeps,
   ctx: RouteContext,
 ): Promise<RouteTarget> {
+  const chosen = cleanLogins(ctx.blocker.mentions ?? [], [ctx.author]);
+  if (chosen.length > 0) return { reason: 'chosen', logins: chosen };
   const ref = ctx.blocker.ref;
   if (ref?.kind === 'pull_request') {
     const pull = parsePullRequestUrl(ref.url);

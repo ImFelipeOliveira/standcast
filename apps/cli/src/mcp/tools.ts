@@ -6,6 +6,7 @@ import {
   type DailySubmissionInput,
   DailySubmissionSchema,
   hasUnsafeChars,
+  type Item,
   type Language,
   stripUnsafeChars,
   t,
@@ -17,7 +18,9 @@ import {
   decideSuggestion,
   getDraft,
   getManage,
+  getPeople,
   getToday,
+  issueText,
   listAway,
   markAway,
   NetworkError,
@@ -184,6 +187,11 @@ class ToolError extends Error {
   }
 }
 
+function withIssues(error: ApiError): string {
+  if (!error.issues.length) return error.message;
+  return `${error.message}. ${error.issues.map(issueText).join('; ')}`;
+}
+
 function toolError(error: unknown): CallToolResult {
   const failure = (code: string, message: string): CallToolResult => ({
     isError: true,
@@ -196,7 +204,7 @@ function toolError(error: unknown): CallToolResult {
   if (error instanceof ApiError) {
     return error.status === 401
       ? failure('not_logged_in', error.message)
-      : failure(error.code, error.message);
+      : failure(error.code, withIssues(error));
   }
   if (error instanceof NetworkError) {
     return failure('network_error', `could not reach ${stripUnsafeChars(error.url)}`);
@@ -238,12 +246,15 @@ async function respond(
   }
 }
 
-function itemLine(item: DailySubmission['today'][number]): string {
+function itemLine(item: Item): string {
   const text = stripUnsafeChars(item.text);
-  if (!item.ref) return `- ${text}`;
+  const mentions = item.mentions?.length
+    ? ` → ${item.mentions.map((login) => `@${stripUnsafeChars(login)}`).join(', ')}`
+    : '';
+  if (!item.ref) return `- ${text}${mentions}`;
   const kind = stripUnsafeChars(item.ref.kind);
   const label = item.ref.title ? `${kind}: ${stripUnsafeChars(item.ref.title)}` : kind;
-  return `- ${text} [${label}] (${stripUnsafeChars(item.ref.url)})`;
+  return `- ${text} [${label}] (${stripUnsafeChars(item.ref.url)})${mentions}`;
 }
 
 function itemLines(lang: Language, items: DailySubmission['today']): string {
@@ -690,6 +701,41 @@ export function registerTools(server: McpServer, io: Io): void {
         async () => {
           const s = await session(io, input.org);
           return getManage(s.apiUrl, s.token, 'teams', { org: s.org });
+        },
+        { untrusted: true },
+      ),
+  );
+
+  server.registerTool(
+    'standcast_list_people',
+    {
+      title: 'List the people a daily can mention',
+      description:
+        'Lists the people of the organization that can be mentioned on a blocker or a support request, with their GitHub login, name and teams. Use the login (lowercase) in the mentions of an item.',
+      inputSchema: { org },
+      outputSchema: {
+        org: z.string(),
+        people: z.array(
+          z.looseObject({
+            login: z.string(),
+            name: z.string().nullable(),
+            teams: z.array(z.string()),
+          }),
+        ),
+        untrusted,
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    (input) =>
+      respond(
+        async () => {
+          const s = await session(io, input.org);
+          return getPeople(s.apiUrl, s.token, s.org);
         },
         { untrusted: true },
       ),
