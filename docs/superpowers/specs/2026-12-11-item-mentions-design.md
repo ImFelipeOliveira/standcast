@@ -87,7 +87,7 @@ A was picked on 2026-12-11, and asked for each chat's native mention format, Sla
 ### Submit validation
 
 - `POST /v1/dailies` rejects with `invalid_daily` (the code other item errors use), before storing anything, when a mention is not a member or manager of a team of the org, or is the author. Each issue has the path of the mention (`blockers.0.mentions.1`); the "not in a team" message names the login, so the skill can fix it with the person.
-- While GitHub cannot fully list a team (a manager team unavailable, or a team listing truncated), a login that cannot be checked is accepted rather than rejected: the daily is not lost to a GitHub failure, and an unknown login renders as `@login` text and routes like an unreachable pick.
+- While GitHub cannot fully list a team (a manager team unavailable, or a team listing truncated), a login missing from the partial list is still rejected, fail-closed, but its message says it could not be checked and to try again later, instead of claiming the person is outside the teams.
 - Resolving managers can call GitHub, so submit resolves the teams only when the payload has at least one mention.
 
 ### Rendering

@@ -28,13 +28,16 @@ describe('mentionIssues', () => {
     ]);
   });
 
-  test('without a known list only the author is flagged', () => {
+  test('with an incomplete list an unknown person could not be checked', () => {
     const daily: DailySubmission = {
       ...base,
-      blockers: [{ text: 'stuck', mentions: ['zed', 'author'] }],
+      blockers: [{ text: 'stuck', mentions: ['alice', 'zed'] }],
     };
-    expect(mentionIssues(daily, null, 'author')).toEqual([
-      { path: ['blockers', 0, 'mentions', 1], message: 'you cannot mention yourself' },
+    expect(mentionIssues(daily, allowed, 'author', false)).toEqual([
+      {
+        path: ['blockers', 0, 'mentions', 1],
+        message: 'zed could not be checked because GitHub did not list every team; try again later',
+      },
     ]);
   });
 

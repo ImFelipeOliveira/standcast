@@ -83,7 +83,7 @@ describe('submitDaily', () => {
     expect(row?.payload.blockers).toEqual(blockers);
   });
 
-  test('accepts a mention it cannot check while a manager team is unavailable', async () => {
+  test('rejects a mention it cannot check while a manager team is unavailable', async () => {
     const { deps, isMember, member } = await setup(config('[alice, bob]', '', '["@acme/leads"]'));
     const resolve = deps.github.resolveTeamMembers;
     deps.github.resolveTeamMembers = async (octokit, owner, members) => {
@@ -91,9 +91,19 @@ describe('submitDaily', () => {
       return resolve(octokit, owner, members);
     };
     const blockers = [{ text: 'stuck', mentions: ['lead'] }];
-    await submitDaily(deps, isMember, member, { ...daily, blockers });
-    const [row] = await listDailies(db, INST, '2026-10-28');
-    expect(row?.payload.blockers).toEqual(blockers);
+    await expect(submitDaily(deps, isMember, member, { ...daily, blockers })).rejects.toMatchObject(
+      {
+        code: 'invalid_daily',
+        details: [
+          {
+            path: ['blockers', 0, 'mentions', 0],
+            message:
+              'lead could not be checked because GitHub did not list every team; try again later',
+          },
+        ],
+      },
+    );
+    expect(await getMemberDaily(db, INST, member.id, '2026-10-28')).toBeNull();
   });
 
   test('does not look up team managers when nothing is mentioned', async () => {
