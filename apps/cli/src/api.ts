@@ -1,4 +1,4 @@
-import type { DailyConfirmation, DailySubmission } from '@standcast/core';
+import { type DailyConfirmation, type DailySubmission, stripUnsafeChars } from '@standcast/core';
 
 import { resolveDefaultApiUrl } from './default-api-url';
 
@@ -14,10 +14,25 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly retryAfter?: number,
+    readonly issues: ApiIssue[] = [],
   ) {
     super(message);
   }
 }
+
+export type ApiIssue = { path: string; message: string };
+
+function parseIssues(value: unknown): ApiIssue[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const { path, message } = (entry ?? {}) as { path?: unknown; message?: unknown };
+    if (typeof message !== 'string') return [];
+    const joined = Array.isArray(path) ? path.map(String).join('.') : '';
+    return [{ path: stripUnsafeChars(joined), message: stripUnsafeChars(message) }];
+  });
+}
+
+export const issueText = (issue: ApiIssue) => `${issue.path || '(root)'}: ${issue.message}`;
 
 export class NetworkError extends Error {
   constructor(readonly url: string) {
@@ -59,13 +74,18 @@ async function request<T>(
   }
   const payload: unknown = await response.json().catch(() => null);
   if (response.ok) return payload as T;
-  const envelope = (payload as { error?: { code?: string; message?: string } } | null)?.error;
+  const envelope = (
+    payload as {
+      error?: { code?: string; message?: string; issues?: unknown };
+    } | null
+  )?.error;
   const retry = Number(response.headers.get('retry-after'));
   throw new ApiError(
     response.status,
     envelope?.code ?? 'http_error',
     envelope?.message ?? `HTTP ${response.status}`,
     Number.isFinite(retry) && retry > 0 ? retry : undefined,
+    parseIssues(envelope?.issues),
   );
 }
 
@@ -162,6 +182,14 @@ export type Today = { org: string; date: string; teams: string[] };
 
 export const getToday = (apiUrl: string, token: string, org: string) =>
   request<Today>(apiUrl, `/v1/today?org=${encodeURIComponent(org)}`, { token });
+
+export type PeopleList = {
+  org: string;
+  people: { login: string; name: string | null; teams: string[] }[];
+};
+
+export const getPeople = (apiUrl: string, token: string, org: string) =>
+  request<PeopleList>(apiUrl, `/v1/people?org=${encodeURIComponent(org)}`, { token });
 
 export const revokeSession = (apiUrl: string, token: string) =>
   request<unknown>(apiUrl, '/v1/sessions/current', { method: 'DELETE', token });

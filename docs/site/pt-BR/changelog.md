@@ -11,6 +11,7 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 ### Não lançado
 
 - O lembrete da daily agora mostra cada frase numa linha, no Slack e no Google Chat.
+- Na sua daily você pode escolher quem deve resolver cada impedimento ou pedido de apoio. O Standcast menciona essas pessoas ao lado do item na publicação do chat, no consolidado e no resumo dele, e envia o impedimento por mensagem direta a quem foi escolhido, em vez de definir os destinatários automaticamente; quando nenhuma dessas pessoas tem conta de chat vinculada, os gestores do time recebem (pedidos de apoio não recebem mensagem direta). Peça a lista de pessoas ao seu agente ou rode `standcast people`. Veja [Encaminhamento de impedimentos](/pt-BR/how-it-works#encaminhamento-de-impedimentos).
 
 ### 0.22.1 — 11/12/2026
 
