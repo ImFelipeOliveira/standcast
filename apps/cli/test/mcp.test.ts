@@ -784,6 +784,31 @@ describe('mcp server', () => {
     expect(api.seen.filter((s) => s.method === 'POST')).toEqual([]);
   });
 
+  test('a rejected mention names the login in the tool error', async () => {
+    const issues = [
+      {
+        path: ['blockers', 0, 'mentions', 0],
+        message: 'zed is not in a team of this organization',
+      },
+    ];
+    const { client } = await loggedIn(
+      ORGS,
+      () => ({ action: 'accept', content: { confirm: true } }),
+      {
+        '/v1/dailies': Response.json(
+          { error: { code: 'invalid_daily', message: 'invalid daily', issues } },
+          { status: 422 },
+        ),
+      },
+    );
+    const result = await client.callTool({ name: 'standcast_submit_daily', arguments: DAILY });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('invalid_daily: invalid daily');
+    expect(text(result)).toContain(
+      'blockers.0.mentions.0: zed is not in a team of this organization',
+    );
+  });
+
   test('says so when the posted date differs from the date shown', async () => {
     const { client } = await loggedIn(ORGS, () => ({
       action: 'accept',

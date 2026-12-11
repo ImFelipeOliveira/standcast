@@ -20,6 +20,7 @@ import {
   getManage,
   getPeople,
   getToday,
+  issueText,
   listAway,
   markAway,
   NetworkError,
@@ -186,6 +187,11 @@ class ToolError extends Error {
   }
 }
 
+function withIssues(error: ApiError): string {
+  if (!error.issues.length) return error.message;
+  return `${error.message}. ${error.issues.map(issueText).join('; ')}`;
+}
+
 function toolError(error: unknown): CallToolResult {
   const failure = (code: string, message: string): CallToolResult => ({
     isError: true,
@@ -198,7 +204,7 @@ function toolError(error: unknown): CallToolResult {
   if (error instanceof ApiError) {
     return error.status === 401
       ? failure('not_logged_in', error.message)
-      : failure(error.code, error.message);
+      : failure(error.code, withIssues(error));
   }
   if (error instanceof NetworkError) {
     return failure('network_error', `could not reach ${stripUnsafeChars(error.url)}`);

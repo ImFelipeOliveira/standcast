@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { stripUnsafeChars, t } from '@standcast/core';
 import pkg from '../../../package.json';
-import { ApiError, NetworkError } from './api';
+import { ApiError, issueText, NetworkError } from './api';
 import { away } from './commands/away';
 import { draft } from './commands/draft';
 import { login } from './commands/login';
@@ -42,7 +42,8 @@ function apiErrorLine(ctx: Ctx, error: ApiError): string {
     error.retryAfter === undefined
       ? ''
       : ` (${t(ctx.lang, 'cli.retryAfter', { seconds: error.retryAfter })})`;
-  return `error ${error.code}: ${error.message}${wait}`;
+  const lines = error.issues.map((issue) => `\n  ${issueText(issue)}`).join('');
+  return `error ${error.code}: ${error.message}${wait}${lines}`;
 }
 
 export async function run(argv: string[], io: Io): Promise<number> {
@@ -91,7 +92,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
     if (error instanceof ApiError) {
       io.stderr(`${apiErrorLine(ctx, error)}\n`);
-      return error.status === 401 ? EXIT.unauthenticated : EXIT.error;
+      if (error.status === 401) return EXIT.unauthenticated;
+      return error.code === 'invalid_daily' ? EXIT.invalid : EXIT.error;
     }
     if (error instanceof NetworkError) {
       io.stderr(`${t(lang, 'cli.networkError', { url: stripUnsafeChars(error.url) })}\n`);

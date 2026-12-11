@@ -500,6 +500,23 @@ describe('submit', () => {
     expect(api.seen).toHaveLength(0);
   });
 
+  test('submit shows which mention the API rejected and exits 4', async () => {
+    const issues = [
+      {
+        path: ['blockers', 0, 'mentions', 0],
+        message: 'zed is not in a team of this organization',
+      },
+    ];
+    const api = serve(() =>
+      json({ error: { code: 'invalid_daily', message: 'invalid daily', issues } }, 422),
+    );
+    const ctx = await loggedIn(api.url, ORGS, JSON.stringify(DAILY));
+    expect(await run(['submit'], ctx.io)).toBe(4);
+    const err = ctx.err.join('');
+    expect(err).toContain('error invalid_daily: invalid daily');
+    expect(err).toContain('  blockers.0.mentions.0: zed is not in a team of this organization');
+  });
+
   test('submit reads stdin', async () => {
     const api = serve(() => json({ date: '2026-10-28', teams: ['A'], late: false }));
     const ctx = await loggedIn(api.url, ORGS, JSON.stringify(DAILY));
