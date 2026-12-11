@@ -79,7 +79,7 @@ Approach 1 was chosen on 2026-12-11.
   - Errors mirror Linear: `access_denied`, `invalid_state`, and a new `jira_oauth_failed` (502).
 - Stored in `connections` with provider `jira`: `externalId` = cloud id, `externalName` = site name, `externalKey` = site host (`acme.atlassian.net`), `secretCiphertext` = encrypted `{ accessToken, refreshToken, expiresAt }`.
 - Refresh before expiry under the existing advisory lock (`rotateConnectionSecret`), storing the new refresh token every time, since the old one stops working. `invalid_grant` or an unreadable secret marks the connection invalid and the setup page asks to reconnect, as with Linear.
-- Reconnecting a different site deletes the Jira identities. Disconnecting deletes the connection and the Jira identities.
+- Reconnecting to a different site keeps the Jira identities: Atlassian account ids are the same on every site, so a trial on a sandbox site does not force everyone to link again. Disconnecting deletes the connection and the Jira identities. *(Builder-check call.)*
 - Recommendation in the setup page and docs: connect with an account that can browse the teams' projects, for example an admin or a service account.
 
 ### Linking people
@@ -94,13 +94,19 @@ Layers, each tried only when the previous one gave nothing:
      - the `/daily` skill, which tells the person how to link when the draft warns that Jira is not linked.
 3. **`members.<login>.jira`** in `standcast.yml`, which wins over the other two, as `members.<login>.linear` does today.
 
+Rules for the stored links *(builder-check calls)*:
+
+- `member_identities` gets a `source` column: `email` or `self`. The email layer never deletes or overwrites a `self` link. Today, `writeIdentityIfConnected` with no match deletes the row, which would erase self-links. The People tab shows this source; a config override shows as `config`.
+- A self-link URL is single-use and expires in 10 minutes.
+- An Atlassian account already linked to another member of the installation is refused. The person sees why, and the admin can settle it with `members.<login>.jira`.
+
 Reverse lookup (account id to login, for routing) checks the config overrides first, then the stored identities, as `loginForLinearUser` does.
 
 Not linked means: no Jira issues in that person's draft (with a `not_linked` warning), and a blocker that would go to them goes to the managers. The People tab shows each person's Jira link and where it came from.
 
 ### Reads
 
-A `JiraTracker` implements the existing `ProjectTracker` port. `createTrackerFor` returns it when the team's provider is `jira` and a valid Jira connection exists; otherwise `nullTracker`, as today. It reads only issues of the connected site and of the team's project key, mirroring `inWorkspace` and `ownsCard`. Each method is one search with explicit fields and at most 50 results:
+A `JiraTracker` implements the existing `ProjectTracker` port. `createTrackerFor` returns it when the team's provider is `jira` and a valid Jira connection exists; otherwise `nullTracker`, as today. Blocker routing picks the tracker from the provider of the blocker's link, not from the author's first team, so a Jira link routes through Jira even when the author's first team uses Linear *(builder-check call)*. It reads only issues of the connected site and of the team's project key, mirroring `inWorkspace` and `ownsCard`. Each method is one search with explicit fields and at most 50 results:
 
 | Port method | Jira read |
 | --- | --- |
