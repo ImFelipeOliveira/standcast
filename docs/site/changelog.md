@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+### 0.22.1 — 2026-12-11
+
 ### 0.22.0 — 2026-12-10
 
 - Members start in two steps: install the plugin, then run `/daily`. With Node.js installed, the Claude Code plugin starts the MCP server with an installed `standcast` of at least the plugin's version, or with `npx`, so there is no CLI to install and no restart. Without Node.js, `/daily` falls back to the CLI.
