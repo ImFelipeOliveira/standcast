@@ -8,7 +8,13 @@ const RefSchema = z
   })
   .openapi('WebhookRef');
 
-const ItemSchema = z.object({ text: z.string(), ref: RefSchema.optional() }).openapi('WebhookItem');
+const ItemSchema = z
+  .object({
+    text: z.string(),
+    ref: RefSchema.optional(),
+    mentions: z.array(z.string()).optional(),
+  })
+  .openapi('WebhookItem');
 
 const InstallationSchema = z
   .object({

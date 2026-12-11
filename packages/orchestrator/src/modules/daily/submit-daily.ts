@@ -16,13 +16,16 @@ import {
 } from '@standcast/db';
 import type { Deps } from '../../deps';
 import { logError } from '../../log-error';
+import { DomainError } from '../access/errors';
 import { type MembershipCheck, type OrgContext, resolveOrgContext } from '../access/org-context';
 import { emitEventSafely } from '../delivery/emit-event';
 import { blockerRouteId, newBlockers, newRoutedBlockers } from '../delivery/events';
 import { POST_DAILY_JOB } from '../delivery/post-daily';
 import { ROUTE_BLOCKER_JOB, type RouteBlockerJob } from '../delivery/route-blocker';
 import { enqueueDigestIfOpen } from '../delivery/send-digest';
+import { pickablePeople } from '../people/list-people';
 import { recordBlockers } from './blocker-states';
+import { mentionIssues } from './validate-mentions';
 
 export type SubmitDailyResult = { date: string; teams: string[]; late: boolean };
 
@@ -116,6 +119,11 @@ export async function submitDaily(
   options: { confirmation?: DailyConfirmation } = {},
 ): Promise<SubmitDailyResult> {
   const ctx = await resolveOrgContext(deps, isMember, member, payload.org);
+  const hasMentions = [...payload.blockers, ...payload.support].some((i) => i.mentions?.length);
+  if (hasMentions) {
+    const issues = mentionIssues(payload, await pickablePeople(deps, ctx), ctx.member.login);
+    if (issues.length > 0) throw new DomainError('invalid_daily', 'invalid daily', issues);
+  }
   const previous = await getMemberDaily(deps.db, ctx.installationId, ctx.member.id, ctx.date);
   const { id } = await upsertDaily(deps.db, {
     installationId: ctx.installationId,
