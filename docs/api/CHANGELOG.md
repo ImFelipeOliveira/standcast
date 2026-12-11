@@ -4,6 +4,8 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.23.0 — 2026-12-11
+
 - New route `GET /v1/people?org=`: the login, name and teams of the members and managers of the teams configured for the organization, for any signed-in member.
 - `POST /v1/dailies`: items of `blockers` and `support` accept `mentions`, up to 5 different GitHub logins picked to resolve the item (repeated logins count once; an empty list means nobody was picked, and a blocker is still routed automatically). A mention of a person outside the teams of the organization, or of the author, is rejected with `422 invalid_daily`: each issue has the mention's path, such as `blockers.0.mentions.1`, and the message `<login> is not in a team of this organization`, `you cannot mention yourself`, or, while GitHub cannot list every team, `<login> could not be checked because GitHub did not list every team; try again later`. Standcast mentions them in chat posts, and the blocker direct message goes to those with a chat identity, or to the managers when none has one.
 - The `daily.submitted` webhook includes `mentions` in the items of `blockers` and `support`, only when the person picked someone.
