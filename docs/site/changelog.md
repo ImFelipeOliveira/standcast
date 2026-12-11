@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- The daily reminder now shows each sentence on its own line, in Slack and Google Chat.
+
 ### 0.22.1 — 2026-12-11
 
 ### 0.22.0 — 2026-12-10

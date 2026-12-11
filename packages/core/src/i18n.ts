@@ -212,7 +212,7 @@ const ptBR = {
   'cli.confirm.description': 'Marque para enviar a daily exatamente como mostrada.',
   'reminder.title': 'Lembrete da daily',
   'reminder.body':
-    'O consolidado do time sai às {digestAt}. Envie a sua com /daily no Claude Code. Primeira vez? docs.standcast.app/pt-BR/members/getting-started',
+    'O consolidado do time sai às {digestAt}.\nEnvie a sua com /daily no Claude Code.\nPrimeira vez? docs.standcast.app/pt-BR/members/getting-started',
   'blockerRouted.title': 'Impedimento de {name}',
   'blockerRouted.body':
     '{name} confirmou um impedimento na daily: {blocker}. Você pode ajudar a destravar?',
@@ -529,7 +529,7 @@ const en = {
   'cli.confirm.description': 'Check to send the daily exactly as shown.',
   'reminder.title': 'Daily reminder',
   'reminder.body':
-    'The team digest goes out at {digestAt}. Send yours with /daily in Claude Code. First time? docs.standcast.app/members/getting-started',
+    'The team digest goes out at {digestAt}.\nSend yours with /daily in Claude Code.\nFirst time? docs.standcast.app/members/getting-started',
   'blockerRouted.title': "{name}'s blocker",
   'blockerRouted.body':
     '{name} confirmed a blocker in their daily: {blocker}. Can you help unblock it?',

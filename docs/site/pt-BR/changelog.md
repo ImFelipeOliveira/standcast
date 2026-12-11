@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- O lembrete da daily agora mostra cada frase numa linha, no Slack e no Google Chat.
+
 ### 0.22.1 — 11/12/2026
 
 ### 0.22.0 — 10/12/2026
