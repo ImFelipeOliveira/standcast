@@ -83,6 +83,19 @@ describe('submitDaily', () => {
     expect(row?.payload.blockers).toEqual(blockers);
   });
 
+  test('accepts a mention it cannot check while a manager team is unavailable', async () => {
+    const { deps, isMember, member } = await setup(config('[alice, bob]', '', '["@acme/leads"]'));
+    const resolve = deps.github.resolveTeamMembers;
+    deps.github.resolveTeamMembers = async (octokit, owner, members) => {
+      if (members.includes('@acme/leads')) throw new Error('github down');
+      return resolve(octokit, owner, members);
+    };
+    const blockers = [{ text: 'stuck', mentions: ['lead'] }];
+    await submitDaily(deps, isMember, member, { ...daily, blockers });
+    const [row] = await listDailies(db, INST, '2026-10-28');
+    expect(row?.payload.blockers).toEqual(blockers);
+  });
+
   test('does not look up team managers when nothing is mentioned', async () => {
     const { deps, isMember, member } = await setup(config('[alice, bob]', '', '["@acme/leads"]'));
     const lookup = spyOn(deps.github, 'resolveTeamMembers');

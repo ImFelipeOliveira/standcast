@@ -79,14 +79,15 @@ A was picked on 2026-12-11, and asked for each chat's native mention format, Sla
 ### Item schema
 
 - `packages/core/src/daily.ts`: blocker and support items accept `mentions?: string[]`.
-  - Up to 5 entries (an empty list means nobody and is dropped), each a GitHub login (`^[a-z0-9](?:[a-z0-9-]{0,38})$` after lowercasing).
+  - Up to 5 different people, counted after deduplication (an empty list means nobody and is dropped), each a GitHub login (`^[a-z0-9](?:[a-z0-9-]{0,38})$` after lowercasing).
   - Deduplicated case-insensitively and stored lowercase.
   - `yesterday` and `today` items keep the current schema, so `mentions` there is dropped like any unknown key.
 - The OpenAPI `DailySubmission` schema comes from core and follows. Update the webhook `WebhookItem` schema in `apps/api/src/openapi/webhooks.ts` so daily webhooks document `mentions` (the payload already carries the stored items as they are).
 
 ### Submit validation
 
-- `POST /v1/dailies` rejects with `invalid_daily` (the code other item errors use), before storing anything, when a mention is not a member or manager of a team of the org, or is the author. Each issue has the path of the mention (`blockers.0.mentions.1`) and names the login, so the skill can fix it with the person.
+- `POST /v1/dailies` rejects with `invalid_daily` (the code other item errors use), before storing anything, when a mention is not a member or manager of a team of the org, or is the author. Each issue has the path of the mention (`blockers.0.mentions.1`); the "not in a team" message names the login, so the skill can fix it with the person.
+- While GitHub cannot fully list a team (a manager team unavailable, or a team listing truncated), a login that cannot be checked is accepted rather than rejected: the daily is not lost to a GitHub failure, and an unknown login renders as `@login` text and routes like an unreachable pick.
 - Resolving managers can call GitHub, so submit resolves the teams only when the payload has at least one mention.
 
 ### Rendering

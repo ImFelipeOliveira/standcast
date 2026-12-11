@@ -121,7 +121,8 @@ export async function submitDaily(
   const ctx = await resolveOrgContext(deps, isMember, member, payload.org);
   const hasMentions = [...payload.blockers, ...payload.support].some((i) => i.mentions?.length);
   if (hasMentions) {
-    const issues = mentionIssues(payload, await pickablePeople(deps, ctx), ctx.member.login);
+    const { people, complete } = await pickablePeople(deps, ctx);
+    const issues = mentionIssues(payload, complete ? people : null, ctx.member.login);
     if (issues.length > 0) throw new DomainError('invalid_daily', 'invalid daily', issues);
   }
   const previous = await getMemberDaily(deps.db, ctx.installationId, ctx.member.id, ctx.date);

@@ -28,6 +28,16 @@ describe('mentionIssues', () => {
     ]);
   });
 
+  test('without a known list only the author is flagged', () => {
+    const daily: DailySubmission = {
+      ...base,
+      blockers: [{ text: 'stuck', mentions: ['zed', 'author'] }],
+    };
+    expect(mentionIssues(daily, null, 'author')).toEqual([
+      { path: ['blockers', 0, 'mentions', 1], message: 'you cannot mention yourself' },
+    ]);
+  });
+
   test('accepts a daily without mentions', () => {
     expect(mentionIssues({ ...base, blockers: [{ text: 'stuck' }] }, allowed, 'author')).toEqual(
       [],
