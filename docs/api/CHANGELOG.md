@@ -4,6 +4,8 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.22.0 — 2026-12-10
+
 - Internal: new session route `GET /v1/me/links?org=` (used by the CLI and the MCP tools): the signed-in person's own links in that organization, each chat and tracker provider marked `linked` or `missing`. `GET /v1/draft` now includes the same object as `links`, or `null` when the links could not be read; the draft is returned either way.
 - MCP tools: new tools `standcast_login_start` and `standcast_login_finish`. A session the API no longer accepts (401) now fails with `not_logged_in` instead of the API's error code, an account with no organization fails with the new code `no_organization`, and a sign-in that fails fails with the new code `sign_in_failed`. MCP clients that matched the old codes should match these.
 
