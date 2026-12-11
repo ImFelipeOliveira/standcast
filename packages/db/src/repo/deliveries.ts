@@ -206,6 +206,7 @@ export async function reserveBlockerRoute(
       .select({
         id: sql<string>`split_part(${deliveries.subject}, ':', 2)`,
         recipient: sql<string>`split_part(${deliveries.subject}, ':', 3)`,
+        status: deliveries.status,
       })
       .from(deliveries)
       .where(
@@ -218,12 +219,12 @@ export async function reserveBlockerRoute(
       );
     const ids = new Set(rows.map((r) => r.id));
     if (ids.has(k.blockerId)) {
-      const recipients = new Set(
-        rows
-          .filter((r) => r.id === k.blockerId && r.recipient !== ROUTE_RESERVATION)
-          .map((r) => r.recipient),
-      );
-      return { status: 'reserved', recipients: recipients.size > 0 ? recipients : null };
+      const mine = rows.filter((r) => r.id === k.blockerId && r.recipient !== ROUTE_RESERVATION);
+      const delivered = mine.some((r) => r.status === 'sent');
+      return {
+        status: 'reserved',
+        recipients: delivered ? new Set(mine.map((r) => r.recipient)) : null,
+      };
     }
     if (ids.size >= k.limit) return { status: 'capped' };
     await tx

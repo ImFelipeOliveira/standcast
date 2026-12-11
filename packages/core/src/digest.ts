@@ -17,20 +17,38 @@ import {
 
 export type DigestEntry = Person & { daily: DailyContent };
 
+export type ChatIds = ReadonlyMap<string, string>;
+
 function refLabel(ref: NonNullable<Item['ref']>, fallback: string): string {
   return (
     githubRefLabel(ref.url) ?? parseLinearIssueUrl(ref.url)?.identifier ?? ref.title ?? fallback
   );
 }
 
-function itemInlines(item: Item): Inline[] {
-  if (!item.ref) return [item.text];
+function mentionInlines(mentions: string[], chatIds: ChatIds): Inline[] {
   return [
-    item.text,
-    '\n   🔗 ',
-    { link: { text: refLabel(item.ref, item.text), url: item.ref.url } },
+    ' → ',
+    ...mentions.flatMap((login, i) => {
+      const chatUserId = chatIds.get(login);
+      return [
+        ...(i > 0 ? [', '] : []),
+        personInline({ login, ...(chatUserId ? { chatUserId } : {}) }),
+      ];
+    }),
   ];
 }
+
+function itemInlines(item: Item, chatIds: ChatIds): Inline[] {
+  return [
+    item.text,
+    ...(item.mentions?.length ? mentionInlines(item.mentions, chatIds) : []),
+    ...(item.ref
+      ? ['\n   🔗 ', { link: { text: refLabel(item.ref, item.text), url: item.ref.url } }]
+      : []),
+  ];
+}
+
+const NO_CHAT_IDS: ChatIds = new Map();
 
 function orderEntries(team: TeamConfig, entries: DigestEntry[]): DigestEntry[] {
   const order = 'memberLogins' in team ? (team.memberLogins as string[]) : team.members;
@@ -51,24 +69,33 @@ function yesterdaySpan(team: TeamConfig, date: string): string {
   return from === to ? to : t(lang, 'dateRange', { from, to });
 }
 
-function topic(label: string, items: Item[], empty: string): Block[] {
+function topic(label: string, items: Item[], empty: string, chatIds: ChatIds): Block[] {
   return [
     { type: 'paragraph', content: [`${label}:`] },
-    { type: 'list', items: items.length > 0 ? items.map(itemInlines) : empty ? [[empty]] : [] },
+    {
+      type: 'list',
+      items:
+        items.length > 0 ? items.map((item) => itemInlines(item, chatIds)) : empty ? [[empty]] : [],
+    },
   ];
 }
 
-function personSection(entry: DigestEntry, team: TeamConfig, date: string): Block[] {
+function personSection(
+  entry: DigestEntry,
+  team: TeamConfig,
+  date: string,
+  chatIds: ChatIds,
+): Block[] {
   const lang = team.language;
   const { yesterday, today, blockers, support = [] } = entry.daily;
   return [
     { type: 'paragraph', content: [personInline(entry)] },
     ...(yesterday.length > 0
-      ? topic(`${t(lang, 'yesterday')} (${yesterdaySpan(team, date)})`, yesterday, '')
+      ? topic(`${t(lang, 'yesterday')} (${yesterdaySpan(team, date)})`, yesterday, '', chatIds)
       : []),
-    ...topic(`${t(lang, 'today')} (${formatShortDate(lang, date)})`, today, ''),
-    ...topic(t(lang, 'blockers'), blockers, t(lang, 'noBlockers')),
-    ...topic(t(lang, 'support'), support, t(lang, 'noSupport')),
+    ...topic(`${t(lang, 'today')} (${formatShortDate(lang, date)})`, today, '', chatIds),
+    ...topic(t(lang, 'blockers'), blockers, t(lang, 'noBlockers'), chatIds),
+    ...topic(t(lang, 'support'), support, t(lang, 'noSupport'), chatIds),
   ];
 }
 
@@ -76,9 +103,10 @@ function attributedSection(
   entries: DigestEntry[],
   heading: string,
   pick: (daily: DailyContent) => Item[],
+  chatIds: ChatIds,
 ): Block[] {
   const items: Inline[][] = entries.flatMap((e) =>
-    pick(e.daily).map((item) => [personInline(e), ': ', ...itemInlines(item)]),
+    pick(e.daily).map((item) => [personInline(e), ': ', ...itemInlines(item, chatIds)]),
   );
   if (items.length === 0) return [];
   return [
@@ -87,12 +115,12 @@ function attributedSection(
   ];
 }
 
-function blockersSection(entries: DigestEntry[], lang: Language): Block[] {
-  return attributedSection(entries, t(lang, 'blockers'), (daily) => daily.blockers);
+function blockersSection(entries: DigestEntry[], lang: Language, chatIds: ChatIds): Block[] {
+  return attributedSection(entries, t(lang, 'blockers'), (daily) => daily.blockers, chatIds);
 }
 
-function supportSection(entries: DigestEntry[], lang: Language): Block[] {
-  return attributedSection(entries, t(lang, 'support'), (daily) => daily.support ?? []);
+function supportSection(entries: DigestEntry[], lang: Language, chatIds: ChatIds): Block[] {
+  return attributedSection(entries, t(lang, 'support'), (daily) => daily.support ?? [], chatIds);
 }
 
 function message(blocks: Block[]): Message {
@@ -104,6 +132,7 @@ type DigestInput = {
   date: string;
   entries: DigestEntry[];
   missing: Person[];
+  chatIds?: ChatIds;
 };
 
 function missingSection(missing: Person[], lang: Language): Block[] {
@@ -146,7 +175,7 @@ export function buildDigest(input: DigestInput): Message {
   const entries = orderEntries(team, input.entries);
   const blocks: Block[] = [
     digestTitle(team, date),
-    ...entries.flatMap((e) => personSection(e, team, date)),
+    ...entries.flatMap((e) => personSection(e, team, date, input.chatIds ?? NO_CHAT_IDS)),
     ...missingSection(missing, lang),
   ];
   return withLinkAction(team, [...entries, ...missing], blocks);
@@ -157,8 +186,8 @@ export function buildDigestSummary(input: DigestInput): Message {
   const lang = team.language;
   const entries = orderEntries(team, input.entries);
   const open = [
-    ...blockersSection(entries, lang),
-    ...supportSection(entries, lang),
+    ...blockersSection(entries, lang, input.chatIds ?? NO_CHAT_IDS),
+    ...supportSection(entries, lang, input.chatIds ?? NO_CHAT_IDS),
     ...missingSection(missing, lang),
   ];
   const body: Block[] =
@@ -171,10 +200,11 @@ export function buildDailyPost(
   team: TeamConfig,
   date: string,
   late: boolean,
+  chatIds: ChatIds = NO_CHAT_IDS,
 ): Message {
   const lang = team.language;
   return message([
     ...(late ? [{ type: 'paragraph' as const, content: [t(lang, 'lateDaily')] }] : []),
-    ...personSection(entry, team, date),
+    ...personSection(entry, team, date, chatIds),
   ]);
 }

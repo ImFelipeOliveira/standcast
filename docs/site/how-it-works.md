@@ -57,22 +57,23 @@ Each person's daily is posted once a day. If Bob sends again, Standcast stores t
 
 Each new blocker in a submitted daily is sent once by direct message to whoever can help, in this order:
 
-1. A pull request link in your own organization goes to the requested reviewers and the members of requested teams. With none of those, it goes to the CODEOWNERS of the files changed in the pull request, at its base branch, with teams expanded to their members.
-2. A card link in the connected Linear workspace goes to the people it depends on, in this order:
+1. The people picked in the blocker's `mentions`, when there are any. The rest of this list is skipped.
+2. A pull request link in your own organization goes to the requested reviewers and the members of requested teams. With none of those, it goes to the CODEOWNERS of the files changed in the pull request, at its base branch, with teams expanded to their members.
+3. A card link in the connected Linear workspace goes to the people it depends on, in this order:
    1. the assignees of the cards that block it ("blocked by");
    2. otherwise, the card's own assignee;
    3. otherwise, its creator;
    4. otherwise, the managers of the author's first team.
-3. Anything else goes to the managers of the author's first team.
+4. Anything else goes to the managers of the author's first team.
 
 Rules:
 
 - The author never receives their own blocker, and at most 5 people get it.
 - For cards, only people linked to Standcast are considered, and cards from another Linear workspace are never read: they go to the managers. If Linear is not connected or its access was revoked, a card blocker goes to the managers.
-- If none of the people found has a chat identity, or GitHub could not be read, the blocker goes to the managers.
+- If none of the people picked or found has a chat identity, the blocker goes to the managers; if only some of them have one, only those get it, and the managers do not. Without people picked, a pull request GitHub could not read also sends it to the managers.
 - Pull requests from other organizations are not read, and go to the managers.
-- A blocker with a link is identified by the link, so rewording it or sending the daily again does not send it again. Without a link, the text identifies it. At most 10 different blockers per daily are routed.
-- The message says why the person got it: requested reviewer, code owner, owner of the blocking card, assignee, creator or team manager.
+- A blocker with a link is identified by the link, so rewording it, changing the people picked or sending the daily again does not send it again. Without a link, the text identifies it. At most 10 different blockers per daily are routed.
+- The message says why the person got it: picked by the author, requested reviewer, code owner, owner of the blocking card, assignee, creator or team manager.
 - The message has only who reported it, the blocker text, the link and the date. It never includes the rest of the daily.
 - If there is no recipient at all, for example when the author is the team's only manager, the failed delivery `no_route_target` shows on the setup page. A manager without a chat identity shows as `no_chat_identity`.
 

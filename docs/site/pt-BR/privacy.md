@@ -13,7 +13,7 @@ Nenhum LLM processa os seus dados nos servidores do Standcast. O rascunho é mon
 O Standcast usa as permissões do GitHub App dele: Metadata (read), Contents (read), Pull requests (read), Checks (write), Commit statuses (read), Members (read) e a permissão de conta Email addresses (read). Com elas, ele lê:
 
 - o `standcast.yml` do repositório `.github-private` do dono da instalação ou, quando ele não tem o arquivo, do repositório `.github`, e se esse repositório é privado;
-- os membros dos times do GitHub citados no `standcast.yml` (`@org/time`);
+- os membros dos times do GitHub citados no `standcast.yml` (`@org/time`), e o nome de perfil do GitHub desses membros e dos gestores, para oferecê-los na lista de pessoas que uma daily pode mencionar;
 - a participação e o papel na organização, para saber quem é membro e quem é admin;
 - para a pessoa que pede o rascunho, para comparar o planejado com o feito e listar o que está pendente: os pull requests que ela abriu e aqueles em que o review dela foi pedido diretamente, com título, link, repositório, estado de rascunho, decisão de review e o estado dos checks no commit head; e, para os pull requests dos itens de "hoje" da daily anterior dela, as datas dos commits de autoria dela, os reviews dela e se foi mergeado ou fechado;
 - para os impedimentos sugeridos e o encaminhamento de impedimentos, em pull requests da organização: título, url, estado de rascunho, o momento em que ficou pronto para revisão, o estado das revisões (só contadas), as conclusões dos check runs no commit head, os caminhos dos arquivos alterados (só para achar os donos do código) e o arquivo `CODEOWNERS`;
@@ -93,7 +93,7 @@ O Standcast ainda não se conecta ao Jira, ao ClickUp, ao Asana, ao GitHub Proje
 | Conexão com o Linear | Id, nome e chave da URL do workspace e os tokens de acesso e de renovação | Tokens criptografados com AES-256-GCM |
 | Identidade no Linear | O id de usuário do Linear de cada pessoa, por instalação. O e-mail nunca é guardado | |
 | Sessões | Um hash SHA-256 de cada token de sessão da CLI e da web, o tipo e quando foi criada e usada pela última vez | Só o hash; o token em si nunca é guardado |
-| Dailies | Data, horário do primeiro e do último envio, os itens de ontem, hoje, impedimentos e pedidos de apoio com os links, e se quem confirmou foi a pessoa (`human`) ou o agente (`agent`) | |
+| Dailies | Data, horário do primeiro e do último envio, os itens de ontem, hoje, impedimentos e pedidos de apoio com os links, e os logins do GitHub escolhidos para resolver cada impedimento ou pedido de apoio (menções), e se quem confirmou foi a pessoa (`human`) ou o agente (`agent`) | |
 | Estados de impedimentos | Para cada impedimento que alguém listou: o texto e o link, o primeiro e o último dia em que apareceu, e quando foi resolvido e quem resolveu. Ficam guardados até o app ser desinstalado | |
 | Períodos de férias | Para cada período: a organização, o login do GitHub da pessoa, o primeiro e o último dia, quem marcou e quando, e quem cancelou e quando | Visíveis à pessoa, aos gestores dos times dela e aos admins da organização. Os colegas de time veem só que a pessoa está de férias hoje, em Hoje no app web |
 | Lista de quem faltou no consolidado | Para cada consolidado, as pessoas que não tinham enviado a daily quando ele foi publicado, sem quem estava de férias | |
@@ -132,6 +132,7 @@ Quando alguém pede acesso ao beta na página do Standcast, o formulário coleta
 
 | Quem | Vê |
 | --- | --- |
+| Qualquer membro da organização | O login, o nome e os times dos membros e gestores dos times configurados no `standcast.yml`, pelo `standcast people` e pela `standcast_list_people`, para escolher quem resolve um impedimento ou pedido de apoio |
 | Você | O seu rascunho, o seu planejado contra o feito, as suas pendências, os seus impedimentos sugeridos e as suas dailies e os seus períodos de férias, pelo seu agente |
 | Membros do canal do time no Slack ou do espaço do time no Google Chat | Cada daily como mensagem própria e o consolidado; com `chat.post_each_daily: false`, o consolidado com todas as dailies e as atrasadas na thread dele |
 | Gestores do time | Os consolidados, as dailies e os impedimentos confirmados do time nos últimos 90 dias, pelas tools de gestor do MCP; no app web, os períodos de férias das pessoas dos times deles |
