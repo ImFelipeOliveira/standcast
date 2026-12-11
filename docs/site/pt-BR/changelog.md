@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+### 0.24.0 — 11/12/2026
+
 - Quando o seu agente suporta formulários (elicitation do MCP), como o Claude Code, você escolhe quem deve resolver cada impedimento ou pedido de apoio numa lista do formulário de confirmação, em vez de responder com números ou logins no chat.
 - O instalador, quando usa wget como alternativa ao curl, agora baixa só por HTTPS se o wget suportar `--https-only`. Em builds do wget sem essa opção, como o BusyBox wget, o download não muda.
 
