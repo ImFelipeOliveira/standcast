@@ -44,16 +44,41 @@ const ItemSchema = z.object({
   ref: RefSchema.optional(),
 });
 
+export const MENTIONS_MAX = 5;
+
+const MentionLoginSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9](?:[a-z0-9-]{0,38})$/);
+
+const MentionedItemBase = ItemSchema.extend({
+  mentions: z
+    .array(MentionLoginSchema)
+    .transform((logins) => [...new Set(logins)])
+    .pipe(z.array(z.string()).max(MENTIONS_MAX))
+    .describe(
+      'GitHub logins of the people the author picked to resolve this blocker or support request, from standcast_list_people or GET /v1/people. At most 5 people; an empty list means nobody was picked, and a blocker is still routed to reviewers, owners or managers.',
+    )
+    .optional(),
+});
+
+type MentionedItem = z.output<typeof MentionedItemBase>;
+
+export const MentionedItemSchema = MentionedItemBase.transform(
+  ({ mentions, ...item }): MentionedItem => (mentions?.length ? { ...item, mentions } : item),
+);
+
 export const DailySubmissionSchema = z.object({
   org: z.string().min(1),
   yesterday: z.array(ItemSchema).max(30),
   today: z.array(ItemSchema).min(1).max(30),
-  blockers: z.array(ItemSchema).max(10),
-  support: z.array(ItemSchema).max(10).default([]),
+  blockers: z.array(MentionedItemSchema).max(10),
+  support: z.array(MentionedItemSchema).max(10).default([]),
 });
 
 export type Ref = z.infer<typeof RefSchema>;
-export type Item = z.infer<typeof ItemSchema>;
+export type Item = z.infer<typeof MentionedItemSchema>;
 export type DailySubmission = z.output<typeof DailySubmissionSchema>;
 export type DailySubmissionInput = z.input<typeof DailySubmissionSchema>;
 export type DailyConfirmation = 'agent' | 'human';

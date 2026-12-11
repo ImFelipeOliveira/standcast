@@ -33,8 +33,9 @@ Digite `/daily`, ou peça do seu jeito: "minha daily", "standup", "o que eu fiz 
 6. Recomenda até 5 itens de foco, cada um com um motivo curto, e pergunta em que você vai focar hoje. Escolha pelo número, diga "ok" para aceitar a recomendação, ou escreva com as suas palavras.
 7. Pergunta se algo está travando você, no seu idioma.
 8. Pergunta se você precisa de apoio de alguém, sem estar travado: um review, uma decisão, um pareamento. "Não" deixa a seção vazia.
-9. Mostra a daily final e pede a sua confirmação explícita.
-10. Envia e avisa se ela foi enviada depois do consolidado.
+9. Se você tem impedimentos ou pedidos de apoio, mostra as pessoas que você pode mencionar, entre membros e gestores dos times da organização, numeradas como `Nome (login)`, com quem divide time com você primeiro, em até 30 linhas. Para cada impedimento e pedido de apoio, pergunta quem deve resolver: números, logins ou "ninguém". O Standcast menciona essas pessoas na publicação do time (no Slack e no Google Chat a menção é nativa; quem não tem conta de chat vinculada aparece como `@login`) e envia o impedimento em mensagem direta a quem tem conta de chat vinculada, ou aos gestores quando nenhuma delas tem. Pedidos de apoio recebem a menção, mas não a mensagem direta. Trocar as pessoas depois de enviar não edita a publicação nem envia o impedimento de novo: avise a nova pessoa você mesmo. "Ninguém" não adiciona menção, e o impedimento continua indo para os revisores, responsáveis ou gestores que o Standcast encontrar. A skill nunca adiciona uma menção que você não escolheu, e, se a lista estiver indisponível, avisa e segue sem menções.
+10. Mostra a daily final, com as pessoas escolhidas ao lado de cada item, e pede a sua confirmação explícita.
+11. Envia e avisa se ela foi enviada depois do consolidado.
 
 Se o GitHub ou o Linear não responder, você ainda recebe o rascunho. A skill diz em uma linha qual fonte ficou indisponível e segue com o resto. Só contam os cards atribuídos a você.
 
@@ -81,6 +82,14 @@ Claude:  Algo está travando você?
 Você:    Esperando o banco de staging.
 Claude:  Precisa de apoio de alguém, sem estar travado?
 Você:    Um review no PR da migração antes de sexta.
+Claude:  Quem deve resolver cada um?
+         1. Bob Silva (bob)
+         2. Carol Lima (carol)
+         3. dave
+         Impedimento "esperando o banco de staging":
+Você:    3.
+Claude:  E "um review no PR da migração antes de sexta"?
+Você:    1 e 2.
 Claude:  Daily final da acme, 2026-10-28:
          Ontem
          - Adicionou rate limiting na API pública e mergeou (acme/api#42)
@@ -89,9 +98,9 @@ Claude:  Daily final da acme, 2026-10-28:
          - Revisar "Add audit log" (acme/api#51)
          - Escrever os guias para integradores (ENG-44)
          Impedimentos
-         - esperando o banco de staging
+         - esperando o banco de staging → @dave
          Pedidos de apoio
-         - Um review no PR da migração antes de sexta
+         - Um review no PR da migração antes de sexta → @bob, @carol
          Posso enviar?
 Você:    Pode.
 Claude:  Enviada para 2026-10-28. Ela é publicada no canal do backend.
