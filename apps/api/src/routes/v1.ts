@@ -305,10 +305,13 @@ const dailies = createRoute({
     }),
     404: ORG_ERRORS[404],
     409: ORG_ERRORS[409],
-    422: errorResponse('The daily is not valid, or the person is in no team.', {
-      invalid_daily: 'invalid daily',
-      not_in_team: 'you are not in any team of this organization',
-    }),
+    422: errorResponse(
+      'The daily is not valid, or the person is in no team. A mention of someone outside the teams of the organization, or of the author, is rejected with issues that name the login.',
+      {
+        invalid_daily: 'invalid daily',
+        not_in_team: 'you are not in any team of this organization',
+      },
+    ),
     429: RATE_LIMITED,
   },
 });

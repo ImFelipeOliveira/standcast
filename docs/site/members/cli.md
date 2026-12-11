@@ -199,7 +199,7 @@ standcast submit --file daily.json
 | `blockers` | Up to 10 items. Can be empty. |
 | `support` | Optional. Up to 10 items: what you need from someone else without being blocked. When missing, it is empty. |
 | `text` | 1 to 500 characters, on one line. |
-| `mentions` | Optional, only on `blockers` and `support` items. 1 to 5 GitHub logins from `standcast people`: who should resolve the item. Standcast mentions them in the post and sends them the blocker in a direct message (support requests get no direct message). A person outside your organization's teams, or yourself, gives exit code `4`. Posts already sent are not edited when you send again. |
+| `mentions` | Optional, only on `blockers` and `support` items. Up to 5 GitHub logins from `standcast people` (an empty list means nobody): who should resolve the item. Standcast mentions them in the post and sends them the blocker in a direct message (support requests get no direct message). A person outside your organization's teams, or yourself, gives exit code `4`. Posts already sent are not edited when you send again. |
 | `ref` | Optional. `kind` is `pull_request`, `issue`, `commit` or `card`; `url` uses `http` or `https`; `title` has up to 200 characters. |
 
 Text, URLs and titles cannot contain control characters (newlines and tabs included), bidirectional controls or line separators.

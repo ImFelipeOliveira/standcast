@@ -52,14 +52,22 @@ const MentionLoginSchema = z
   .toLowerCase()
   .regex(/^[a-z0-9](?:[a-z0-9-]{0,38})$/);
 
-export const MentionedItemSchema = ItemSchema.extend({
+const MentionedItemBase = ItemSchema.extend({
   mentions: z
     .array(MentionLoginSchema)
-    .min(1)
     .max(MENTIONS_MAX)
     .transform((logins) => [...new Set(logins)])
+    .describe(
+      'GitHub logins of the people the author picked to resolve this blocker or support request, from standcast_list_people or GET /v1/people. At most 5; an empty list means nobody.',
+    )
     .optional(),
 });
+
+type MentionedItem = z.output<typeof MentionedItemBase>;
+
+export const MentionedItemSchema = MentionedItemBase.transform(
+  ({ mentions, ...item }): MentionedItem => (mentions?.length ? { ...item, mentions } : item),
+);
 
 export const DailySubmissionSchema = z.object({
   org: z.string().min(1),

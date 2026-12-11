@@ -46,10 +46,9 @@ describe('DailySubmissionSchema', () => {
     expect(parsed.support[0]?.mentions).toEqual(['alice']);
   });
 
-  test('mentions reject more than 5 entries, an empty list and invalid logins', () => {
+  test('mentions reject more than 5 entries and invalid logins', () => {
     const invalid = [
       ['a', 'b', 'c', 'd', 'e', 'f'],
-      [],
       ['-alice'],
       ['a'.repeat(40)],
       ['ali ce'],
@@ -59,6 +58,16 @@ describe('DailySubmissionSchema', () => {
       const blockers = [{ text: 'b', mentions }];
       expect(DailySubmissionSchema.safeParse({ ...valid, blockers }).success).toBe(false);
     }
+  });
+
+  test('an empty mentions list means nobody and is dropped', () => {
+    const parsed = DailySubmissionSchema.parse({
+      ...valid,
+      blockers: [{ text: 'b', mentions: [] }],
+      support: [{ text: 's', mentions: [] }],
+    });
+    expect('mentions' in (parsed.blockers[0] ?? {})).toBe(false);
+    expect('mentions' in (parsed.support[0] ?? {})).toBe(false);
   });
 
   test('mentions on today items are dropped', () => {
