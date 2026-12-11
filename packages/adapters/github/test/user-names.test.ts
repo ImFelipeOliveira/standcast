@@ -41,6 +41,32 @@ describe('listUserNames', () => {
     ).toEqual([100, 50]);
   });
 
+  test('keeps the names of every batch at the 100-login boundary', async () => {
+    for (const [size, batches] of [
+      [100, [100]],
+      [101, [100, 1]],
+    ] as const) {
+      const { octokit, calls } = octokitWith({
+        'POST /graphql': () => {
+          const { variables } = JSON.parse(calls.at(-1)?.body ?? '{}') as Body;
+          const data = Object.fromEntries(
+            Object.entries(variables).map(([key, login]) => [
+              `u${key.slice(1)}`,
+              { login, name: `Name ${login}` },
+            ]),
+          );
+          return { body: JSON.stringify({ data }) };
+        },
+      });
+      const logins = Array.from({ length: size }, (_, i) => `user${i}`);
+      const names = await listUserNames(octokit, logins);
+      expect(bodies(calls).map((b) => Object.keys(b.variables).length)).toEqual([...batches]);
+      expect(names.size).toBe(size);
+      expect(names.get('user0')).toBe('Name user0');
+      expect(names.get(`user${size - 1}`)).toBe(`Name user${size - 1}`);
+    }
+  });
+
   test('keeps the other names when a login is unknown', async () => {
     const { octokit } = octokitWith({
       'POST /graphql': {

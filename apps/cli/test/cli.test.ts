@@ -510,8 +510,10 @@ describe('submit', () => {
     const api = serve(() =>
       json({ error: { code: 'invalid_daily', message: 'invalid daily', issues } }, 422),
     );
-    const ctx = await loggedIn(api.url, ORGS, JSON.stringify(DAILY));
+    const blockers = [{ text: 'stuck', mentions: ['zed'] }];
+    const ctx = await loggedIn(api.url, ORGS, JSON.stringify({ ...DAILY, blockers }));
     expect(await run(['submit'], ctx.io)).toBe(4);
+    expect(JSON.parse(api.seen[0]?.body ?? '{}').blockers).toEqual(blockers);
     const err = ctx.err.join('');
     expect(err).toContain('error invalid_daily: invalid daily');
     expect(err).toContain('  blockers.0.mentions.0: zed is not in a team of this organization');

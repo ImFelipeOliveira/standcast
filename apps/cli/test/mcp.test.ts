@@ -791,7 +791,7 @@ describe('mcp server', () => {
         message: 'zed is not in a team of this organization',
       },
     ];
-    const { client } = await loggedIn(
+    const { client, api } = await loggedIn(
       ORGS,
       () => ({ action: 'accept', content: { confirm: true } }),
       {
@@ -801,8 +801,14 @@ describe('mcp server', () => {
         ),
       },
     );
-    const result = await client.callTool({ name: 'standcast_submit_daily', arguments: DAILY });
+    const blockers = [{ text: 'stuck', mentions: ['zed'] }];
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers },
+    });
     expect(result.isError).toBe(true);
+    const posted = api.seen.find((s) => s.method === 'POST' && s.path === '/v1/dailies');
+    expect(JSON.parse(posted?.body ?? '{}').blockers).toEqual(blockers);
     expect(text(result)).toContain('invalid_daily: invalid daily');
     expect(text(result)).toContain(
       'blockers.0.mentions.0: zed is not in a team of this organization',
