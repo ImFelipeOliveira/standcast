@@ -535,6 +535,26 @@ describe('routeBlocker', () => {
     expect(fake.directs.map((d) => d.userId)).toEqual(['U0MGR']);
   });
 
+  test('a retry after a failed manager fallback reaches a picked person who linked chat since', async () => {
+    const fake = await setup({}, 'members:\n  mgr: { slack: U0MGR }');
+    const dailyId = await seedDaily([{ text: 'Stuck', mentions: ['alice'] }]);
+    const send = fake.chat.sendDirect;
+    fake.chat.sendDirect = async (userId, msg) => {
+      if (userId === 'U0MGR') throw new Error('slack down');
+      return send(userId, msg);
+    };
+    const job = { installationId: INST, dailyId, blockerIndex: 0 };
+    await expect(routeBlocker(fake.deps, job)).rejects.toThrow('slack down');
+    const alice = await upsertMember(db, {
+      githubUserId: nextUserId++,
+      login: 'alice',
+      email: null,
+    });
+    await setIdentity(db, INST, alice.id, 'slack', 'U1ALICE');
+    await routeBlocker(fake.deps, job);
+    expect(fake.directs.map((d) => d.userId)).toEqual(['U1ALICE']);
+  });
+
   test('sends one DM per target and never twice', async () => {
     const fake = await setup({ pulls: { 'acme/api#7': pull({ requestedReviewers: ['carla'] }) } });
     const dailyId = await seedDaily([prBlocker()]);
