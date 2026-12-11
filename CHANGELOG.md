@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.23.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.22.1...standcast-v0.23.0) (2026-12-11)
+
+
+### Features
+
+* **api:** list the people a daily can mention ([1e4264d](https://github.com/ImFelipeOliveira/standcast/commit/1e4264d07e603e2950fcebe7ca7058ad1afa0245))
+* **cli:** list the people a daily can mention ([e4d6a1d](https://github.com/ImFelipeOliveira/standcast/commit/e4d6a1d2de266a9a14e077ab9a7aa9066a46bb15))
+* **core:** accept mentions on blocker and support items ([e7509d5](https://github.com/ImFelipeOliveira/standcast/commit/e7509d5b2fcfbc8e008acb89d3efde9e44bd755e))
+* **core:** mention the picked people in daily posts and digests ([0dd7d60](https://github.com/ImFelipeOliveira/standcast/commit/0dd7d6038f746e58733ac00c0eb3ce7db2ebb28c))
+* **core:** treat an empty mentions list as nobody ([9b0d489](https://github.com/ImFelipeOliveira/standcast/commit/9b0d489de7a802043840e4225c77b817c51a11af))
+* **daily:** reject mentions of people outside the org's teams ([22b7a73](https://github.com/ImFelipeOliveira/standcast/commit/22b7a7361fae5a84fc387fd72ca00917ab66f88e))
+* **delivery:** resolve chat ids of mentioned people ([483a0e6](https://github.com/ImFelipeOliveira/standcast/commit/483a0e6996a36fda5fac324692767605d6a58b4f))
+* **github:** look up profile names for a list of logins ([8b336d2](https://github.com/ImFelipeOliveira/standcast/commit/8b336d24cfb5710611e5b3f51f6d385b7b9b5cd7))
+* pick who resolves a blocker or support request ([#276](https://github.com/ImFelipeOliveira/standcast/issues/276)) ([f29ed2d](https://github.com/ImFelipeOliveira/standcast/commit/f29ed2d0f5e068b9847cde12ea89b48e04858656))
+* **routing:** send the blocker DM to the people the author picked ([dceca63](https://github.com/ImFelipeOliveira/standcast/commit/dceca63604143d9dda2dc084c15973a8fad991f5))
+
+
+### Bug Fixes
+
+* **cli:** show which mention the API rejected ([f5fb2f7](https://github.com/ImFelipeOliveira/standcast/commit/f5fb2f71f6b6ae4de1c4308ea978c44cb28d1abb))
+* **core:** count the 5-mention cap after deduplication ([4474203](https://github.com/ImFelipeOliveira/standcast/commit/447420376486390f4817fd09696abc7e65639275))
+* **core:** put each sentence of the daily reminder on its own line ([376d1bc](https://github.com/ImFelipeOliveira/standcast/commit/376d1bc29b58f6d068e00c7b77be3aeff4eb5b2a))
+* **core:** put each sentence of the daily reminder on its own line ([#275](https://github.com/ImFelipeOliveira/standcast/issues/275)) ([4dd986b](https://github.com/ImFelipeOliveira/standcast/commit/4dd986ba7b2ad7a20c0f4b94cb10a2e01b715c68))
+* **daily:** accept mentions that cannot be checked while a team listing is incomplete ([be9bd0f](https://github.com/ImFelipeOliveira/standcast/commit/be9bd0fd4f60d0471feedd613d3af1c16f3aef00))
+* **daily:** reject an unchecked mention with a message that says so ([2d76b42](https://github.com/ImFelipeOliveira/standcast/commit/2d76b42fe9691aeb459f53c754931e240f5d21ab))
+* **routing:** fall back to managers when no earlier recipient is reachable ([6679378](https://github.com/ImFelipeOliveira/standcast/commit/667937893a89b3e011d143137a634ca560ed2a74))
+* **routing:** pin a retry to earlier recipients only once one received the DM ([0d80e33](https://github.com/ImFelipeOliveira/standcast/commit/0d80e337aac9f36046f0eddef3af28f5eacbf1b5))
+
 ## [0.22.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.22.0...standcast-v0.22.1) (2026-12-11)
 
 
