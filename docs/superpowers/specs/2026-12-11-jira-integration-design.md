@@ -138,6 +138,19 @@ A weekly worker job, for each installation with a valid Jira connection:
 - `closed`: delete that identity. A config override for a closed account is ignored and shown on the setup page.
 - `updated`: re-run the email layer for that member.
 
+A connection that stays invalid cannot report. Approach (b), chosen on 2026-12-11:
+
+- When an installation's Jira connection has been invalid for more than 14 days (two reporting cycles), Standcast deletes that installation's Jira identities.
+- The connection row stays, so the setup page still asks to reconnect.
+- After a reconnect, people matched by email are linked again on their own. People who linked their own account link again.
+- The setup page warns about this deletion while the connection is invalid.
+- Account ids written in `standcast.yml` are reported while a valid connection exists. Without one, Standcast reads nothing from Jira and leaves them as the admin wrote them.
+
+Rejected options:
+
+- Keeping the identities unreported until someone reconnects.
+- Reporting every installation's ids with an operator grant.
+
 ### Rate limits
 
 - Frugal by construction: one search per port method, explicit fields, at most 50 results, no changelog calls, and priorities and link types cached for 24 hours.
@@ -164,7 +177,7 @@ All changes are additive to the public API:
 ### Docs (en and pt-BR)
 
 - `integrations`: Jira moves from "coming" to available.
-- `privacy`: what is read from Jira; that emails usually stay hidden; the self-link scope; personal data reporting; nothing is written. Also fix the Linear section, which says Standcast never reads descriptions, but the production report reads them.
+- `privacy`: what is read from Jira; that emails usually stay hidden; the self-link scope; personal data reporting; the deletion of Jira links after 14 days of a broken connection; nothing is written. Also fix the Linear section, which says Standcast never reads descriptions, but the production report reads them.
 - `admin/configuration`: `tracker` with Jira and the project key; `members.<login>.jira` as an account id and how to find it.
 - `admin/install`: connecting Jira and which account to use.
 - Members' pages: `standcast link jira`.
