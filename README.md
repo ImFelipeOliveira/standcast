@@ -114,7 +114,7 @@ Standcast keeps the writing where people already work, inside their agent, and t
 - **One digest per team.** Posted to Slack or Google Chat at `digest_at`, in the team's time zone and only on workdays, with blockers first and the people who did not send listed at the end.
 - **Late dailies.** Sent after the digest, they are posted as a reply in the digest thread.
 - **Reminders.** At `remind_at`, people who have not sent their daily get one direct message, at most once a day, and never after the digest.
-- **Blocker routing.** A new blocker goes by direct message to whoever can help: the pull request's reviewers, then its CODEOWNERS, then the team managers.
+- **Blocker routing.** A new blocker goes by direct message to the people you pick or, without a pick, to whoever can help: the pull request's reviewers, then its CODEOWNERS, then the team managers.
 - **Slack or Google Chat.** Each team picks its chat in `standcast.yml`. On Google Chat, add the Standcast app to a space and link it with the code it posts; people link themselves by sending the app a direct message.
 - **Linear cards.** Connect one Linear workspace (read-only) and your own cards that started or finished appear in your draft. A blocker that links a card goes to the people who own the blocking card.
 - **Suggested blockers, only for you.** A pull request waiting too long for review, CI failing for a day or a card in progress for days shows up in your own draft. You confirm or ignore it; nobody else ever sees it.

@@ -50,6 +50,69 @@ describe('submitDaily', () => {
     expect(row?.payload.support).toEqual(support);
   });
 
+  test('rejects a mention of someone outside the teams and stores nothing', async () => {
+    const { deps, isMember, member } = await setup();
+    const blockers = [{ text: 'stuck', mentions: ['zed'] }];
+    const error = await submitDaily(deps, isMember, member, { ...daily, blockers }).catch((e) => e);
+    expect(error).toMatchObject({
+      code: 'invalid_daily',
+      details: [
+        {
+          path: ['blockers', 0, 'mentions', 0],
+          message: 'zed is not in a team of this organization',
+        },
+      ],
+    });
+    expect(await getMemberDaily(db, INST, member.id, '2026-10-28')).toBeNull();
+  });
+
+  test('rejects mentioning yourself', async () => {
+    const { deps, isMember, member } = await setup();
+    const support = [{ text: 'help', mentions: ['alice'] }];
+    await expect(submitDaily(deps, isMember, member, { ...daily, support })).rejects.toMatchObject({
+      code: 'invalid_daily',
+      details: [{ path: ['support', 0, 'mentions', 0], message: 'you cannot mention yourself' }],
+    });
+  });
+
+  test('accepts a mention of a manager who is not a member', async () => {
+    const { deps, isMember, member } = await setup(config('[alice, bob]', '', '[carol]'));
+    const blockers = [{ text: 'stuck', mentions: ['carol', 'bob'] }];
+    await submitDaily(deps, isMember, member, { ...daily, blockers });
+    const [row] = await listDailies(db, INST, '2026-10-28');
+    expect(row?.payload.blockers).toEqual(blockers);
+  });
+
+  test('rejects a mention it cannot check while a manager team is unavailable', async () => {
+    const { deps, isMember, member } = await setup(config('[alice, bob]', '', '["@acme/leads"]'));
+    const resolve = deps.github.resolveTeamMembers;
+    deps.github.resolveTeamMembers = async (octokit, owner, members) => {
+      if (members.includes('@acme/leads')) throw new Error('github down');
+      return resolve(octokit, owner, members);
+    };
+    const blockers = [{ text: 'stuck', mentions: ['lead'] }];
+    await expect(submitDaily(deps, isMember, member, { ...daily, blockers })).rejects.toMatchObject(
+      {
+        code: 'invalid_daily',
+        details: [
+          {
+            path: ['blockers', 0, 'mentions', 0],
+            message:
+              'lead could not be checked because GitHub did not list every team; try again later',
+          },
+        ],
+      },
+    );
+    expect(await getMemberDaily(db, INST, member.id, '2026-10-28')).toBeNull();
+  });
+
+  test('does not look up team managers when nothing is mentioned', async () => {
+    const { deps, isMember, member } = await setup(config('[alice, bob]', '', '["@acme/leads"]'));
+    const lookup = spyOn(deps.github, 'resolveTeamMembers');
+    await submitDaily(deps, isMember, member, daily);
+    expect(lookup.mock.calls.flatMap((c) => c[2])).not.toContain('@acme/leads');
+  });
+
   test('getToday returns the standup date without fetching activity', async () => {
     const { deps, isMember, member, calls, setNow } = await setup();
     setNow(new Date('2026-10-31T15:00:00Z'));

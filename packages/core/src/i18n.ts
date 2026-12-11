@@ -172,7 +172,7 @@ const ptBR = {
   'web.error.linear_oauth_failed.body':
     'Não foi possível concluir a conexão com o Linear. Tente conectar novamente.',
   'cli.usage':
-    'Uso: standcast <comando> [opções]\n\nComandos:\n  login     Entra com o GitHub\n  logout    Remove as credenciais locais\n  whoami    Mostra o usuário e as organizações\n  draft     Gera o rascunho da daily (JSON)\n  submit    Envia a daily (JSON em --file ou stdin)\n  suggestion confirm|ignore <id>\n            Confirma ou ignora uma sugestão de impedimento do rascunho\n  away      Marca, lista ou cancela suas ausências (--until, list, cancel <id>)\n  mcp       Inicia o servidor MCP (stdio) para agentes de IA\n\nOpções:\n  --org <login>      Organização\n  --file <caminho>   Arquivo JSON da daily\n  --api-url <url>    URL da API (STANDCAST_API_URL)\n  --sessions         Inclui as sessões locais de IA no rascunho (draft)\n  --from <data>      Primeiro dia da ausência (away), padrão hoje\n  --until <data>     Último dia da ausência (away), AAAA-MM-DD\n  --help             Mostra esta ajuda\n  --version          Mostra a versão',
+    'Uso: standcast <comando> [opções]\n\nComandos:\n  login     Entra com o GitHub\n  logout    Remove as credenciais locais\n  whoami    Mostra o usuário e as organizações\n  draft     Gera o rascunho da daily (JSON)\n  people    Lista as pessoas que uma daily pode mencionar (JSON)\n  submit    Envia a daily (JSON em --file ou stdin)\n  suggestion confirm|ignore <id>\n            Confirma ou ignora uma sugestão de impedimento do rascunho\n  away      Marca, lista ou cancela suas ausências (--until, list, cancel <id>)\n  mcp       Inicia o servidor MCP (stdio) para agentes de IA\n\nOpções:\n  --org <login>      Organização\n  --file <caminho>   Arquivo JSON da daily\n  --api-url <url>    URL da API (STANDCAST_API_URL)\n  --sessions         Inclui as sessões locais de IA no rascunho (draft)\n  --from <data>      Primeiro dia da ausência (away), padrão hoje\n  --until <data>     Último dia da ausência (away), AAAA-MM-DD\n  --help             Mostra esta ajuda\n  --version          Mostra a versão',
   'cli.invalidArgs': 'Argumentos inválidos: {message}',
   'cli.suggestionUsage':
     'Uso: standcast suggestion confirm <id> [--org <login>]\n     standcast suggestion ignore <id> [--org <login>]',
@@ -212,7 +212,7 @@ const ptBR = {
   'cli.confirm.description': 'Marque para enviar a daily exatamente como mostrada.',
   'reminder.title': 'Lembrete da daily',
   'reminder.body':
-    'O consolidado do time sai às {digestAt}. Envie a sua com /daily no Claude Code. Primeira vez? docs.standcast.app/pt-BR/members/getting-started',
+    'O consolidado do time sai às {digestAt}.\nEnvie a sua com /daily no Claude Code.\nPrimeira vez? docs.standcast.app/pt-BR/members/getting-started',
   'blockerRouted.title': 'Impedimento de {name}',
   'blockerRouted.body':
     '{name} confirmou um impedimento na daily: {blocker}. Você pode ajudar a destravar?',
@@ -223,6 +223,8 @@ const ptBR = {
   'blockerRouted.reason.card_owner':
     'Você recebeu porque você é responsável pelo card bloqueado ou o criou.',
   'blockerRouted.reason.manager': 'Você recebeu porque você é gestor do time.',
+  'blockerRouted.reason.chosen':
+    'Você recebeu porque a pessoa escolheu você para ajudar com este impedimento.',
   'blockerAlert.title': '🚧 Impedimento aberto há {age} · {team}',
   'blockerAlert.body':
     '{managers}, este impedimento segue aberto há {age}. Alguém pode ajudar a destravar?',
@@ -489,7 +491,7 @@ const en = {
   'web.error.linear_oauth_failed.title': 'Linear connection failed',
   'web.error.linear_oauth_failed.body': 'Could not finish connecting Linear. Try connecting again.',
   'cli.usage':
-    'Usage: standcast <command> [options]\n\nCommands:\n  login     Sign in with GitHub\n  logout    Remove local credentials\n  whoami    Show the user and organizations\n  draft     Build the daily draft (JSON)\n  submit    Submit the daily (JSON from --file or stdin)\n  suggestion confirm|ignore <id>\n            Confirm or ignore a suggested blocker from the draft\n  away      Mark, list or cancel your away periods (--until, list, cancel <id>)\n  mcp       Start the MCP server (stdio) for AI agents\n\nOptions:\n  --org <login>      Organization\n  --file <path>      Daily JSON file\n  --api-url <url>    API URL (STANDCAST_API_URL)\n  --sessions         Add local AI sessions to the draft (draft)\n  --from <date>      First away day (away), defaults to today\n  --until <date>     Last away day (away), YYYY-MM-DD\n  --help             Show this help\n  --version          Show the version',
+    'Usage: standcast <command> [options]\n\nCommands:\n  login     Sign in with GitHub\n  logout    Remove local credentials\n  whoami    Show the user and organizations\n  draft     Build the daily draft (JSON)\n  people    List the people a daily can mention (JSON)\n  submit    Submit the daily (JSON from --file or stdin)\n  suggestion confirm|ignore <id>\n            Confirm or ignore a suggested blocker from the draft\n  away      Mark, list or cancel your away periods (--until, list, cancel <id>)\n  mcp       Start the MCP server (stdio) for AI agents\n\nOptions:\n  --org <login>      Organization\n  --file <path>      Daily JSON file\n  --api-url <url>    API URL (STANDCAST_API_URL)\n  --sessions         Add local AI sessions to the draft (draft)\n  --from <date>      First away day (away), defaults to today\n  --until <date>     Last away day (away), YYYY-MM-DD\n  --help             Show this help\n  --version          Show the version',
   'cli.invalidArgs': 'Invalid arguments: {message}',
   'cli.suggestionUsage':
     'Usage: standcast suggestion confirm <id> [--org <login>]\n       standcast suggestion ignore <id> [--org <login>]',
@@ -529,7 +531,7 @@ const en = {
   'cli.confirm.description': 'Check to send the daily exactly as shown.',
   'reminder.title': 'Daily reminder',
   'reminder.body':
-    'The team digest goes out at {digestAt}. Send yours with /daily in Claude Code. First time? docs.standcast.app/members/getting-started',
+    'The team digest goes out at {digestAt}.\nSend yours with /daily in Claude Code.\nFirst time? docs.standcast.app/members/getting-started',
   'blockerRouted.title': "{name}'s blocker",
   'blockerRouted.body':
     '{name} confirmed a blocker in their daily: {blocker}. Can you help unblock it?',
@@ -541,6 +543,7 @@ const en = {
   'blockerRouted.reason.card_owner':
     'You got this because you are responsible for or created the blocked card.',
   'blockerRouted.reason.manager': 'You got this because you manage the team.',
+  'blockerRouted.reason.chosen': 'You got this because they picked you to help with this blocker.',
   'blockerAlert.title': '🚧 Blocker open for {age} · {team}',
   'blockerAlert.body':
     '{managers}, this blocker has been open for {age}. Can someone help unblock it?',
