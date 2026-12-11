@@ -297,6 +297,24 @@ describe('postDaily on a team that posts each daily', () => {
     expect((await getDelivery(db, dailyKey(job.memberId)))?.status).toBe('sent');
   });
 
+  test('mentions a picked person outside the author teams', async () => {
+    const { deps, job, google } = await postingSetup();
+    const carol = await seedMember('Carol', 3);
+    await setIdentity(db, INST, carol.id, 'google-chat', 'users/333');
+    await upsertDaily(db, {
+      installationId: INST,
+      memberId: job.memberId,
+      date: DATE,
+      payload: { ...daily, blockers: [{ text: 'need review', mentions: ['carol', 'dave'] }] },
+      submittedAt: new Date('2026-10-28T14:00:00Z'),
+    });
+    await linkSpace('spaces/AAAA');
+    await postDaily(deps, job);
+    const msg = JSON.stringify(google.posted[0]?.msg);
+    expect(msg).toContain('{"mention":"users/333"}');
+    expect(msg).toContain('@dave');
+  });
+
   test('marks the post late when the daily was first sent after the digest', async () => {
     const { deps, google } = await postingSetup(true);
     const bob = await upsertMember(db, { githubUserId: 2, login: 'bob', email: null });
