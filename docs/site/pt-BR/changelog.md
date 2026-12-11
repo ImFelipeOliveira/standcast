@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Quando o seu agente suporta formulários (elicitation do MCP), como o Claude Code, você escolhe quem deve resolver cada impedimento ou pedido de apoio numa lista do formulário de confirmação, em vez de responder com números ou logins no chat.
+
 ### 0.23.0 — 11/12/2026
 
 - O lembrete da daily agora mostra cada frase numa linha, no Slack e no Google Chat.
