@@ -8,6 +8,7 @@ import {
   hasUnsafeChars,
   type Item,
   type Language,
+  MENTIONS_MAX,
   stripUnsafeChars,
   t,
 } from '@standcast/core';
@@ -24,6 +25,7 @@ import {
   listAway,
   markAway,
   NetworkError,
+  type PeopleList,
   postDaily,
   type Session as SignedInSession,
 } from '../api';
@@ -293,25 +295,88 @@ function validDaily(daily: DailySubmissionInput): DailySubmission {
   return parsed.data;
 }
 
+const MENTIONED_SECTIONS = ['blockers', 'support'] as const;
+type MentionedSection = (typeof MENTIONED_SECTIONS)[number];
+const FIELD_TEXT_MAX = 80;
+
+const mentionKey = (section: MentionedSection, index: number) => `mentions_${section}_${index}`;
+
+function fieldText(text: string): string {
+  const clean = stripUnsafeChars(text);
+  return clean.length > FIELD_TEXT_MAX ? `${clean.slice(0, FIELD_TEXT_MAX - 1)}…` : clean;
+}
+
+async function mentionablePeople(
+  s: Session,
+  daily: DailySubmission,
+): Promise<PeopleList['people']> {
+  if (daily.blockers.length + daily.support.length === 0) return [];
+  try {
+    return (await getPeople(s.apiUrl, s.token, s.org)).people;
+  } catch {
+    return [];
+  }
+}
+
+function mentionFields(lang: Language, daily: DailySubmission, people: PeopleList['people']) {
+  const options = people.map((person) => ({
+    const: person.login,
+    title: person.name ? `${stripUnsafeChars(person.name)} (${person.login})` : person.login,
+  }));
+  const known = new Set(people.map((person) => person.login));
+  return Object.fromEntries(
+    MENTIONED_SECTIONS.flatMap((section) =>
+      daily[section].map((item, index) => [
+        mentionKey(section, index),
+        {
+          type: 'array' as const,
+          title: t(lang, `cli.confirm.mentions.${section}`, { text: fieldText(item.text) }),
+          description: t(lang, 'cli.confirm.mentions.description'),
+          maxItems: MENTIONS_MAX,
+          items: { anyOf: options },
+          default: (item.mentions ?? []).filter((login) => known.has(login)),
+        },
+      ]),
+    ),
+  );
+}
+
+function withPicked(daily: DailySubmission, content: Record<string, unknown>): DailySubmission {
+  const picked = (section: MentionedSection) =>
+    daily[section].map(({ mentions, ...item }, index) => {
+      const value = content[mentionKey(section, index)];
+      const logins = Array.isArray(value)
+        ? value.filter((login): login is string => typeof login === 'string')
+        : [];
+      return logins.length > 0 ? { ...item, mentions: logins } : item;
+    });
+  return { ...daily, blockers: picked('blockers'), support: picked('support') };
+}
+
 async function confirmSubmission(
   server: McpServer,
   lang: Language,
   s: Session,
   daily: DailySubmission,
   confirmed: true | undefined,
-): Promise<{ confirmation: DailyConfirmation; shownDate?: string }> {
+): Promise<{ confirmation: DailyConfirmation; daily: DailySubmission; shownDate?: string }> {
   if (!server.server.getClientCapabilities()?.elicitation?.form) {
     if (confirmed !== true) throw new ToolError('confirmation_required', CONFIRMATION_RULE);
-    return { confirmation: 'agent' };
+    return { confirmation: 'agent', daily };
   }
-  const today = await getToday(s.apiUrl, s.token, s.org);
+  const [today, people] = await Promise.all([
+    getToday(s.apiUrl, s.token, s.org),
+    mentionablePeople(s, daily),
+  ]);
+  const picking = people.length > 0;
   const answer = await server.server.elicitInput(
     {
       mode: 'form',
-      message: dailySummary(lang, daily, today.date),
+      message: dailySummary(lang, picking ? withPicked(daily, {}) : daily, today.date),
       requestedSchema: {
         type: 'object',
         properties: {
+          ...(picking ? mentionFields(lang, daily, people) : {}),
           confirm: {
             type: 'boolean',
             title: t(lang, 'cli.confirm.title'),
@@ -327,7 +392,11 @@ async function confirmSubmission(
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
     throw new ToolError('not_confirmed', 'the person did not confirm the daily. Nothing was sent.');
   }
-  return { confirmation: 'human', shownDate: today.date };
+  return {
+    confirmation: 'human',
+    daily: picking ? withPicked(daily, answer.content) : daily,
+    shownDate: today.date,
+  };
 }
 
 function dateMismatchNote(shown: string | undefined, posted: unknown): string | undefined {
@@ -555,14 +624,12 @@ export function registerTools(server: McpServer, io: Io): void {
           blockers: input.blockers,
           support: input.support,
         });
-        const { confirmation, shownDate } = await confirmSubmission(
-          server,
-          cliLanguage(io.env),
-          s,
-          daily,
-          input.confirmed,
-        );
-        const result = (await postDaily(s.apiUrl, s.token, daily, confirmation)) as Record<
+        const {
+          confirmation,
+          shownDate,
+          daily: confirmed,
+        } = await confirmSubmission(server, cliLanguage(io.env), s, daily, input.confirmed);
+        const result = (await postDaily(s.apiUrl, s.token, confirmed, confirmation)) as Record<
           string,
           unknown
         >;
@@ -711,10 +778,11 @@ export function registerTools(server: McpServer, io: Io): void {
     {
       title: 'List the people a daily can mention',
       description:
-        'Lists the people of the organization that can be mentioned on a blocker or a support request, with their GitHub login, name and teams. Use the login (lowercase) in the mentions of an item.',
+        'Lists the people of the organization that can be mentioned on a blocker or a support request, with their GitHub login, name and teams. Use the login (lowercase) in the mentions of an item. When pickInForm is true, the confirmation form of standcast_submit_daily asks the person who should resolve each blocker and support request: do not ask in the chat.',
       inputSchema: { org },
       outputSchema: {
         org: z.string(),
+        pickInForm: z.boolean(),
         people: z.array(
           z.looseObject({
             login: z.string(),
@@ -735,7 +803,8 @@ export function registerTools(server: McpServer, io: Io): void {
       respond(
         async () => {
           const s = await session(io, input.org);
-          return getPeople(s.apiUrl, s.token, s.org);
+          const pickInForm = Boolean(server.server.getClientCapabilities()?.elicitation?.form);
+          return { ...(await getPeople(s.apiUrl, s.token, s.org)), pickInForm };
         },
         { untrusted: true },
       ),
