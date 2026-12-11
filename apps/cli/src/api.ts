@@ -163,6 +163,14 @@ export type Today = { org: string; date: string; teams: string[] };
 export const getToday = (apiUrl: string, token: string, org: string) =>
   request<Today>(apiUrl, `/v1/today?org=${encodeURIComponent(org)}`, { token });
 
+export type PeopleList = {
+  org: string;
+  people: { login: string; name: string | null; teams: string[] }[];
+};
+
+export const getPeople = (apiUrl: string, token: string, org: string) =>
+  request<PeopleList>(apiUrl, `/v1/people?org=${encodeURIComponent(org)}`, { token });
+
 export const revokeSession = (apiUrl: string, token: string) =>
   request<unknown>(apiUrl, '/v1/sessions/current', { method: 'DELETE', token });
 

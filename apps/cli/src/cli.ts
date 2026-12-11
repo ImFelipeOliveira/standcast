@@ -7,6 +7,7 @@ import { draft } from './commands/draft';
 import { login } from './commands/login';
 import { logout } from './commands/logout';
 import { mcp } from './commands/mcp';
+import { people } from './commands/people';
 import { submit } from './commands/submit';
 import { suggestion } from './commands/suggestion';
 import { whoami } from './commands/whoami';
@@ -29,6 +30,7 @@ const COMMANDS: Record<string, (ctx: Ctx) => Promise<number>> = {
   logout,
   whoami,
   draft,
+  people,
   submit,
   suggestion,
   away,

@@ -195,6 +195,30 @@ describe('logout and whoami', () => {
   });
 });
 
+describe('people', () => {
+  const PEOPLE = { org: 'acme', people: [{ login: 'alice', name: 'Alice', teams: ['backend'] }] };
+
+  test('people without login exits 2', async () => {
+    const ctx = await makeIo();
+    expect(await run(['people'], ctx.io)).toBe(2);
+  });
+
+  test('people ambiguous org exits 3', async () => {
+    const api = serve(() => json({}));
+    const ctx = await loggedIn(api.url);
+    expect(await run(['people'], ctx.io)).toBe(3);
+    expect(api.seen).toHaveLength(0);
+  });
+
+  test('people prints the API JSON for --org', async () => {
+    const api = serve(() => json(PEOPLE));
+    const ctx = await loggedIn(api.url);
+    expect(await run(['people', '--org', 'acme'], ctx.io)).toBe(0);
+    expect(JSON.parse(ctx.out.join(''))).toEqual(PEOPLE);
+    expect(api.seen[0]).toMatchObject({ path: '/v1/people?org=acme', auth: 'Bearer sc_tok' });
+  });
+});
+
 describe('draft', () => {
   test('draft without login exits 2', async () => {
     const ctx = await makeIo();

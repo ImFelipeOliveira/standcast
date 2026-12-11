@@ -7,6 +7,7 @@ import { ElicitRequestSchema, type ElicitResult } from '@modelcontextprotocol/sd
 import { writeCredentials } from '../src/credentials';
 import type { Io } from '../src/io';
 import { createMcpServer } from '../src/mcp/server';
+import { dailySummary } from '../src/mcp/tools';
 import { makeIo } from './support';
 
 type Seen = {
@@ -110,6 +111,8 @@ const BLOCKERS = {
   next_cursor: null,
 };
 
+const PEOPLE = { org: 'acme', people: [{ login: 'alice', name: null, teams: ['backend'] }] };
+
 function fakeApi(overrides: Record<string, unknown> = {}) {
   const seen: Seen[] = [];
   const server = Bun.serve({
@@ -131,6 +134,7 @@ function fakeApi(overrides: Record<string, unknown> = {}) {
         return Response.json({ org: 'acme', date: '2026-10-29', teams: ['backend'] });
       }
       if (url.pathname === '/v1/draft') return Response.json(DRAFT);
+      if (url.pathname === '/v1/people') return Response.json(PEOPLE);
       if (url.pathname === '/v1/me/links') return Response.json(MY_LINKS);
       if (url.pathname === `/v1/suggestions/${SUGGESTION_ID}/decision`) {
         return new Response(null, { status: 204 });
@@ -243,6 +247,7 @@ const TOOLS = [
   'standcast_get_draft',
   'standcast_list_blockers',
   'standcast_list_dailies',
+  'standcast_list_people',
   'standcast_list_teams',
   'standcast_login_finish',
   'standcast_login_start',
@@ -886,6 +891,7 @@ describe('mcp server', () => {
       standcast_get_draft: {},
       standcast_submit_daily: { ...DAILY, confirmed: true },
       standcast_list_teams: {},
+      standcast_list_people: {},
       standcast_get_digest: { team: 'backend', date: '2026-10-27' },
       standcast_list_dailies: { team: 'backend', from: '2026-10-20', to: '2026-10-27' },
       standcast_list_blockers: { team: 'backend' },
@@ -923,6 +929,29 @@ describe('mcp server', () => {
     const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('network_error');
+  });
+
+  test('list_people returns the people as untrusted data', async () => {
+    const { client, api } = await loggedIn();
+    const result = await client.callTool({ name: 'standcast_list_people', arguments: {} });
+    expect(result.structuredContent).toEqual({ ...PEOPLE, untrusted: true });
+    expect(fenced(result)).toEqual(PEOPLE);
+    expect(api.seen.map((s) => s.path)).toEqual(['/v1/people?org=acme']);
+  });
+
+  test('the confirmation summary shows the mentions of an item', () => {
+    const summary = dailySummary(
+      'en',
+      {
+        org: 'acme',
+        yesterday: [],
+        today: [],
+        blockers: [{ text: 'Launch', mentions: ['alice', 'bruno-dev'] }],
+        support: [],
+      },
+      '2026-10-29',
+    );
+    expect(summary).toContain('- Launch → @alice, @bruno-dev');
   });
 
   test('manager tools list and return the api data', async () => {
