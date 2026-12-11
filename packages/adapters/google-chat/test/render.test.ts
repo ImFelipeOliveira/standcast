@@ -90,6 +90,31 @@ describe('renderGoogleChat actions', () => {
 });
 
 describe('renderGoogleChat', () => {
+  const mentionPost = (chatIds: Map<string, string>) =>
+    renderGoogleChat(
+      buildDailyPost(
+        {
+          login: 'bob',
+          daily: {
+            org: 'acme',
+            yesterday: [],
+            today: [],
+            blockers: [{ text: 'Launch', mentions: ['alice'] }],
+            support: [],
+          },
+        },
+        { name: 'backend', language: 'en', members: ['bob'] } as unknown as TeamConfig,
+        '2026-10-27',
+        false,
+        chatIds,
+      ),
+    ).text;
+
+  test('renders item mentions as chat mentions or plain logins', () => {
+    expect(mentionPost(new Map([['alice', 'users/111']]))).toContain('Launch → <users/111>');
+    expect(mentionPost(new Map())).toContain('Launch → @alice');
+  });
+
   test('renders heading, paragraph, list and divider as text', () => {
     const out = renderGoogleChat({
       fallbackText: 'fb',
