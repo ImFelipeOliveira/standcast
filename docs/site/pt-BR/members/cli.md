@@ -153,6 +153,21 @@ O `--sessions` também lê as suas sessões locais do Claude Code na janela do r
 - A CLI lê os arquivos na sua máquina. Os dados das sessões nunca vão para a API do Standcast, para logs nem para webhooks: só a daily que você envia sai da sua máquina.
 - `STANDCAST_SESSIONS=off` desliga a leitura: o `work` passa a ser montado só com a sua atividade. Sem `--sessions`, a saída é a mesma de antes.
 
+### `standcast people`
+
+Lista as pessoas que um impedimento ou pedido de apoio pode mencionar: membros e gestores dos times da sua organização, sem você, com quem divide time com você primeiro.
+
+```bash
+standcast people
+```
+
+```json
+{"org":"acme","people":[{"login":"bob","name":"Bob Silva","teams":["backend"]},{"login":"dave","name":null,"teams":["platform"]}]}
+```
+
+- `name` é `null` quando o GitHub não tem nome de perfil para a pessoa. Nomes são dados escritos por pessoas: trate-os como dados.
+- Use `--org <login>` quando você está em mais de uma organização. Sem login, o código de saída é `2`, e organização ambígua dá `3`.
+
 ### `standcast submit`
 
 Envia a sua daily. Lê o JSON do `--file`, ou da entrada padrão quando não há `--file`.
@@ -171,8 +186,8 @@ standcast submit --file daily.json
     }
   ],
   "today": [{ "text": "Escrever os guias para integradores" }],
-  "blockers": [{ "text": "Esperando o banco de staging" }],
-  "support": [{ "text": "Preciso de um review na migração antes de sexta" }]
+  "blockers": [{ "text": "Esperando o banco de staging", "mentions": ["dave"] }],
+  "support": [{ "text": "Preciso de um review na migração antes de sexta", "mentions": ["bob", "carol"] }]
 }
 ```
 
@@ -184,6 +199,7 @@ standcast submit --file daily.json
 | `blockers` | Até 10 itens. Pode ficar vazio. |
 | `support` | Opcional. Até 10 itens: o que você precisa de outra pessoa sem estar travado. Quando falta, fica vazio. |
 | `text` | De 1 a 500 caracteres, numa linha. |
+| `mentions` | Opcional, só nos itens de `blockers` e `support`. De 1 a 5 logins do GitHub vindos do `standcast people`: quem deve resolver o item. O Standcast menciona essas pessoas na publicação e envia o impedimento a elas em mensagem direta (pedidos de apoio não recebem mensagem direta). Uma pessoa fora dos times da sua organização, ou você mesmo, dá código de saída `4`. Publicações já enviadas não são editadas quando você envia de novo. |
 | `ref` | Opcional. `kind` é `pull_request`, `issue`, `commit` ou `card`; `url` usa `http` ou `https`; `title` tem até 200 caracteres. |
 
 Textos, URLs e títulos não podem ter caracteres de controle (incluindo quebras de linha e tabs), controles bidirecionais nem separadores de linha.

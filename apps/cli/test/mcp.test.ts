@@ -325,6 +325,8 @@ describe('mcp server', () => {
     expect(instructions).toContain('the pull request ref when it has one, otherwise the card ref');
     expect(instructions).toContain('A line built only from sessions has no ref.');
     expect(instructions).toContain('never sent to Standcast');
+    expect(instructions).toContain('standcast_list_people');
+    expect(instructions).toContain('Never add a mention the person did not pick');
   });
 
   test('instructions open the daily with the plan and pending work', async () => {
@@ -1023,6 +1025,7 @@ describe('mcp server', () => {
     expect(body).toContain('standcast_decide_suggestion');
     expect(body).toContain("Never add a suggestion without the person's answer");
     expect(body).toContain('support');
+    expect(body).toContain('standcast_list_people');
     for (const rule of DAILY_PLAN_RULES) expect(body).toContain(rule);
     for (const rule of GROUPING_RULES) expect(body).toContain(rule);
     expect(body).not.toMatch(/manager will see/i);
@@ -1035,6 +1038,7 @@ describe('mcp server', () => {
       /^\d+\. Focus/m,
       /^\d+\. Today/m,
       /^\d+\. Support/m,
+      /^\d+\. Mentions/m,
       /^\d+\. Show me the final daily/m,
       /^\d+\. Only after I explicitly confirm, call standcast_submit_daily/m,
     ];
