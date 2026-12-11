@@ -791,20 +791,16 @@ describe('mcp server', () => {
         message: 'zed is not in a team of this organization',
       },
     ];
-    const { client, api } = await loggedIn(
-      ORGS,
-      () => ({ action: 'accept', content: { confirm: true } }),
-      {
-        '/v1/dailies': Response.json(
-          { error: { code: 'invalid_daily', message: 'invalid daily', issues } },
-          { status: 422 },
-        ),
-      },
-    );
+    const { client, api } = await loggedIn(ORGS, undefined, {
+      '/v1/dailies': Response.json(
+        { error: { code: 'invalid_daily', message: 'invalid daily', issues } },
+        { status: 422 },
+      ),
+    });
     const blockers = [{ text: 'stuck', mentions: ['zed'] }];
     const result = await client.callTool({
       name: 'standcast_submit_daily',
-      arguments: { ...DAILY, blockers },
+      arguments: { ...DAILY, blockers, confirmed: true },
     });
     expect(result.isError).toBe(true);
     const posted = api.seen.find((s) => s.method === 'POST' && s.path === '/v1/dailies');
@@ -865,6 +861,103 @@ describe('mcp server', () => {
         },
       },
     });
+  });
+
+  test('with elicitation, the form asks who resolves each blocker and support request', async () => {
+    const people = {
+      org: 'acme',
+      people: [
+        { login: 'alice', name: null, teams: ['backend'] },
+        { login: 'bruno-dev', name: 'Bruno', teams: ['backend'] },
+      ],
+    };
+    const asked: string[] = [];
+    const { client, api } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return {
+          action: 'accept',
+          content: { confirm: true, mentions_blockers_0: ['bruno-dev'], mentions_support_0: [] },
+        };
+      },
+      { '/v1/people': people },
+    );
+    const schemas: unknown[] = [];
+    const server = mcpServers[mcpServers.length - 1];
+    if (!server) throw new Error('no server');
+    const elicit = server.server.elicitInput.bind(server.server);
+    server.server.elicitInput = (params, options) => {
+      if ('requestedSchema' in params) schemas.push(params.requestedSchema);
+      return elicit(params, options);
+    };
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: {
+        ...DAILY,
+        blockers: [{ text: 'Waiting on the vendor contract' }],
+        support: [{ text: 'Help with the deploy', mentions: ['alice'] }],
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const options = [
+      { const: 'alice', title: 'alice' },
+      { const: 'bruno-dev', title: 'Bruno (bruno-dev)' },
+    ];
+    expect(schemas[0]).toMatchObject({
+      properties: {
+        mentions_blockers_0: {
+          type: 'array',
+          title: 'Who should resolve "Waiting on the vendor contract"?',
+          maxItems: 5,
+          items: { anyOf: options },
+          default: [],
+        },
+        mentions_support_0: {
+          type: 'array',
+          title: 'Who can help with "Help with the deploy"?',
+          items: { anyOf: options },
+          default: ['alice'],
+        },
+      },
+    });
+    expect(asked[0]).not.toContain('@alice');
+    const posted = JSON.parse(api.seen.find((s) => s.method === 'POST')?.body ?? '{}');
+    expect(posted.blockers).toEqual([
+      { text: 'Waiting on the vendor contract', mentions: ['bruno-dev'] },
+    ]);
+    expect(posted.support).toEqual([{ text: 'Help with the deploy' }]);
+  });
+
+  test('when the people list fails, the form keeps the mentions it was given', async () => {
+    const schemas: unknown[] = [];
+    const { client, api } = await loggedIn(
+      ORGS,
+      () => ({ action: 'accept', content: { confirm: true } }),
+      { '/v1/people': new Response('down', { status: 500 }) },
+    );
+    const server = mcpServers[mcpServers.length - 1];
+    if (!server) throw new Error('no server');
+    const elicit = server.server.elicitInput.bind(server.server);
+    server.server.elicitInput = (params, options) => {
+      if ('requestedSchema' in params) schemas.push(params.requestedSchema);
+      return elicit(params, options);
+    };
+    const support = [{ text: 'Help with the deploy', mentions: ['alice'] }];
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, support },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(Object.keys((schemas[0] as { properties: object }).properties)).toEqual(['confirm']);
+    const posted = JSON.parse(api.seen.find((s) => s.method === 'POST')?.body ?? '{}');
+    expect(posted.support).toEqual(support);
+  });
+
+  test('list_people says whether the confirmation form picks the people', async () => {
+    const { client } = await loggedIn(ORGS, () => ({ action: 'cancel' }));
+    const result = await client.callTool({ name: 'standcast_list_people', arguments: {} });
+    expect(result.structuredContent).toMatchObject({ pickInForm: true });
   });
 
   test('with elicitation, decline, cancel or an unchecked box sends nothing', async () => {
@@ -967,8 +1060,8 @@ describe('mcp server', () => {
   test('list_people returns the people as untrusted data', async () => {
     const { client, api } = await loggedIn();
     const result = await client.callTool({ name: 'standcast_list_people', arguments: {} });
-    expect(result.structuredContent).toEqual({ ...PEOPLE, untrusted: true });
-    expect(fenced(result)).toEqual(PEOPLE);
+    expect(result.structuredContent).toEqual({ ...PEOPLE, pickInForm: false, untrusted: true });
+    expect(fenced(result)).toEqual({ ...PEOPLE, pickInForm: false });
     expect(api.seen.map((s) => s.path)).toEqual(['/v1/people?org=acme']);
   });
 

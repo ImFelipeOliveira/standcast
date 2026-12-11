@@ -10,6 +10,9 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- When your agent supports forms (MCP elicitation), as Claude Code does, you pick who should resolve each blocker or support request from a list in the confirmation form, instead of answering with numbers or logins in the chat.
+- The installer's wget fallback now downloads only over HTTPS when wget supports `--https-only`. On wget builds without that option, such as BusyBox wget, the download is unchanged.
+
 ### 0.23.0 — 2026-12-11
 
 - The daily reminder now shows each sentence on its own line, in Slack and Google Chat.

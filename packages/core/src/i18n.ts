@@ -210,6 +210,9 @@ const ptBR = {
   'cli.confirm.none': '(nenhum)',
   'cli.confirm.title': 'Enviar esta daily',
   'cli.confirm.description': 'Marque para enviar a daily exatamente como mostrada.',
+  'cli.confirm.mentions.blockers': 'Quem deve resolver "{text}"?',
+  'cli.confirm.mentions.support': 'Quem pode ajudar com "{text}"?',
+  'cli.confirm.mentions.description': 'Até 5 pessoas. Elas são mencionadas ao lado do item.',
   'reminder.title': 'Lembrete da daily',
   'reminder.body':
     'O consolidado do time sai às {digestAt}.\nEnvie a sua com /daily no Claude Code.\nPrimeira vez? docs.standcast.app/pt-BR/members/getting-started',
@@ -529,6 +532,9 @@ const en = {
   'cli.confirm.none': '(none)',
   'cli.confirm.title': 'Send this daily',
   'cli.confirm.description': 'Check to send the daily exactly as shown.',
+  'cli.confirm.mentions.blockers': 'Who should resolve "{text}"?',
+  'cli.confirm.mentions.support': 'Who can help with "{text}"?',
+  'cli.confirm.mentions.description': 'Up to 5 people. They are mentioned next to the item.',
   'reminder.title': 'Daily reminder',
   'reminder.body':
     'The team digest goes out at {digestAt}.\nSend yours with /daily in Claude Code.\nFirst time? docs.standcast.app/members/getting-started',
