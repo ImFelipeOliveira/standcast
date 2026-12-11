@@ -412,6 +412,26 @@ describe('today', () => {
   });
 });
 
+describe('people', () => {
+  test('lists the people of the org teams without the caller', async () => {
+    await seed();
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/people?org=acme');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      org: 'acme',
+      people: [{ login: 'bob', name: null, teams: ['Alpha'] }],
+    });
+    expect((await get(h, null, '/v1/people?org=acme')).status).toBe(401);
+    const missing = await get(h, token, '/v1/people');
+    expect(missing.status).toBe(422);
+    expect(((await missing.json()) as { error: { code: string } }).error.code).toBe(
+      'invalid_request',
+    );
+  });
+});
+
 describe('draft', () => {
   test('draft requires auth', async () => {
     const h = harness();

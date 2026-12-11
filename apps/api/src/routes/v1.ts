@@ -11,6 +11,7 @@ import {
   getMyLinks,
   getToday,
   listAway,
+  listPeople,
   markAway,
   startSession,
   submitDaily,
@@ -39,6 +40,8 @@ import {
   MetaSchema,
   MY_LINKS_EXAMPLE,
   MyLinksSchema,
+  PEOPLE_EXAMPLE,
+  PeopleSchema,
   RATE_LIMITED,
   rateHeaders,
   SESSION_EXAMPLE,
@@ -222,6 +225,35 @@ const today = createRoute({
           example: { org: 'acme', date: '2026-10-28', teams: ['Alpha'] },
         },
       },
+    },
+    401: UNAUTHORIZED,
+    403: errorResponse('The person has no access to the organization.', {
+      forbidden: 'not a member of this organization',
+    }),
+    404: ORG_ERRORS[404],
+    409: ORG_ERRORS[409],
+    422: errorResponse('The request or the person is not valid for this organization.', {
+      invalid_request: 'org is required',
+      not_in_team: 'you are not in any team of this organization',
+    }),
+    429: RATE_LIMITED,
+  },
+});
+
+const people = createRoute({
+  method: 'get',
+  path: '/v1/people',
+  tags: ['Daily'],
+  summary: 'List the people a daily can mention',
+  description:
+    "Returns the members and managers of the organization's teams, without the caller, so the person can pick who should resolve a blocker or a support request. People who share a team with the caller come first, then the rest, each group sorted by name. `name` is the GitHub profile name, or null when it is not available. `org` is required.\n\nRetorna os membros e gestores dos times da organização, sem quem chama, para a pessoa escolher quem deve resolver um bloqueio ou um pedido de apoio. Quem divide time com quem chama vem primeiro, depois os demais, cada grupo ordenado por nome. `name` é o nome do perfil no GitHub, ou null quando não está disponível. `org` é obrigatório.",
+  security: [{ session: [] }],
+  request: { query: orgQuery },
+  responses: {
+    200: {
+      description: 'The people that can be picked.',
+      headers: rateHeaders,
+      content: { 'application/json': { schema: PeopleSchema, example: PEOPLE_EXAMPLE } },
     },
     401: UNAUTHORIZED,
     403: errorResponse('The person has no access to the organization.', {
@@ -485,6 +517,7 @@ export function v1Routes(deps: Deps, options: V1Options): OpenAPIHono<Env> {
     '/v1/draft',
     '/v1/me/links',
     '/v1/today',
+    '/v1/people',
     '/v1/dailies',
     '/v1/suggestions/*',
     '/v1/away',
@@ -533,6 +566,13 @@ export function v1Routes(deps: Deps, options: V1Options): OpenAPIHono<Env> {
     today,
     async (c) =>
       c.json(await getToday(deps, isMember, c.get('member'), c.req.valid('query').org), 200),
+    requireOrg,
+  );
+
+  app.openapi(
+    people,
+    async (c) =>
+      c.json(await listPeople(deps, isMember, c.get('member'), c.req.valid('query').org), 200),
     requireOrg,
   );
 
