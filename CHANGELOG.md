@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.22.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.22.0...standcast-v0.22.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ci:** retry the MCP Registry publish until npm shows the new version ([#272](https://github.com/ImFelipeOliveira/standcast/issues/272)) ([5ea52fd](https://github.com/ImFelipeOliveira/standcast/commit/5ea52fd920d2cb77e76441b3cb6c533e370d843e))
+* **orchestrator:** match www.github.com and www.linear.app refs to the bare host ([#269](https://github.com/ImFelipeOliveira/standcast/issues/269)) ([2d6ba66](https://github.com/ImFelipeOliveira/standcast/commit/2d6ba66f5b6abae10d5917b2f2920ecb0172ae92))
+
 ## [0.22.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.21.0...standcast-v0.22.0) (2026-12-10)
 
 
