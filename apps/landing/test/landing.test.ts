@@ -1,9 +1,69 @@
 import { describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PUBLIC = join(import.meta.dir, '../public');
+
+function runInstallWithFakeWget(help: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'standcast-install-'));
+  try {
+    const bin = join(dir, 'bin');
+    mkdirSync(bin);
+    for (const tool of [
+      'uname',
+      'mktemp',
+      'awk',
+      'cut',
+      'grep',
+      'cp',
+      'chmod',
+      'mv',
+      'mkdir',
+      'rm',
+      'sha256sum',
+    ]) {
+      const source = ['/usr/bin', '/bin'].map((d) => join(d, tool)).find(existsSync);
+      if (!source) throw new Error(`missing ${tool}`);
+      symlinkSync(source, join(bin, tool));
+    }
+    const wget = join(bin, 'wget');
+    writeFileSync(
+      wget,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--help" ]; then echo "$FAKE_WGET_HELP"; exit 0; fi',
+        'echo "$*" >> "$WGET_LOG"',
+        'out=""; prev=""',
+        'for arg in "$@"; do if [ "$prev" = "-O" ]; then out="$arg"; fi; prev="$arg"; done',
+        ': > "$out"',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(wget, 0o755);
+    const log = join(dir, 'wget.log');
+    spawnSync('/bin/sh', [join(import.meta.dir, '../../../scripts/install.sh')], {
+      env: { PATH: bin, HOME: dir, FAKE_WGET_HELP: help, WGET_LOG: log },
+      encoding: 'utf8',
+    });
+    return existsSync(log) ? readFileSync(log, 'utf8') : '';
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 const SITE = 'https://standcast.app';
 const API = 'https://api.standcast.app';
 const DOCS = 'https://docs.standcast.app';
@@ -351,6 +411,17 @@ describe('landing', () => {
     expect(script).toBe(readFileSync(join(PUBLIC, '../../../scripts/install.sh'), 'utf8'));
     expect(script.startsWith('#!/bin/sh\n')).toBe(true);
     expect(read('_headers')).toContain('Content-Type: text/x-shellscript; charset=utf-8');
+  });
+
+  test('install.sh wget fallback passes --https-only when wget supports it', () => {
+    const log = runInstallWithFakeWget('  --https-only  restrict downloads to HTTPS');
+    expect(log).toContain('-q --https-only -O ');
+  });
+
+  test('install.sh wget fallback uses plain wget when wget lacks --https-only', () => {
+    const log = runInstallWithFakeWget('  -c, --continue  resume a download');
+    expect(log).toMatch(/^-q -O /m);
+    expect(log).not.toContain('--https-only');
   });
 
   test('home keeps the hero, the install command and the old anchors', () => {
