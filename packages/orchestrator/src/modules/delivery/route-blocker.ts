@@ -251,7 +251,7 @@ export async function routeBlocker(deps: WorkerDeps, job: RouteBlockerJob): Prom
     job.installationId,
     config,
     provider,
-    [...target.logins, ...fallback.logins, author],
+    [...target.logins, ...fallback.logins, ...(reservation.recipients ?? []), author],
   );
   const reachable = (login: string) => ids.has(login) || timedOut.has(login);
   if (target.reason !== 'manager' && !target.logins.some(reachable)) target = fallback;
@@ -259,7 +259,7 @@ export async function routeBlocker(deps: WorkerDeps, job: RouteBlockerJob): Prom
     throw new Error('blocker_route_managers_unavailable');
   }
   const previous = reservation.recipients;
-  if (previous) {
+  if (previous && [...previous].some(reachable)) {
     target = { ...target, logins: target.logins.filter((l) => previous.has(l)) };
     if (target.logins.length === 0) return;
   }

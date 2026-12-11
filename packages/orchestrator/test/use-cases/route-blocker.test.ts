@@ -261,6 +261,12 @@ describe('resolveRouteTarget', () => {
     expect(fake.calls.getPullRequest).toEqual([]);
   });
 
+  test('an empty list of picked people keeps the PR route', async () => {
+    const fake = await setup({ pulls: { 'acme/api#7': pull({ requestedReviewers: ['carla'] }) } });
+    const blocker = { ...prBlocker(), mentions: [] };
+    expect(await target(fake, blocker)).toEqual({ reason: 'pr_reviewers', logins: ['carla'] });
+  });
+
   test('a foreign owner falls back to managers without calling GitHub', async () => {
     const fake = await setup();
     const result = await target(fake, prBlocker('https://github.com/other/api/pull/7'));
@@ -493,6 +499,40 @@ describe('routeBlocker', () => {
     await routeBlocker(fake.deps, { installationId: INST, dailyId, blockerIndex: 0 });
     expect(fake.directs.map((d) => d.userId)).toEqual(['U0MGR']);
     expect(fake.directs[0]?.msg.fallbackText).toContain('you manage the team');
+  });
+
+  test('every picked person with a chat identity gets the DM', async () => {
+    const fake = await setup();
+    const dailyId = await seedDaily([{ text: 'Stuck', mentions: ['alice', 'carla'] }]);
+    await routeBlocker(fake.deps, { installationId: INST, dailyId, blockerIndex: 0 });
+    expect(fake.directs.map((d) => d.userId)).toEqual(['U0ALICE', 'U0CARLA']);
+  });
+
+  test('only the reachable picked person gets the DM, without the managers', async () => {
+    const fake = await setup({}, 'members:\n  alice: { slack: U0ALICE }\n  mgr: { slack: U0MGR }');
+    const dailyId = await seedDaily([{ text: 'Stuck', mentions: ['alice', 'ghost'] }]);
+    await routeBlocker(fake.deps, { installationId: INST, dailyId, blockerIndex: 0 });
+    expect(fake.directs.map((d) => d.userId)).toEqual(['U0ALICE']);
+  });
+
+  test('a picked person whose chat identity is gone sends the DM to the managers on retry', async () => {
+    const fake = await setup({}, 'members:\n  mgr: { slack: U0MGR }');
+    const alice = await upsertMember(db, {
+      githubUserId: nextUserId++,
+      login: 'alice',
+      email: null,
+    });
+    await setIdentity(db, INST, alice.id, 'slack', 'U1ALICE');
+    const dailyId = await seedDaily([{ text: 'Stuck', mentions: ['alice'] }]);
+    const send = fake.chat.sendDirect;
+    fake.chat.sendDirect = async (userId, msg) => {
+      if (userId === 'U1ALICE') throw new ChatDeliveryError('user_not_found', 'gone');
+      return send(userId, msg);
+    };
+    const job = { installationId: INST, dailyId, blockerIndex: 0 };
+    await expect(routeBlocker(fake.deps, job)).rejects.toThrow();
+    await routeBlocker(fake.deps, job);
+    expect(fake.directs.map((d) => d.userId)).toEqual(['U0MGR']);
   });
 
   test('sends one DM per target and never twice', async () => {
