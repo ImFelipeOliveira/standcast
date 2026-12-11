@@ -223,6 +223,8 @@ const ptBR = {
   'blockerRouted.reason.card_owner':
     'Você recebeu porque você é responsável pelo card bloqueado ou o criou.',
   'blockerRouted.reason.manager': 'Você recebeu porque você é gestor do time.',
+  'blockerRouted.reason.chosen':
+    'Você recebeu porque a pessoa escolheu você para ajudar com este impedimento.',
   'blockerAlert.title': '🚧 Impedimento aberto há {age} · {team}',
   'blockerAlert.body':
     '{managers}, este impedimento segue aberto há {age}. Alguém pode ajudar a destravar?',
@@ -541,6 +543,7 @@ const en = {
   'blockerRouted.reason.card_owner':
     'You got this because you are responsible for or created the blocked card.',
   'blockerRouted.reason.manager': 'You got this because you manage the team.',
+  'blockerRouted.reason.chosen': 'You got this because they picked you to help with this blocker.',
   'blockerAlert.title': '🚧 Blocker open for {age} · {team}',
   'blockerAlert.body':
     '{managers}, this blocker has been open for {age}. Can someone help unblock it?',

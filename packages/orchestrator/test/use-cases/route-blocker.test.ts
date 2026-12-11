@@ -254,6 +254,13 @@ describe('resolveRouteTarget', () => {
     expect(await target(fake, prBlocker())).toEqual({ reason: 'pr_reviewers', logins: ['carla'] });
   });
 
+  test('picked people win over the PR and never include the authors', async () => {
+    const fake = await setup({ pulls: { 'acme/api#7': pull({ requestedReviewers: ['carla'] }) } });
+    const blocker = { ...prBlocker(), mentions: ['alice', 'bob'] };
+    expect(await target(fake, blocker)).toEqual({ reason: 'chosen', logins: ['alice'] });
+    expect(fake.calls.getPullRequest).toEqual([]);
+  });
+
   test('a foreign owner falls back to managers without calling GitHub', async () => {
     const fake = await setup();
     const result = await target(fake, prBlocker('https://github.com/other/api/pull/7'));
@@ -468,6 +475,24 @@ describe('routeBlocker', () => {
     expect(text).toContain('https://linear.app/acme/issue/ENG-1/login');
     expect(text).toContain('you are responsible for the blocking card');
     expect(text).not.toContain('secret');
+  });
+
+  test('a blocker with picked people DMs them with the chosen reason', async () => {
+    const fake = await setup();
+    const dailyId = await seedDaily([{ ...prBlocker(), mentions: ['alice'] }]);
+    await routeBlocker(fake.deps, { installationId: INST, dailyId, blockerIndex: 0 });
+    expect(fake.directs.map((d) => d.userId)).toEqual(['U0ALICE']);
+    expect(fake.directs[0]?.msg.fallbackText).toContain(
+      'they picked you to help with this blocker',
+    );
+  });
+
+  test('picked people without a chat identity send the DM to the managers', async () => {
+    const fake = await setup({}, 'members:\n  mgr: { slack: U0MGR }');
+    const dailyId = await seedDaily([{ text: 'Stuck', mentions: ['ghost'] }]);
+    await routeBlocker(fake.deps, { installationId: INST, dailyId, blockerIndex: 0 });
+    expect(fake.directs.map((d) => d.userId)).toEqual(['U0MGR']);
+    expect(fake.directs[0]?.msg.fallbackText).toContain('you manage the team');
   });
 
   test('sends one DM per target and never twice', async () => {
@@ -1027,6 +1052,7 @@ describe('buildBlockerRouted', () => {
       card_blocker: 'you are responsible for the blocking card',
       card_owner: 'you are responsible for or created the blocked card',
       manager: 'you manage the team',
+      chosen: 'they picked you to help with this blocker',
     },
     'pt-BR': {
       pr_reviewers: 'você é revisor solicitado no PR',
@@ -1034,6 +1060,7 @@ describe('buildBlockerRouted', () => {
       card_blocker: 'você é responsável pelo card que bloqueia',
       card_owner: 'você é responsável pelo card bloqueado ou o criou',
       manager: 'você é gestor do time',
+      chosen: 'a pessoa escolheu você para ajudar com este impedimento',
     },
   } as const;
   for (const lang of ['en', 'pt-BR'] as const) {
