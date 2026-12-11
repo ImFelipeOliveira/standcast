@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- O instalador, quando usa wget como alternativa ao curl, agora baixa só por HTTPS se o wget suportar `--https-only`. Em builds do wget sem essa opção, como o BusyBox wget, o download não muda.
+
 ### 0.23.0 — 11/12/2026
 
 - O lembrete da daily agora mostra cada frase numa linha, no Slack e no Google Chat.

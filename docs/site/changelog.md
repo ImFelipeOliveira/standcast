@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- The installer's wget fallback now downloads only over HTTPS when wget supports `--https-only`. On wget builds without that option, such as BusyBox wget, the download is unchanged.
+
 ### 0.23.0 — 2026-12-11
 
 - The daily reminder now shows each sentence on its own line, in Slack and Google Chat.
