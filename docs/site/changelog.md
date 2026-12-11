@@ -10,11 +10,12 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- The installer's wget fallback now downloads only over HTTPS when wget supports `--https-only`. On wget builds without that option, such as BusyBox wget, the download is unchanged.
+
 ### 0.23.0 — 2026-12-11
 
 - The daily reminder now shows each sentence on its own line, in Slack and Google Chat.
 - In your daily you can pick who should resolve each blocker or support request. Standcast mentions them next to the item in the chat post, the digest and its summary, and sends the blocker by direct message to the picked people instead of choosing recipients automatically; when none of them has a linked chat account, the team managers get it (support requests get no direct message). Ask your agent for the list of people, or run `standcast people`. See [Blocker routing](/how-it-works#blocker-routing).
-- The installer's wget fallback now downloads only over HTTPS when wget supports `--https-only`. On wget builds without that option, such as BusyBox wget, the download is unchanged.
 
 ### 0.22.1 — 2026-12-11
 
