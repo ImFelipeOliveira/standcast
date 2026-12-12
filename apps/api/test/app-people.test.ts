@@ -208,7 +208,7 @@ teams:
     tracker: { provider: jira, team: GAM }
 members:
   alice:
-    jira: alice@acme.dev
+    jira: 5b10a2844c20165700ede21g
 `);
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
     await setInstallationConfig(db, INST, { status: 'configured', config: parsed.config });
