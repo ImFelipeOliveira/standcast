@@ -29,7 +29,7 @@
   - REST base: `https://api.atlassian.com/ex/jira/{cloudId}/rest/api/3`
   - identity: `https://api.atlassian.com/me`
   - account reports: `https://api.atlassian.com/app/report-accounts/`
-- **Scopes:** the admin connection asks for `read:jira-work read:jira-user offline_access`. Self-link asks for `read:me` only.
+- **Scopes:** the admin connection and self-link ask for the same scopes, `read:jira-work read:jira-user read:me offline_access`. Atlassian keeps one grant per app per account, and a narrower consent would override a wider one: an admin linking themselves with `read:me` alone would break the admin connection. Self-link keeps no token.
 - **Every Jira HTTP call:** a 10-second timeout, explicit `fields`, and at most 50 results.
 - **Environment variables:** `JIRA_CLIENT_ID` and `JIRA_CLIENT_SECRET` are optional on the api and the worker, but must be set together. Without them, Jira is "not available on this server" and nothing else changes.
 - **`standcast.yml`:**
@@ -62,7 +62,7 @@ The plan departs from the spec in these points. Each keeps the spec's intent, an
    - The draft already carries `links.tracker` with `status: missing`, and the skill already turns that into one line.
    - Jira gets its own sentence. A warning as well would say the same thing twice.
 3. **The blocking link type is read from each issue link's own `type`.** The match is the name `Blocks`, or else the inward text `is blocked by`. So there is no link-type call and no cache for it. Priorities are still cached for 24 hours.
-4. **Lookups by key use `POST /rest/api/3/issue/bulkfetch` instead of `key in (...)` JQL.** JQL fails the whole search when one key no longer exists. Task 1 confirms this.
+4. **Lookups by key use `POST /rest/api/3/issue/bulkfetch` instead of `key in (...)` JQL.** Bulkfetch is documented to leave out issues that are missing or hidden, without failing the call; JQL's behavior with a missing key is only described in a 2021 forum post.
 5. **A JQL `400` becomes the draft warning code `query_failed`.** A common cause is a project key the connecting account cannot see. The rest of the draft still loads.
 6. **A config override for a closed account is removed from Standcast's stored copy of the config.**
    - The People tab then shows that person as not linked.
@@ -423,9 +423,9 @@ export function getMyAccountId(accessToken: string, fetchImpl?: JiraFetch, timeo
     | 2xx with a body that is not JSON | `Error('jira invalid response')` |
     | header `x-ratelimit-nearlimit: true` | the client calls `onNearLimit()` |
 - **OAuth:**
-  - `JIRA_ADMIN_SCOPES` is `['read:jira-work', 'read:jira-user', 'offline_access']`, and `JIRA_SELF_SCOPES` is `['read:me']`.
+  - `JIRA_ADMIN_SCOPES` is `['read:jira-work', 'read:jira-user', 'read:me', 'offline_access']`, and `JIRA_SELF_SCOPES` is the same list (see Global Constraints, Scopes).
   - `jiraAuthorizeUrl` builds `https://auth.atlassian.com/authorize` with `audience=api.atlassian.com`, `client_id`, `scope` (joined by spaces), `redirect_uri`, `state`, `response_type=code` and `prompt=consent`.
-  - Code exchange and refresh POST JSON to `https://auth.atlassian.com/oauth/token`. An `error: 'invalid_grant'` with any status throws `JiraAuthError`. `expiresAt` is now plus `expires_in` seconds, as ISO.
+  - Code exchange and refresh POST JSON to `https://auth.atlassian.com/oauth/token`. An `error` of `invalid_grant` or `unauthorized_client`, with any status, throws `JiraAuthError`. `expiresAt` is now plus `expires_in` seconds, as ISO.
   - `listJiraSites` keeps the entries whose `scopes` include `read:jira-work` and whose `url` host ends with `.atlassian.net`. `host` is that host, lowercased.
   - `getMyAccountId` reads `account_id` from `GET ${ATLASSIAN_API}/me`.
 
@@ -444,6 +444,7 @@ export function getMyAccountId(accessToken: string, fetchImpl?: JiraFetch, timeo
     - `a code exchange posts JSON and computes expiresAt`
     - `a refresh returns the rotated refresh token`
     - `an invalid_grant refresh is an auth error` (`403` with `{ "error": "invalid_grant" }`)
+    - `an unauthorized_client refresh is an auth error` (`403` with `{ "error": "unauthorized_client" }`)
     - `only Jira sites are listed` (a resource without `read:jira-work` is dropped)
     - `the account id comes from /me`
 - [ ] **Step 2: Run** `bun test packages/adapters/jira`. Expected: FAIL.
@@ -481,26 +482,26 @@ export function lookupPlannedIssues(client: JiraClient, input: { host: string; a
 
 - **Searches** go to `GET /search/jql` with `jql`, `fields` (comma-joined) and `maxResults=50`, on one page only. `truncated` is true when the answer has a `nextPageToken`. Wherever `ENG` and `<id>` appear below, they come from the input and are quoted in the JQL.
 - **Activity:**
-  - JQL: `project = "ENG" AND assignee = "<id>" AND updated >= -<m>m ORDER BY updated DESC`, where `m = max(1, ceil((now - since) / 60000))`.
+  - JQL: `project = "ENG" AND assignee = "<id>" AND updated >= "-<m>m" ORDER BY updated DESC`, where `m = max(1, ceil((now - since) / 60000))`. The relative date is quoted: Jira reads an unquoted number as milliseconds.
   - Fields: `summary,status,statuscategorychangedate`.
   - When the status category is `done` and changed at or after `since`, the result is `card_done`, with `at` set to the change date.
   - Otherwise, when the category is `indeterminate` and changed at or after `since`, it is `card_started`.
   - Every item has `title` = summary, `url = jiraIssueUrl(host, key)` and `repo` = project key.
 - **Stale cards:**
-  - JQL: `project = "ENG" AND assignee = "<id>" AND statusCategory = 4 ORDER BY updated DESC`.
+  - JQL: `project = "ENG" AND assignee = "<id>" AND statusCategory = "In Progress" ORDER BY updated DESC`.
   - Fields: `summary,statuscategorychangedate`.
   - Each `CardSnapshot` is `{ id, identifier: key, url, title, startedAt: statuscategorychangedate }`.
 - **Assigned and open:**
-  - JQL: `project = "ENG" AND assignee = "<id>" AND (statusCategory = 4 OR (statusCategory = 2 AND priority in (<id0>, <id1>))) ORDER BY updated DESC`. The two ids are those of the first two priorities. Without priorities the JQL is `... AND statusCategory = 4 ...`.
+  - JQL: `project = "ENG" AND assignee = "<id>" AND (statusCategory = "In Progress" OR (statusCategory = "To Do" AND priority in (<id0>, <id1>))) ORDER BY updated DESC`. The two ids are those of the first two priorities. Without priorities the JQL is `... AND statusCategory = "In Progress" ...`.
   - Fields: `summary,status,priority,updated`.
   - Each item is `kind: 'card'`, `ref: { kind: 'card', url, title }`, `title: clampTitle(summary)`, `since: updated`, `state: status.name`.
   - `priority` follows the priority's position in the list: 0 → `urgent`, 1 → `high`, 2 → `medium`, 3 and beyond → `low`. An unknown or missing priority is `none`.
-- **Priorities:** `listPriorities` reads the endpoint confirmed in Task 1 (default `GET /priority/search?maxResults=50`) and keeps Jira's order, highest first.
+- **Priorities:** `listPriorities` reads `GET /priority`. It is deprecated, but its replacement `/priority/search` needs `manage:jira-configuration`. It keeps Jira's order and treats it as highest first (Jira's default list is Highest, High, Medium, Low, Lowest; the beta site confirms it). A `JiraNotFoundError` gives `[]`, so the JQL without priorities applies.
 - **Plan lookup:**
   1. Keep the targets whose `parseCardUrl(url)` is a Jira card on `host`, at most `PLANNED_KEYS_MAX`.
   2. Call `POST /issue/bulkfetch` with `{ issueIdsOrKeys: keys, fields: ['status', 'statuscategorychangedate', 'comment', 'assignee'] }`.
   3. Each target's result is one of:
-     - `{ ok: false }` when the key is missing (in `issueErrors`, or absent) or its assignee is not `accountId`.
+     - `{ ok: false }` when the key is absent from `issues` (Jira leaves missing and hidden issues out; `issueErrors` holds only retriable errors) or its assignee is not `accountId`.
      - Otherwise, evidence:
        - `state_changed`, at the change date with the issue URL, when the status category changed at or after `since`;
        - `comment`, the person's own latest comment at or after `since`, with url `<issue url>?focusedCommentId=<comment id>`. Its text is never read.
@@ -509,7 +510,7 @@ export function lookupPlannedIssues(client: JiraClient, input: { host: string; a
 
 - [ ] **Step 1: Write the failing tests**
   - `search.test.ts`:
-    - `activity asks for the team's project, the person and the window in minutes` (`since` two days before `now` gives `-2880m`; assert `jql`, `fields` and `maxResults: '50'`)
+    - `activity asks for the team's project, the person and the window in minutes` (`since` two days before `now` gives `"-2880m"`; assert `jql`, `fields` and `maxResults: '50'`)
     - `issues done or started in the window become card activity` (three issues: done in the window, in progress in the window, to do; expect two items with their kind, `at`, browse URL and `repo: 'ENG'`)
     - `stale cards are in-progress issues and report truncation`
     - `assigned open asks for in-progress issues or the two highest priorities` (JQL contains `priority in (1, 2)`)
@@ -518,7 +519,8 @@ export function lookupPlannedIssues(client: JiraClient, input: { host: string; a
   - `priorities.test.ts`: `priorities keep Jira's order`
   - `plan.test.ts`:
     - `planned issues are read in one bulk call` (assert the body keys)
-    - `a missing or unassigned issue is not ok`
+    - `a missing or unassigned issue is not ok` (the fixture leaves the missing issue out of `issues`)
+    - `a priority list that no longer exists gives no priorities`
     - `a status change and the person's own comment are evidence`
     - `other people's comments are not evidence`
     - `comments that may be cut off without evidence are not ok`
@@ -552,7 +554,7 @@ export function getIssueText(client: JiraClient, host: string, key: string): Pro
 export function adfToText(doc: unknown): string;
 export function findUserByEmail(client: JiraClient, email: string): Promise<string | null>;
 export const REPORT_BATCH_MAX = 90;
-export type AccountReport = { closed: string[]; updated: string[]; cyclePeriodSeconds: number | null };
+export type AccountReport = { closed: string[]; updated: string[]; cyclePeriodDays: number | null };
 export function reportAccounts(client: JiraClient, accounts: { accountId: string; updatedAt: Date }[]): Promise<AccountReport>;
 ```
 
@@ -572,13 +574,13 @@ export function reportAccounts(client: JiraClient, accounts: { accountId: string
   - It needs a client whose `baseUrl` is `ATLASSIAN_API`, and posts `/app/report-accounts/` with `{ accounts: [{ accountId, updatedAt: ISO }] }`.
   - More than `REPORT_BATCH_MAX` accounts throws before any call.
   - A `200` answer's `accounts[].status` (`closed` or `updated`) fills the lists. A `204` gives empty lists.
-  - `cyclePeriodSeconds` is the `Cycle-Period` header read as a positive integer, or `null`.
+  - `cyclePeriodDays` is the `Cycle-Period` header read as a whole number of days from 1 to 30, or `null` for anything else (Atlassian staff say the unit is days; the guide does not).
 
 - [ ] **Step 1: Write the failing tests**
   - `issue.test.ts`:
     - `owners are the assignee, the reporter and the assignees of blocking issues` (fixture links: an inward `Blocks`, which counts; an outward `Blocks`, which is ignored; an inward `Relates`, which is ignored)
     - `a renamed blocking link type is found by its inward text` (`type.name: 'Impedes'`, `type.inward: 'is blocked by'`)
-    - `a blocker that cannot be read is skipped` (bulkfetch `issueErrors` for it; `assignee: null`)
+    - `a blocker that cannot be read is skipped` (bulkfetch leaves it out of `issues`; `assignee: null`)
     - `a missing issue has no owners`
     - `issue text turns the description into plain text` (an ADF fixture with a paragraph, a mention, a list and a link card; assert the exact text)
   - `users.test.ts`:
@@ -588,7 +590,8 @@ export function reportAccounts(client: JiraClient, accounts: { accountId: string
   - `report.test.ts`:
     - `accounts are sent with their update time`
     - `more than 90 accounts are refused before any call`
-    - `closed and updated accounts and the cycle period are read` (`Cycle-Period: 604800`)
+    - `closed and updated accounts and the cycle period are read` (`Cycle-Period: 7`)
+    - `a cycle period outside 1 to 30 days is ignored` (`Cycle-Period: 604800` → `null`)
     - `no content means nothing changed`
 - [ ] **Step 2: Run** `bun test packages/adapters/jira`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -1020,7 +1023,7 @@ git commit -m "feat: show Jira links and the Jira connection in setup"
 
 ```ts
 export const REPORT_JIRA_ACCOUNTS_JOB = 'report-jira-accounts';
-export const DEFAULT_CYCLE_SECONDS = 7 * 24 * 60 * 60;
+export const DEFAULT_CYCLE_DAYS = 7;
 export const JIRA_LINK_GRACE_DAYS = 14;
 export function reportJiraAccounts(deps: WorkerDeps): Promise<void>;
 export function reportInstallationAccounts(deps: WorkerDeps, installationId: number): Promise<'reported' | 'skipped' | 'rate_limited'>;
@@ -1032,7 +1035,7 @@ export function reportInstallationAccounts(deps: WorkerDeps, installationId: num
   3. **Send** them in batches of `REPORT_BATCH_MAX`.
   4. **Closed accounts:** `deleteJiraIdentitiesByAccount`, then `removeJiraOverrides`, and log the count without the ids.
   5. **Updated accounts** that belong to email-sourced identities: `enqueueLinkTrackerIdentity` for each.
-  6. **When done:** `setReportDueAt` to now plus the largest `cyclePeriodSeconds` seen, or `DEFAULT_CYCLE_SECONDS`.
+  6. **When done:** `setReportDueAt` to now plus the largest `cyclePeriodDays` seen, or `DEFAULT_CYCLE_DAYS`, in days.
 - **Errors:**
   - A `JiraRateLimitError` stops this installation with `rate_limited`. Its due date stays, so the next daily run tries again, and the other installations still report.
   - A `JiraAuthError` invalidates the connection.
@@ -1046,7 +1049,7 @@ export function reportInstallationAccounts(deps: WorkerDeps, installationId: num
     - `config overrides are reported with the config's update time`
     - `a closed account loses its link and its config override`
     - `an updated account is linked again by email`
-    - `the next report waits for the cycle Atlassian asks for` (`Cycle-Period: 1209600` → due in 14 days)
+    - `the next report waits for the cycle Atlassian asks for` (`Cycle-Period: 14` → due in 14 days)
     - `a rate-limited report is tried again on the next run and other installations still report`
     - `nothing is reported without a valid connection`
   - `prune-data.test.ts`:
@@ -1079,7 +1082,7 @@ git commit -m "feat: report stored Atlassian accounts and erase stale Jira links
   - `connectUrl` accepts `'jira'`.
 - **The Jira card on the Connections page has four states:**
   1. **Unavailable:** a note that Jira is not available on this server.
-  2. **Not connected:** admins get a connect button, with the advice to connect with an account that can browse the teams' projects, such as an admin or a service account.
+  2. **Not connected:** admins get a connect button, with the advice to connect with an account that can browse the teams' projects and has the *Browse users and groups* permission (needed to match people by email), such as an admin or a service account.
   3. **Choosing a site:** one button per site, which POSTs that site's choice.
   4. **Connected:** the site name and host, a reconnect button, and a disconnect button behind the `Dialog` component, never a browser `confirm()`.
 
@@ -1189,7 +1192,9 @@ git commit -m "feat(cli): add standcast link jira and teach the daily skill abou
     - blocking links;
     - the author and date of the person's own comments, never their text;
     - descriptions and labels, only for the production report.
-  - Emails are usually hidden, which is why people may need to link their own account. The self-link asks only for `read:me`, and Standcast keeps no token from it.
+  - Emails are usually hidden, which is why people may need to link their own account. Atlassian's consent screen for the self-link lists the same Jira permissions as the admin connection, because Atlassian keeps one grant per app per account; Standcast reads only the account id and discards the tokens at once.
+  - The connecting account needs the *Browse users and groups* permission for email matching.
+  - Use a different Atlassian account for each Standcast organization: connecting one account to two organizations may make each disconnect the other.
   - Standcast reports account ids to Atlassian every cycle.
   - It deletes Jira links 14 days after a connection breaks.
   - It never writes to Jira.
