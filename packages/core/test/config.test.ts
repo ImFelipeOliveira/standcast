@@ -76,6 +76,37 @@ describe('parseConfig', () => {
     expect(r.ok).toBe(true);
   });
 
+  test('a Jira tracker team must be a project key', () => {
+    const bad = parseConfig(toYaml([team({ tracker: { provider: 'jira', team: 'eng' } })]));
+    expect(bad.ok).toBe(false);
+    if (bad.ok) return;
+    expect(bad.errors[0]).toEqual({
+      path: 'teams.0.tracker.team',
+      message: expect.stringContaining('team must be a Jira project key such as ENG'),
+    });
+    expect(parseConfig(toYaml([team({ tracker: { provider: 'jira', team: 'ENG' } })])).ok).toBe(
+      true,
+    );
+    expect(
+      parseConfig(toYaml([team({ tracker: { provider: 'linear', team: 'eng-core' } })])).ok,
+    ).toBe(true);
+  });
+
+  test('a Jira member override must be an Atlassian account id', () => {
+    for (const id of ['557058:f58131cb-b67d-43c7-b30d-6b58d40bd077', '5b10a2844c20165700ede21g']) {
+      expect(
+        parseConfig(JSON.stringify({ teams: [team()], members: { alice: { jira: id } } })).ok,
+      ).toBe(true);
+    }
+    const bad = parseConfig(
+      JSON.stringify({ teams: [team()], members: { alice: { jira: 'alice@acme.com' } } }),
+    );
+    expect(bad.ok).toBe(false);
+    if (bad.ok) return;
+    expect(bad.errors[0]?.path).toBe('members.alice.jira');
+    expect(bad.errors[0]?.message).toContain('jira must be an Atlassian account id');
+  });
+
   test('google_chat override must be users/<digits>', () => {
     const ok = parseConfig(
       JSON.stringify({ teams: [team()], members: { alice: { google_chat: 'users/123456789' } } }),

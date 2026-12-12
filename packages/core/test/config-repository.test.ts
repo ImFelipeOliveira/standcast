@@ -51,7 +51,7 @@ describe('hasIdentityOverrides', () => {
     ['linear', 'alice@acme.com'],
     ['slack', 'U0123ABCD'],
     ['google_chat', 'users/123456789'],
-    ['jira', 'alice'],
+    ['jira', '5b10a2844c20165700ede21g'],
   ])('is true with a %s override', (key, value) => {
     expect(
       hasIdentityOverrides(configWith(`members:\n  bob: {}\n  alice: { ${key}: "${value}" }\n`)),
