@@ -1,6 +1,6 @@
 import {
   githubRefLabel,
-  parseLinearIssueUrl,
+  parseCardUrl,
   type ReportItem,
   type ReportItemKind,
   type ReportLink,
@@ -11,6 +11,7 @@ import type { CardText } from '../linear/project-tracker';
 const INTERNAL = /^(chore|ci|build|test|docs|style|refactor)(\([^)]*\))?!?:/i;
 const CARD_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b/g;
 const LINEAR_URL = /https?:\/\/linear\.app\/\S+/g;
+const JIRA_URL = /https:\/\/[A-Za-z0-9-]+\.atlassian\.net\/\S+/g;
 const REVERT = /^Reverts\s+([\w.-]+)\/([\w.-]+)#(\d+)/m;
 const EMAIL = /[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{1,63}/g;
 const MENTION = /(^|[\s(,"'[])@[A-Za-z0-9][A-Za-z0-9-]*/g;
@@ -46,11 +47,11 @@ export function cardIdentifiers(...texts: string[]): CardRef[] {
     if (!found.has(key)) found.set(key, ref);
   };
   for (const text of texts) {
-    for (const url of text.match(LINEAR_URL) ?? []) {
-      const ref = parseLinearIssueUrl(trimEnd(url, /[).,;]/));
-      if (ref) add(ref);
+    for (const url of [...(text.match(LINEAR_URL) ?? []), ...(text.match(JIRA_URL) ?? [])]) {
+      const ref = parseCardUrl(trimEnd(url, /[).,;]/));
+      if (ref) add({ identifier: ref.identifier, workspace: ref.workspace });
     }
-    for (const m of text.replace(LINEAR_URL, ' ').matchAll(CARD_KEY)) {
+    for (const m of text.replace(LINEAR_URL, ' ').replace(JIRA_URL, ' ').matchAll(CARD_KEY)) {
       add({ identifier: `${m[1]}-${m[2]}`.toUpperCase() });
     }
   }

@@ -98,6 +98,23 @@ describe('buildWorkItems', () => {
     ]);
   });
 
+  test('Jira cards group with sessions that name their key', () => {
+    const items = buildWorkItems({
+      activity: [
+        card('ENG-42', {
+          kind: 'card_done',
+          url: 'https://acme.atlassian.net/browse/ENG-42',
+        }),
+      ],
+      sessions: [
+        session({ id: 's1', title: 'Spike for ENG-42', branch: 'eng-42-spike', repo: null }),
+      ],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.key).toBe('card:ENG-42');
+    expect(items[0]?.sessions.map((s) => s.id)).toEqual(['s1']);
+  });
+
   test('card ids only from known cards', () => {
     const items = buildWorkItems({
       activity: [

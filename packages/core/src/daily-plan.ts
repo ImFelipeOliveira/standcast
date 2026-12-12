@@ -1,7 +1,7 @@
 import { addCalendarDays } from './calendar';
+import { parseCardUrl } from './card-ref';
 import type { Item, Ref } from './daily';
 import { parsePullRequestUrl } from './github-ref';
-import { parseLinearIssueUrl } from './linear-ref';
 
 export const PLAN_LOOKUP_CAP = 10;
 export const PLAN_MAX_AGE_DAYS = 7;
@@ -51,7 +51,7 @@ function keyOf(item: Item): string | null {
   if (!url) return null;
   const pull = parsePullRequestUrl(url);
   if (pull) return pullRequestKey(pull.owner, pull.repo, pull.number);
-  const issue = parseLinearIssueUrl(url);
+  const issue = parseCardUrl(url);
   return issue ? cardKey(issue.workspace, issue.identifier) : null;
 }
 
@@ -78,7 +78,7 @@ export function planTargets(
       });
       continue;
     }
-    const issue = parseLinearIssueUrl(url);
+    const issue = parseCardUrl(url);
     if (!issue) continue;
     const key = cardKey(issue.workspace, issue.identifier);
     if (cards.has(key) || cards.size >= PLAN_LOOKUP_CAP) continue;

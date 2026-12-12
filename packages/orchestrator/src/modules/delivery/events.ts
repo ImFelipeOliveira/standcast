@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Item, Ref } from '@standcast/core';
+import { type Item, parseCardUrl, type Ref } from '@standcast/core';
 
 export type DailySubmittedData = {
   id: string;
@@ -58,6 +58,8 @@ const CASE_INSENSITIVE_PATH_HOSTS = new Set(['github.com', 'linear.app']);
 
 export function normalizeRefUrl(url: string): string {
   const trimmed = url.trim();
+  const card = parseCardUrl(trimmed);
+  if (card?.provider === 'jira') return card.url;
   try {
     const parsed = new URL(trimmed);
     const host = parsed.host.toLowerCase();

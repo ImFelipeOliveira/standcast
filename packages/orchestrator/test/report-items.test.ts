@@ -65,6 +65,12 @@ test('a card key inside a Linear URL keeps that URL workspace', () => {
   ]);
 });
 
+test('Jira URLs in pull request text are card references', () => {
+  expect(cardIdentifiers('Closes https://acme.atlassian.net/browse/ENG-42.')).toEqual([
+    { identifier: 'ENG-42', workspace: 'acme.atlassian.net' },
+  ]);
+});
+
 test('revert target is read from GitHub revert body', () => {
   expect(revertTarget('Reverts acme/api#412\n\nbecause')).toEqual({
     owner: 'acme',

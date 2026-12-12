@@ -117,6 +117,16 @@ describe('normalizeRefUrl', () => {
     expect(newRoutedBlockers([a], [b])).toEqual([]);
   });
 
+  test('every form of a Jira issue normalizes to its browse URL', () => {
+    const browse = 'https://acme.atlassian.net/browse/ENG-42';
+    expect(
+      normalizeRefUrl(
+        'https://acme.atlassian.net/jira/software/projects/ENG/boards/3?selectedIssue=ENG-42',
+      ),
+    ).toBe(browse);
+    expect(normalizeRefUrl('https://ACME.atlassian.net/browse/eng-42')).toBe(browse);
+  });
+
   test('www hosts of github and linear match the bare host', () => {
     expect(normalizeRefUrl('https://www.github.com/Acme/API/pull/12')).toBe(
       normalizeRefUrl('https://github.com/acme/api/pull/12'),
@@ -144,11 +154,11 @@ describe('normalizeRefUrl', () => {
   });
 
   test('other hosts keep the query so distinct issues stay distinct', () => {
-    expect(normalizeRefUrl('https://acme.atlassian.net/jira?selectedIssue=ABC-1')).not.toBe(
-      normalizeRefUrl('https://acme.atlassian.net/jira?selectedIssue=ABC-2'),
+    expect(normalizeRefUrl('https://example.com/jira?selectedIssue=ABC-1')).not.toBe(
+      normalizeRefUrl('https://example.com/jira?selectedIssue=ABC-2'),
     );
-    expect(normalizeRefUrl('https://acme.atlassian.net/jira?selectedIssue=ABC-1#x')).toBe(
-      'https://acme.atlassian.net/jira?selectedIssue=ABC-1',
+    expect(normalizeRefUrl('https://example.com/jira?selectedIssue=ABC-1#x')).toBe(
+      'https://example.com/jira?selectedIssue=ABC-1',
     );
   });
 
