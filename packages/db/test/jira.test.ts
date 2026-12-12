@@ -19,7 +19,7 @@ import {
   upsertMember,
   writeJiraIdentity,
 } from '../src';
-import { installations } from '../src/schema';
+import { installations, memberIdentities, members } from '../src/schema';
 import { db, useCleanDb } from './setup';
 
 useCleanDb();
@@ -33,6 +33,46 @@ async function setup() {
   const alice = await upsertMember(db, { githubUserId: 1, login: 'alice', email: 'alice@acme.io' });
   const bruno = await upsertMember(db, { githubUserId: 2, login: 'bruno-dev', email: null });
   return { alice, bruno };
+}
+
+async function waitForLockWaiters(count: number): Promise<void> {
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const rows = await db.execute(
+      sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    if (Number(rows[0]?.waiting) >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('writes never queued behind the row lock');
+}
+
+async function raceWrites(
+  lockTable: typeof memberIdentities | typeof members,
+  memberId: string,
+): Promise<string[]> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let locked!: () => void;
+  const lockTaken = new Promise<void>((resolve) => {
+    locked = resolve;
+  });
+  const holder = db.transaction(async (tx) => {
+    await tx.select().from(lockTable).for('update');
+    locked();
+    await held;
+  });
+  await lockTaken;
+  const write = (accountId: string, source: 'email' | 'self') =>
+    writeJiraIdentity(db, { installationId: INST, memberId, accountId, source });
+  const self = write(`self-${memberId}`, 'self');
+  await waitForLockWaiters(1);
+  const email = write(`email-${memberId}`, 'email');
+  await waitForLockWaiters(2);
+  release();
+  await holder;
+  return [await self, await email];
 }
 
 describe('jira storage', () => {
@@ -210,5 +250,25 @@ describe('jira storage', () => {
     await saveConnection(db, 103, 'jira', 'cloud-103', 'secret', key);
     await setReportDueAt(db, 103, 'jira', new Date(now.getTime() - 60_000));
     expect(await listConnectionsDueForReport(db, 'jira', now)).toEqual([101, 103]);
+  });
+
+  test('an email match racing a self link never replaces it', async () => {
+    const { alice, bruno } = await setup();
+    await writeJiraIdentity(db, {
+      installationId: INST,
+      memberId: alice.id,
+      accountId: 'acc-0',
+      source: 'email',
+    });
+    const withRow = await raceWrites(memberIdentities, alice.id);
+    const withoutRow = await raceWrites(members, bruno.id);
+    expect(withRow).toEqual(['written', 'kept']);
+    expect(withoutRow).toEqual(['written', 'kept']);
+    const rows = await listJiraIdentities(db, INST);
+    expect(rows.map((r) => [r.login, r.source])).toEqual([
+      ['alice', 'self'],
+      ['bruno-dev', 'self'],
+    ]);
+    expect(rows.every((r) => r.accountId.startsWith('self-'))).toBe(true);
   });
 });

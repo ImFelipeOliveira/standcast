@@ -43,12 +43,7 @@ export async function writeJiraIdentity(
         ),
       );
     if (holder) return 'taken';
-    const [current] = await tx
-      .select({ source: memberIdentities.source })
-      .from(memberIdentities)
-      .where(and(jiraIdentities(installationId), eq(memberIdentities.memberId, memberId)));
-    if (current?.source === 'self' && source === 'email') return 'kept';
-    await tx
+    const written = await tx
       .insert(memberIdentities)
       .values({ installationId, memberId, provider: 'jira', externalId: accountId, source })
       .onConflictDoUpdate({
@@ -58,8 +53,11 @@ export async function writeJiraIdentity(
           memberIdentities.provider,
         ],
         set: { externalId: accountId, source, updatedAt: sql`now()` },
-      });
-    return 'written';
+        setWhere:
+          source === 'email' ? sql`${memberIdentities.source} is distinct from 'self'` : undefined,
+      })
+      .returning({ memberId: memberIdentities.memberId });
+    return written.length > 0 ? 'written' : 'kept';
   });
 }
 
