@@ -45,7 +45,7 @@ export async function saveConnection(
         target: [connections.installationId, connections.provider],
         set: values,
       });
-    if (previous && previous.externalId !== externalId) {
+    if (provider !== 'jira' && previous && previous.externalId !== externalId) {
       await tx
         .delete(memberIdentities)
         .where(
@@ -56,6 +56,14 @@ export async function saveConnection(
         );
     }
   });
+}
+
+export async function deleteConnection(
+  db: Db,
+  installationId: number,
+  provider: Provider,
+): Promise<void> {
+  await db.delete(connections).where(byProvider(installationId, provider));
 }
 
 export async function writeIdentityIfConnected(

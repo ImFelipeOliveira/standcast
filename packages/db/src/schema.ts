@@ -27,6 +27,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { IdentitySource, SiteChoice } from './repo/jira';
 
 export type Provider = 'slack' | 'google-chat' | 'linear' | 'jira';
 
@@ -89,6 +90,8 @@ export const memberIdentities = pgTable(
     memberId: memberRef(),
     provider: text('provider').$type<Provider>().notNull(),
     externalId: text('external_id').notNull(),
+    source: text('source').$type<IdentitySource>(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.installationId, t.memberId, t.provider] })],
 );
@@ -103,6 +106,20 @@ export const connections = pgTable(
     externalKey: text('external_key'),
     secretCiphertext: text('secret_ciphertext').notNull(),
     invalidatedAt: timestamp('invalidated_at', { withTimezone: true }),
+    reportDueAt: timestamp('report_due_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.installationId, t.provider] })],
+);
+
+export const pendingConnections = pgTable(
+  'pending_connections',
+  {
+    installationId: installationRef(),
+    provider: text('provider').$type<Provider>().notNull(),
+    secretCiphertext: text('secret_ciphertext').notNull(),
+    choices: jsonb('choices').$type<SiteChoice[]>().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.installationId, t.provider] })],

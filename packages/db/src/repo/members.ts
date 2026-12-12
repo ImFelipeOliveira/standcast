@@ -8,6 +8,7 @@ import {
   members,
   type Provider,
 } from '../schema';
+import type { IdentitySource } from './jira';
 
 export const VERIFIED_EMAILS_MAX_AGE_DAYS = 30;
 
@@ -346,13 +347,16 @@ export async function listMemberIdentities(
   db: Db,
   installationId: number,
   memberIds: string[],
-): Promise<{ memberId: string; provider: Provider; externalId: string }[]> {
+): Promise<
+  { memberId: string; provider: Provider; externalId: string; source: IdentitySource | null }[]
+> {
   if (memberIds.length === 0) return [];
   return db
     .select({
       memberId: memberIdentities.memberId,
       provider: memberIdentities.provider,
       externalId: memberIdentities.externalId,
+      source: memberIdentities.source,
     })
     .from(memberIdentities)
     .where(
