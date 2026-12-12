@@ -9,6 +9,7 @@
     "@standcast/core": "workspace:*",
     "@standcast/db": "workspace:*",
     "@standcast/github": "workspace:*",
+    "@standcast/jira": "workspace:*",
     "@standcast/linear": "workspace:*",
     "@standcast/queue": "workspace:*",
     "@standcast/resend": "workspace:*",
