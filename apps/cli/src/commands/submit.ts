@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { DailySubmissionSchema, stripUnsafeChars, t } from '@standcast/core';
 import { postDaily } from '../api';
 import { type Ctx, EXIT, ExitError } from '../io';
+import { describeSensitive, findSensitive } from '../sensitive';
 import { requireBoundCredentials, resolveOrg } from '../session';
 
 async function readInput(ctx: Ctx): Promise<string> {
@@ -35,6 +36,11 @@ export async function submit(ctx: Ctx): Promise<number> {
     const issues = parsed.error.issues
       .map((issue) => `  ${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('\n');
+    throw new ExitError(EXIT.invalid, `${t(ctx.lang, 'cli.validationFailed')}\n${issues}`);
+  }
+  const sensitive = describeSensitive(findSensitive(parsed.data));
+  if (sensitive.length > 0) {
+    const issues = sensitive.map((issue) => `  ${issue}`).join('\n');
     throw new ExitError(EXIT.invalid, `${t(ctx.lang, 'cli.validationFailed')}\n${issues}`);
   }
   const result = await postDaily(apiUrl, credentials.token, parsed.data);

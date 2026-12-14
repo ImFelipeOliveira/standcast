@@ -199,3 +199,7 @@ export function redact(text: string): string {
 export function redactPath(path: string): string {
   return redactSegments(redactTokens(path));
 }
+
+export function hasCredential(text: string): boolean {
+  return redactLabeled(redactTokens(text)) !== text;
+}

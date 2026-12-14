@@ -34,6 +34,7 @@ import { canOpen, DeviceFlowError } from '../device-flow';
 import { type Draft, draftWithWork } from '../draft/with-sessions';
 import { type Ctx, EXIT, ExitError, type Io } from '../io';
 import { cliLanguage } from '../language';
+import { describeSensitive, findSensitive } from '../sensitive';
 import { linksPerOrg, requireBoundCredentials, requireCredentials, resolveOrg } from '../session';
 import { deviceMessage, finishSignIn, type StartedSignIn, startSignIn } from '../sign-in';
 
@@ -141,6 +142,7 @@ const draftOut = z.looseObject({
         title: z.string(),
         refs: z.array(z.unknown()),
         activity: z.array(z.unknown()),
+        commits: z.array(z.unknown()),
         sessions: z.array(z.unknown()),
       }),
     )
@@ -292,6 +294,13 @@ function validDaily(daily: DailySubmissionInput): DailySubmission {
           .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
           .join('; ');
     throw new ToolError('invalid_input', `the daily is invalid. Nothing was sent. ${issues}`);
+  }
+  const sensitive = describeSensitive(findSensitive(parsed.data));
+  if (sensitive.length > 0) {
+    throw new ToolError(
+      'invalid_input',
+      `the daily is invalid. Nothing was sent. ${sensitive.join('; ')}`,
+    );
   }
   return parsed.data;
 }
@@ -549,14 +558,14 @@ export function registerTools(server: McpServer, io: Io): void {
     {
       title: 'Get the daily draft',
       description:
-        "Builds the draft of yesterday's work from the person's GitHub and Linear activity and, unless includeSessions is false, the person's local AI sessions (Claude Code), read on this machine and never sent to Standcast. work groups activity and sessions into work items: build yesterday as a short summary of at most 5 lines, grouping related work items by project or theme. plan (the previous daily's plan against what moved) and pending (the person's open pull requests, review requests and cards) are only for the person; plan is never copied into the daily. warnings names sources that were unavailable. Use it as a starting point: the person decides what goes in the daily.",
+        "Builds the draft of yesterday's work from the person's GitHub and Linear activity and, unless includeSessions is false, the person's local AI sessions (Claude Code), read on this machine and never sent to Standcast. work groups activity, the person's local commits per branch (read from the repositories of their sessions and the working directory) and sessions, with the actions each session ran and whether they succeeded, into work items: build yesterday as a short summary of at most 5 lines, grouping related work items by project or theme. plan (the previous daily's plan against what moved) and pending (the person's open pull requests, review requests and cards) are only for the person; plan is never copied into the daily. warnings names sources that were unavailable. Use it as a starting point: the person decides what goes in the daily.",
       inputSchema: {
         org,
         includeSessions: z
           .boolean()
           .default(true)
           .describe(
-            "Read the person's local AI sessions into work. Set to false when the person asks not to use their sessions.",
+            "Read the person's local AI sessions and local commits into work. Set to false when the person asks not to use their sessions.",
           ),
       },
       outputSchema: draftOut,
@@ -574,7 +583,7 @@ export function registerTools(server: McpServer, io: Io): void {
           const draft = (await getDraft(s.apiUrl, s.token, s.org)) as Draft;
           const env =
             input.includeSessions === false ? { ...io.env, STANDCAST_SESSIONS: 'off' } : io.env;
-          return draftWithWork(draft, { now: new Date(), env });
+          return draftWithWork(draft, { now: new Date(), env, cwd: io.workingDir });
         },
         { untrusted: true },
       ),

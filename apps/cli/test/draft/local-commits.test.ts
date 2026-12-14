@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readLocalCommits } from '../../src/draft/local-commits';
+
+const since = new Date('2026-10-31T00:00:00.000Z');
+const until = new Date('2026-11-01T00:00:00.000Z');
+const temps: string[] = [];
+
+afterEach(async () => {
+  for (const dir of temps.splice(0)) await rm(dir, { recursive: true, force: true });
+});
+
+function git(cwd: string, args: string[], date = '2026-10-31T12:00:00Z'): void {
+  const result = Bun.spawnSync(['git', ...args], {
+    cwd,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_DATE: date,
+      GIT_COMMITTER_DATE: date,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+    },
+  });
+  if (result.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${result.stderr}`);
+}
+
+function commit(cwd: string, message: string, date?: string, email = 'dev@acme.com'): void {
+  git(cwd, ['-c', `user.email=${email}`, 'commit', '-q', '--allow-empty', '-m', message], date);
+}
+
+async function repos(): Promise<{ origin: string; clone: string }> {
+  const root = await mkdtemp(join(tmpdir(), 'standcast-git-'));
+  temps.push(root);
+  const origin = join(root, 'origin');
+  const clone = join(root, 'clone');
+  git(root, ['init', '-q', '-b', 'main', origin]);
+  git(origin, ['config', 'user.name', 'Dev']);
+  commit(origin, 'initial', '2026-10-20T12:00:00Z');
+  git(root, ['clone', '-q', origin, clone]);
+  git(clone, ['config', 'user.name', 'Dev']);
+  git(clone, ['config', 'user.email', 'dev@acme.com']);
+  git(clone, ['remote', 'set-url', 'origin', 'git@github.com:acme/app.git']);
+  git(clone, ['config', 'remote.origin.pushurl', origin]);
+  return { origin, clone };
+}
+
+describe('readLocalCommits', () => {
+  test('groups the commits of the person per branch, counting the ones not pushed', async () => {
+    const { clone } = await repos();
+    git(clone, ['checkout', '-q', '-b', 'eng-4-login']);
+    commit(clone, 'Too old', '2026-10-30T23:00:00Z');
+    commit(clone, 'Add login form', '2026-10-31T10:00:00Z');
+    commit(clone, 'Validate the password', '2026-10-31T11:00:00Z');
+    git(clone, ['push', '-q', 'origin', 'eng-4-login']);
+    commit(clone, 'Show the error', '2026-10-31T15:00:00Z');
+    commit(clone, 'Someone else', '2026-10-31T16:00:00Z', 'other@acme.com');
+    git(clone, ['checkout', '-q', 'main']);
+    commit(clone, 'Fix typo on main', '2026-10-31T09:00:00Z');
+
+    const commits = await readLocalCommits({ cwds: [clone, join(clone, '.')], since, until });
+    expect(commits).toEqual([
+      {
+        repo: 'acme/app',
+        branch: 'eng-4-login',
+        count: 3,
+        unpushed: 1,
+        subjects: ['Show the error', 'Validate the password', 'Add login form'],
+        at: '2026-10-31T15:00:00.000Z',
+      },
+      {
+        repo: 'acme/app',
+        branch: 'main',
+        count: 1,
+        unpushed: 1,
+        subjects: ['Fix typo on main'],
+        at: '2026-10-31T09:00:00.000Z',
+      },
+    ]);
+  });
+
+  test('reads remote branches under their own name and leaves stashes out', async () => {
+    const { origin, clone } = await repos();
+    git(origin, ['checkout', '-q', '-b', 'from-laptop']);
+    commit(origin, 'Pushed from another machine', '2026-10-31T08:00:00Z');
+    git(clone, ['remote', 'set-url', 'origin', origin]);
+    git(clone, ['fetch', '-q', 'origin']);
+    git(clone, ['remote', 'set-url', 'origin', 'git@github.com:acme/app.git']);
+    await Bun.write(join(clone, 'wip.txt'), 'wip');
+    git(clone, ['add', 'wip.txt']);
+    git(clone, ['-c', 'user.email=dev@acme.com', 'stash', '-q']);
+
+    const commits = await readLocalCommits({ cwds: [clone], since, until });
+    expect(commits.map((c) => [c.branch, c.count, c.unpushed])).toEqual([['from-laptop', 1, 0]]);
+  });
+
+  test('skips folders that are not a GitHub checkout or have no email', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'standcast-git-'));
+    temps.push(root);
+    const plain = join(root, 'plain');
+    git(root, ['init', '-q', '-b', 'main', plain]);
+    git(plain, ['config', 'user.email', 'dev@acme.com']);
+    commit(plain, 'no remote');
+    expect(
+      await readLocalCommits({ cwds: [plain, join(root, 'missing'), ''], since, until }),
+    ).toEqual([]);
+  });
+});

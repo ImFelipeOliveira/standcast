@@ -7,6 +7,7 @@ export type Io = {
   readStdin: () => Promise<string>;
   sleep: (ms: number) => Promise<void>;
   openBrowser: (url: string) => void;
+  workingDir?: string;
 };
 
 export type Flags = {

@@ -8,5 +8,6 @@ const code = await run(process.argv.slice(2), {
   readStdin: () => Bun.stdin.text(),
   sleep: (ms) => Bun.sleep(ms),
   openBrowser,
+  workingDir: process.cwd(),
 });
 process.exit(code);

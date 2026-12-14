@@ -1,11 +1,18 @@
 import type { ActivityItem } from '@standcast/core';
-import { resolveRepo } from './repo';
+import { readLocalCommits } from './local-commits';
+import { type GitRunner, resolveRepo } from './repo';
 import { readSessions } from './sessions';
 import { buildWorkItems, type WorkItem } from './work-items';
 
 export type Draft = { since: string; activity: unknown[] } & Record<string, unknown>;
 
-type Options = { now: Date; env: Record<string, string | undefined>; dir?: string };
+type Options = {
+  now: Date;
+  env: Record<string, string | undefined>;
+  dir?: string;
+  cwd?: string;
+  git?: GitRunner;
+};
 
 const KINDS = new Set<string>([
   'pr_opened',
@@ -45,5 +52,11 @@ export async function draftWithWork<T extends Draft>(
   const sessions = await Promise.all(
     summaries.map(async (session) => ({ ...session, repo: await resolveRepo(session.cwd) })),
   );
-  return { ...draft, work: buildWorkItems({ activity, sessions }) };
+  const cwds = [...(opts.cwd ? [opts.cwd] : []), ...summaries.map((session) => session.cwd)];
+  const window = { cwds, since: new Date(draft.since), until: opts.now };
+  const commits =
+    opts.env.STANDCAST_SESSIONS === 'off'
+      ? []
+      : await (opts.git ? readLocalCommits(window, opts.git) : readLocalCommits(window));
+  return { ...draft, work: buildWorkItems({ activity, sessions, commits }) };
 }
