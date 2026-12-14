@@ -1,18 +1,41 @@
 import type { Octokit } from '@octokit/core';
 import { type ActivityItem, clampTitle, parsePullRequestUrl } from '@standcast/core';
+import { queryGraphql } from './graphql';
 import { scopeQualifier } from './scope';
 
 const MAX_ITEMS = 50;
 const PER_PAGE = 100;
 const MAX_BRANCH_LOOKUPS = 20;
 const BRANCH_LOOKUP_TIMEOUT_MS = 5000;
+const REVIEWS_PER_PULL = 20;
+
+const REVIEWED_QUERY = `query ReviewedPullRequests($search: String!, $login: String!) {
+  search(type: ISSUE, query: $search, first: ${PER_PAGE}) {
+    nodes {
+      ... on PullRequest {
+        title
+        url
+        repository { nameWithOwner }
+        reviews(author: $login, last: ${REVIEWS_PER_PULL}) { nodes { submittedAt } }
+      }
+    }
+  }
+}`;
+
+type ReviewedNode = {
+  title?: string;
+  url?: string;
+  repository?: { nameWithOwner?: string } | null;
+  reviews?: { nodes?: ({ submittedAt?: string | null } | null)[] } | null;
+};
+
+type ReviewedData = { search?: { nodes?: (ReviewedNode | null)[] } | null };
 
 type IssueHit = {
   title: string;
   html_url: string;
   repository_url: string;
   created_at: string;
-  updated_at?: string;
   pull_request?: { merged_at: string | null };
 };
 
@@ -58,6 +81,36 @@ function pullItem(kind: ActivityItem['kind'], hit: IssueHit, at: string): Activi
     repo: repoOf(hit),
     at: new Date(at),
   };
+}
+
+function latestReviewAt(node: ReviewedNode, since: Date): Date | null {
+  let latest: Date | null = null;
+  for (const review of node.reviews?.nodes ?? []) {
+    if (!review?.submittedAt) continue;
+    const at = new Date(review.submittedAt);
+    if (Number.isNaN(at.getTime()) || at < since) continue;
+    if (!latest || at > latest) latest = at;
+  }
+  return latest;
+}
+
+async function listReviews(
+  octokit: Octokit,
+  login: string,
+  scope: string,
+  since: Date,
+): Promise<ActivityItem[]> {
+  const { data } = await queryGraphql<ReviewedData>(octokit, REVIEWED_QUERY, {
+    search: `is:pr reviewed-by:${login} -author:${login} ${scope} updated:>=${iso(since)}`,
+    login,
+  });
+  if (!data.search) throw new Error('GitHub review search returned no results');
+  return (data.search.nodes ?? []).flatMap((node): ActivityItem[] => {
+    const repo = node?.repository?.nameWithOwner;
+    const at = node ? latestReviewAt(node, since) : null;
+    if (!node?.url || !repo || !at) return [];
+    return [{ kind: 'review', title: clampTitle(node.title ?? ''), url: node.url, repo, at }];
+  });
 }
 
 function groupCommits(hits: CommitHit[]): ActivityItem[] {
@@ -122,7 +175,7 @@ export async function listActivity(
   const [opened, merged, reviewed, commits] = await Promise.all([
     searchIssues(octokit, `is:pr author:${login} ${scope} created:>=${from}`),
     searchIssues(octokit, `is:pr author:${login} ${scope} is:merged merged:>=${from}`),
-    searchIssues(octokit, `is:pr reviewed-by:${login} -author:${login} ${scope} updated:>=${from}`),
+    listReviews(octokit, login, scope, since),
     searchCommits(octokit, `author:${login} ${scope} committer-date:>=${from}`),
   ]);
   const mergedUrls = new Set(merged.map((hit) => hit.html_url));
@@ -133,7 +186,7 @@ export async function listActivity(
     ...merged.map((hit) =>
       pullItem('pr_merged', hit, hit.pull_request?.merged_at ?? hit.created_at),
     ),
-    ...reviewed.map((hit) => pullItem('review', hit, hit.updated_at ?? hit.created_at)),
+    ...reviewed,
     ...groupCommits(commits),
   ];
   const result = items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, MAX_ITEMS);
