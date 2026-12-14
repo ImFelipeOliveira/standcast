@@ -4,6 +4,20 @@ import type { CardText } from '../linear/project-tracker';
 
 const INTERNAL = /^(chore|ci|build|test|docs|style|refactor)(\([^)]*\))?!?:/i;
 const CARD_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b/g;
+const TICKET_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b(?!-\d)/g;
+const NOT_TICKET_PREFIXES = [
+  'patch',
+  'utf',
+  'iso',
+  'sha',
+  'fix',
+  'hotfix',
+  'bugfix',
+  'release',
+  'sprint',
+  'issue',
+  'pr',
+];
 const LINEAR_URL = /https?:\/\/linear\.app\/\S+/g;
 const REVERT = /^Reverts\s+([\w.-]+)\/([\w.-]+)#(\d+)/m;
 const EMAIL = /[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{1,63}/g;
@@ -87,8 +101,10 @@ export function promotionHeads(pulls: { repository: string; baseRef: string }[])
 
 export function groupKey(pr: ItemPullRequest, card: CardText | null): string {
   if (card) return `card:${card.identifier}`;
-  const ticket = cardIdentifiers(pr.headRef, pr.title)[0]?.identifier;
-  if (ticket) return `ticket:${ticket}`;
+  const ticket = [pr.headRef, pr.title]
+    .flatMap((text) => [...text.matchAll(TICKET_KEY)])
+    .find((m) => !NOT_TICKET_PREFIXES.includes((m[1] as string).toLowerCase()));
+  if (ticket) return `ticket:${ticket[0].toUpperCase()}`;
   const title = pr.title.toLowerCase().replace(CONVENTIONAL_PREFIX, '').replace(/\s+/g, ' ').trim();
-  return `title:${title}`;
+  return title ? `title:${title}` : `url:${pr.url}`;
 }

@@ -376,6 +376,70 @@ describe('sendProductionReport', () => {
     ]);
   });
 
+  test('patch branches in two repositories do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'alice-patch-1' }) },
+      {
+        text: pr(2, 'feat: import', {
+          headRef: 'bob-patch-1',
+          url: 'https://github.com/acme/web/pull/2',
+        }),
+        repository: 'web',
+      },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('an encoding name in two titles does not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'Export CSV in UTF-8', { headRef: 'feature/export' }) },
+      { text: pr(2, 'Import UTF-8 files', { headRef: 'feature/import' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('dated hotfix branches do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'fix: receipt total', { headRef: 'hotfix-2026-12-10' }) },
+      { text: pr(2, 'fix: login retry', { headRef: 'hotfix-2026-12-14' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('a ticket key at the end of a branch groups across repositories', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: login page', { headRef: 'feature/login-eng-7' }) },
+      {
+        text: pr(2, 'feat: login screen', {
+          headRef: 'feature/eng-7-login',
+          url: 'https://github.com/acme/web/pull/2',
+        }),
+        repository: 'web',
+      },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'web#2'],
+    ]);
+  });
+
+  test('pull requests titled only with a prefix do not group', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'feat:', { headRef: 'feature/a' }) },
+        { text: pr(2, 'feat:', { headRef: 'feature/b' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(2);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
   test('a ticket key only in the body does not group', async () => {
     const { deps } = await setup([
       { text: pr(1, 'feat: export', { body: 'Relates to ENG-9' }) },
