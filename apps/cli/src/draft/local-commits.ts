@@ -48,6 +48,15 @@ function parseCommits(output: string, remotes: string[]): Commit[] {
   });
 }
 
+function goneBranches(output: string | null): Set<string> {
+  return new Set(
+    (output ?? '').split('\n').flatMap((line) => {
+      const [branch, track] = line.split('\t');
+      return branch && track === '[gone]' ? [branch] : [];
+    }),
+  );
+}
+
 function group(repo: string, commits: Commit[], unpushed: Set<string>): LocalCommits[] {
   const byBranch = new Map<string, Commit[]>();
   for (const commit of commits) {
@@ -59,7 +68,11 @@ function group(repo: string, commits: Commit[], unpushed: Set<string>): LocalCom
     count: list.length,
     unpushed: list.filter((commit) => unpushed.has(commit.sha)).length,
     subjects: list.slice(0, MAX_SUBJECTS).map((commit) => clampTitle(redact(commit.subject))),
-    at: list.reduce((latest, commit) => (commit.at > latest ? commit.at : latest), ''),
+    at:
+      list
+        .map((commit) => commit.at)
+        .sort()
+        .at(-1) ?? '',
   }));
 }
 
@@ -75,7 +88,7 @@ async function readCheckout(
   const repo = await resolveRepo(cwd, run);
   if (!gitDir || !email || !repo) return null;
   const filters = authorAndWindow(email, input);
-  const [log, local, remotes] = await Promise.all([
+  const [log, local, remotes, tracking] = await Promise.all([
     run([
       '--git-dir',
       gitDir,
@@ -98,11 +111,23 @@ async function readCheckout(
       '--format=%H',
     ]),
     run(['--git-dir', gitDir, 'remote']),
+    run([
+      '--git-dir',
+      gitDir,
+      'for-each-ref',
+      '--format=%(refname:short)%09%(upstream:track)',
+      'refs/heads',
+    ]),
   ]);
   if (log === null) return null;
   const remoteNames = (remotes ?? '').split('\n').filter((name) => name.length > 0);
-  const unpushed = new Set((local ?? '').split('\n').filter((sha) => sha.length > 0));
-  return { gitDir, commits: group(repo, parseCommits(log, remoteNames), unpushed) };
+  const commits = parseCommits(log, remoteNames);
+  const gone = goneBranches(tracking);
+  const notOnRemote = new Set((local ?? '').split('\n').filter((sha) => sha.length > 0));
+  const unpushed = new Set(
+    commits.filter((c) => notOnRemote.has(c.sha) && !gone.has(c.branch)).map((c) => c.sha),
+  );
+  return { gitDir, commits: group(repo, commits, unpushed) };
 }
 
 export async function readLocalCommits(

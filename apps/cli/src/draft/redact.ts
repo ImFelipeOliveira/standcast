@@ -8,6 +8,8 @@ const TOKEN_PATTERNS = [
   /(?<![A-Za-z0-9])sc_[A-Za-z0-9]{16,}/g,
   /AKIA[0-9A-Z]{16}/g,
   /glpat-[A-Za-z0-9_-]{20,}/g,
+  /(?<![A-Za-z0-9])[rs]k_(?:live|test)_[A-Za-z0-9]{16,}/g,
+  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
 ];
 
 const URL_CREDENTIALS =
@@ -153,7 +155,7 @@ function closingQuoteAt(
   return -1;
 }
 
-function redactLabeled(text: string): string {
+function redactLabeled(text: string, explicitOnly = false): string {
   CREDENTIAL_LABEL.lastIndex = 0;
   let output = '';
   let cursor = 0;
@@ -174,7 +176,8 @@ function redactLabeled(text: string): string {
     const value = closeAt >= 0 ? raw : raw.replace(TRAILING_PUNCTUATION, '');
     const explicit = scheme.length > 0 || (ASSIGNMENT.test(gap) && STRONG_LABEL.test(label));
     const shaped = value.length >= 8 && (/\d/.test(value) || value.length >= MIN_LABELED_VALUE);
-    if (value.length === 0 || (!explicit && !shaped)) continue;
+    const kept = explicitOnly ? explicit && /[^A-Za-z]/.test(value) : explicit || shaped;
+    if (value.length === 0 || !kept) continue;
 
     output += text.slice(cursor, match.index) + prefix + scheme + MARK;
     if (closeAt >= 0) {
@@ -201,5 +204,5 @@ export function redactPath(path: string): string {
 }
 
 export function hasCredential(text: string): boolean {
-  return redactLabeled(redactTokens(text)) !== text;
+  return redactLabeled(redactTokens(text), true) !== text;
 }

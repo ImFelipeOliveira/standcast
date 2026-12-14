@@ -47,6 +47,22 @@ async function repos(): Promise<{ origin: string; clone: string }> {
 }
 
 describe('readLocalCommits', () => {
+  test('commits of a branch merged and deleted on the remote are not counted as unpushed', async () => {
+    const { clone } = await repos();
+    git(clone, ['checkout', '-q', '-b', 'feat/export']);
+    commit(clone, 'Export the report', '2026-10-31T10:00:00Z');
+    git(clone, ['push', '-q', '-u', 'origin', 'feat/export']);
+    git(clone, ['push', '-q', 'origin', '--delete', 'feat/export']);
+    git(clone, ['checkout', '-q', '-b', 'feat/draft']);
+    commit(clone, 'Draft the import', '2026-10-31T11:00:00Z');
+
+    const commits = await readLocalCommits({ cwds: [clone], since, until });
+    expect(commits.map((c) => [c.branch, c.count, c.unpushed])).toEqual([
+      ['feat/draft', 1, 1],
+      ['feat/export', 1, 0],
+    ]);
+  });
+
   test('groups the commits of the person per branch, counting the ones not pushed', async () => {
     const { clone } = await repos();
     git(clone, ['checkout', '-q', '-b', 'eng-4-login']);

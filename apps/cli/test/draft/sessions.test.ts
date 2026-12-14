@@ -515,6 +515,20 @@ describe('readSessions', () => {
             call('k', 'Bash', { command: 'git show origin/dev:src/record-production-push.ts' }),
             call('l', 'Bash', { command: 'git log --oneline origin/dev..feat/merge-fix' }),
             call('m', 'Bash', { command: 'git -C /work/app -c user.name=x --no-pager push' }),
+            call('n', 'Bash', { command: 'git push -u origin feat/login 2>&1 | tail -3' }),
+            call('o', 'Bash', { command: 'git push origin feat/login || true' }),
+            call('p', 'Bash', { command: 'git merge --abort' }),
+            call('q', 'Bash', { command: 'gh pr merge 12 --auto --squash' }),
+            call('r', 'Bash', { command: "gh api graphql -f query='mutation { closeIssue }'" }),
+            call('s', 'Bash', { command: "gh api graphql -f query='query { viewer { login } }'" }),
+            call('t', 'Bash', { command: 'gh api repos/acme/app/issues/1/comments -f body=hi' }),
+            call('u', 'Bash', { command: 'gh api repos/acme/app/pulls -X GET -f state=open' }),
+            call('v', 'Bash', { command: `curl -d '{"a":1}' https://api.acme.com/v1/jobs` }),
+            call('w', 'Bash', { command: 'curl -s https://api.acme.com/v1/jobs' }),
+            call('x', 'mcp__slack__slack_send_message', { text: 'hi' }),
+            call('y', 'mcp__atlassian__createJiraIssue', { summary: 'x' }),
+            call('z', 'mcp__blog__get_post', { id: 1 }),
+            call('za', 'mcp__plugin_standcast_standcast__standcast_submit_daily', {}),
           ],
         },
       }),
@@ -523,7 +537,16 @@ describe('readSessions', () => {
         timestamp: '2026-10-31T08:02:00.000Z',
         message: {
           role: 'user',
-          content: [result('a'), result('b', true), result('c'), result('h'), result('f')],
+          content: [
+            result('a'),
+            result('b', true),
+            result('c'),
+            result('h'),
+            result('f'),
+            result('n'),
+            result('o'),
+            result('x'),
+          ],
         },
       }),
       line({
@@ -539,13 +562,20 @@ describe('readSessions', () => {
     const [session] = await readSessions({ dir, since, until, env: {} });
     expect(session?.actions.map((a) => [a.kind, a.what, a.ok])).toEqual([
       ['push', 'git push origin feat/login', true],
-      ['merge', 'git merge dev', false],
+      ['merge', 'git merge dev', null],
       ['pull_request', 'gh pr create --base dev --title "Login"', true],
       ['api', 'gh api repos/acme/app/pulls/1 -X PATCH -f state=closed', null],
       ['http', 'curl -X POST https://api.acme.com/v1/reset', null],
       ['skill', 'ship', null],
       ['tool', 'claude_ai_Linear__save_issue', true],
       ['push', 'git -C /work/app -c user.name=x --no-pager push', null],
+      ['push', 'git push -u origin feat/login 2>&1 | tail -3', null],
+      ['push', 'git push origin feat/login', null],
+      ['api', "gh api graphql -f query='mutation { closeIssue }'", null],
+      ['api', 'gh api repos/acme/app/issues/1/comments -f body=hi', null],
+      ['http', `curl -d '{"a":1}' https://api.acme.com/v1/jobs`, null],
+      ['tool', 'slack__slack_send_message', true],
+      ['tool', 'atlassian__createJiraIssue', null],
     ]);
     expect(session?.actions[0]?.at).toBe('2026-10-31T08:01:00.000Z');
     expect(session?.lastReply).toBe('Pushed. The PR is open and waiting for review.');
@@ -581,7 +611,7 @@ describe('readSessions', () => {
     expect(session?.lastReply).not.toContain(token);
   });
 
-  test('a session that asked for the daily is marked as a recap', async () => {
+  test('a session that ran the daily is a recap and leaves out the prompts of the daily', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));
     const lines = [
@@ -593,7 +623,22 @@ describe('readSessions', () => {
             '<command-name>/standcast:daily</command-name>\n<command-message>daily</command-message>',
         },
       }),
-      line({ type: 'user', message: { role: 'user', content: 'what did I do yesterday?' } }),
+      line({ type: 'user', message: { role: 'user', content: '1, 3 and the review' } }),
+      line({
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id: 'sub',
+              name: 'mcp__plugin_standcast_standcast__standcast_submit_daily',
+              input: { confirmed: true },
+            },
+          ],
+        },
+      }),
+      line({ type: 'user', message: { role: 'user', content: 'now fix the login bug' } }),
       line({
         sessionId: 's2',
         type: 'user',
@@ -615,6 +660,32 @@ describe('readSessions', () => {
         },
       }),
       line({ sessionId: 's3', type: 'user', message: { role: 'user', content: 'fix the bug' } }),
+      line({
+        sessionId: 's4',
+        type: 'user',
+        message: { role: 'user', content: '<command-name>/daily</command-name>' },
+      }),
+      line({
+        sessionId: 's4',
+        type: 'user',
+        message: { role: 'user', content: 'skip it for now' },
+      }),
+      line({
+        sessionId: 's4',
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id: 'e1',
+              name: 'Edit',
+              input: { file_path: '/work/app/src/a.ts', old_string: 'a', new_string: 'b' },
+            },
+          ],
+        },
+      }),
+      line({ sessionId: 's4', type: 'user', message: { role: 'user', content: 'add the test' } }),
     ];
     await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
     const sessions = await readSessions({ dir, since, until, env: {} });
@@ -622,6 +693,10 @@ describe('readSessions', () => {
       ['s1', true],
       ['s2', true],
       ['s3', false],
+      ['s4', true],
     ]);
+    expect(sessions.find((s) => s.id === 's1')?.prompts).toEqual(['now fix the login bug']);
+    expect(sessions.find((s) => s.id === 's2')?.prompts).toEqual(['prepare my standup']);
+    expect(sessions.find((s) => s.id === 's4')?.prompts).toEqual(['add the test']);
   });
 });
