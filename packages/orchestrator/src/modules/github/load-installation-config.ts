@@ -75,10 +75,13 @@ async function relinkTrackerIdentities(
   installationId: number,
   config: StandcastConfig,
 ): Promise<void> {
-  if (!config.teams.some((team) => team.tracker?.provider === 'linear')) return;
-  const connection = await getConnectionInfo(deps.db, installationId, 'linear');
-  if (!connection || connection.invalidatedAt) return;
-  await enqueueLinkTrackerIdentities(deps, installationId);
+  for (const provider of ['linear', 'jira'] as const) {
+    if (!config.teams.some((team) => team.tracker?.provider === provider)) continue;
+    const connection = await getConnectionInfo(deps.db, installationId, provider);
+    if (!connection || connection.invalidatedAt) continue;
+    await enqueueLinkTrackerIdentities(deps, installationId);
+    return;
+  }
 }
 
 async function storeConfig(

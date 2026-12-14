@@ -176,6 +176,26 @@ members:
     expect((await loadWithSpy(LINEAR_TEAM)).queue.enqueued).toEqual([]);
   });
 
+  test('a jira team with a jira connection enqueues the link job, and without one it does not', async () => {
+    const JIRA_TEAM = `${VALID}    tracker: { provider: jira, team: ENG }\n`;
+    await seedOrg();
+    expect((await loadWithSpy(JIRA_TEAM)).queue.enqueued).toEqual([]);
+    await saveConnection(
+      db,
+      INST,
+      'jira',
+      'cloud-1',
+      '{}',
+      new Uint8Array(32).fill(7),
+      'Acme',
+      'acme.atlassian.net',
+    );
+    expect((await loadWithSpy(JIRA_TEAM)).queue.enqueued).toEqual([
+      { name: 'link-tracker-identities', data: { installationId: INST } },
+    ]);
+    expect((await loadWithSpy(VALID)).queue.enqueued).toEqual([]);
+  });
+
   test('a connected slack is relinked when the config becomes valid', async () => {
     await seedOrg();
     await saveConnection(db, INST, 'slack', 'T1', 'xoxb', new Uint8Array(32).fill(7), 'Acme');

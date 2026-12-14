@@ -30,6 +30,23 @@ describe('startSession', () => {
     expect((await getIdentities(db, INST, 'slack')).get('alice')).toBe('U9');
   });
 
+  test('a login with only jira connected enqueues the link job', async () => {
+    await seedOrg();
+    await saveConnection(
+      db,
+      INST,
+      'jira',
+      'cloud-1',
+      '{}',
+      new Uint8Array(32).fill(7),
+      'Acme',
+      'acme.atlassian.net',
+    );
+    const { deps, queue } = fakeDeps();
+    await startSession(deps, { githubToken: 'gho_x' });
+    expect(queue.enqueued.filter((j) => j.name === 'link-tracker-identity')).toHaveLength(1);
+  });
+
   test('stores every verified email and replaces them on the next sign in', async () => {
     await seedOrg();
     const first = fakeDeps({ verifiedEmails: ['alice@acme.com', ' Alice@Work.IO '] });

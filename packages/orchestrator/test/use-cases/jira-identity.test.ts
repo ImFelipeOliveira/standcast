@@ -341,4 +341,29 @@ describe('the link jobs', () => {
     });
     expect(await identities()).toMatchObject([{ accountId: ALICE }]);
   });
+
+  test('a failing Jira token refresh does not stop Linear', async () => {
+    const h = await both({});
+    await saveConnection(
+      db,
+      INST,
+      'jira',
+      'cloud-1',
+      JSON.stringify({
+        accessToken: 'old_at',
+        refreshToken: 'old_rt',
+        expiresAt: '2020-01-01T00:00:00.000Z',
+      }),
+      KEY,
+      'Acme',
+      'acme.atlassian.net',
+    );
+    h.deps.jira = fakeJira({ status: 503 }).deps;
+    await quiet(async () => {
+      await linkTrackerIdentity(h.deps, INST, h.member.id);
+      await expect(linkTrackerIdentities(h.deps, INST)).rejects.toThrow();
+    });
+    expect((await getIdentities(db, INST, 'linear')).get('alice')).toBe('lin-alice');
+    expect(await identities()).toEqual([]);
+  });
 });

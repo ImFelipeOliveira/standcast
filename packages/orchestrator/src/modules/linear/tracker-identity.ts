@@ -130,25 +130,42 @@ async function linkersFor(
   deps: LinkDeps,
   installationId: number,
   config: StandcastConfig,
-): Promise<Linker[]> {
+): Promise<{ linkers: Linker[]; failures: unknown[] }> {
   const linkers: Linker[] = [];
-  const linear = await linearClientFor(deps, installationId);
-  if (linear) {
-    linkers.push({
-      provider: 'linear',
-      connectionId: linear.organization.id,
-      link: (member) => linkLinear(deps, linear, installationId, config, member),
-    });
-  }
-  const jira = await jiraClientFor(deps, installationId);
-  if (jira) {
-    linkers.push({
-      provider: 'jira',
-      connectionId: jira.cloudId,
-      link: (member) => linkJiraByEmail(deps, jira, installationId, config, member),
-    });
-  }
-  return linkers;
+  const failures: unknown[] = [];
+  const open = async (provider: Linker['provider'], make: () => Promise<Linker | null>) => {
+    try {
+      const linker = await make();
+      if (linker) linkers.push(linker);
+    } catch (error) {
+      logError('tracker access failed', error, {
+        installationId: String(installationId),
+        provider,
+      });
+      failures.push(error);
+    }
+  };
+  await open('linear', async () => {
+    const linear = await linearClientFor(deps, installationId);
+    return linear
+      ? {
+          provider: 'linear',
+          connectionId: linear.organization.id,
+          link: (member) => linkLinear(deps, linear, installationId, config, member),
+        }
+      : null;
+  });
+  await open('jira', async () => {
+    const jira = await jiraClientFor(deps, installationId);
+    return jira
+      ? {
+          provider: 'jira',
+          connectionId: jira.cloudId,
+          link: (member) => linkJiraByEmail(deps, jira, installationId, config, member),
+        }
+      : null;
+  });
+  return { linkers, failures };
 }
 
 const causeOf = (error: unknown) => (error instanceof LinkStopped ? (error.cause ?? error) : error);
@@ -171,7 +188,7 @@ export async function linkTrackerIdentity(
     member = await getMemberById(deps.db, memberId);
     const config = operationalConfig(await getInstallation(deps.db, installationId));
     if (!member || !config) return;
-    linkers = await linkersFor(deps, installationId, config);
+    linkers = (await linkersFor(deps, installationId, config)).linkers;
   } catch (error) {
     logError('tracker identity link failed', error, extra);
     return;
@@ -182,7 +199,10 @@ export async function linkTrackerIdentity(
       try {
         await linker.link(target);
       } catch (error) {
-        logError('tracker identity link failed', causeOf(error), extra);
+        logError('tracker identity link failed', causeOf(error), {
+          ...extra,
+          provider: linker.provider,
+        });
         if (error instanceof LinkStopped && error.reason === 'rate_limited') throw causeOf(error);
       }
     }),
@@ -195,7 +215,7 @@ async function linkPage(
   linker: Linker,
   members: LinkMember[],
 ): Promise<boolean> {
-  const extra = { installationId: String(installationId) };
+  const extra = { installationId: String(installationId), provider: linker.provider };
   for (const member of members) {
     const current = await getConnectionExternalId(deps.db, installationId, linker.provider);
     if (current !== linker.connectionId) {
@@ -225,8 +245,11 @@ export async function linkTrackerIdentities(
   const installation = await getInstallation(deps.db, installationId);
   const config = operationalConfig(installation);
   if (!installation || !config) return;
-  const linkers = await linkersFor(deps, installationId, config);
-  if (linkers.length === 0) return;
+  const { linkers, failures } = await linkersFor(deps, installationId, config);
+  if (linkers.length === 0) {
+    if (failures[0]) throw failures[0];
+    return;
+  }
   const logins = await configPeople(deps, installationId, installation.accountLogin, config);
   const candidates = await listInstallationMembers(deps.db, installationId, {
     logins: [...logins],
@@ -234,11 +257,12 @@ export async function linkTrackerIdentities(
     limit: LINK_TRACKER_BATCH,
   });
   const completed: boolean[] = [];
-  await settled(
-    linkers.map(async (linker) => {
+  await settled([
+    ...linkers.map(async (linker) => {
       completed.push(await linkPage(deps, installationId, linker, candidates));
     }),
-  );
+    ...failures.map((failure) => Promise.reject(failure)),
+  ]);
   const last = candidates[candidates.length - 1];
   if (completed.some(Boolean) && candidates.length === LINK_TRACKER_BATCH && last) {
     await enqueueRelinkPage(deps, installationId, last.login.toLowerCase());
