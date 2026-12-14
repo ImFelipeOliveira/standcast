@@ -71,7 +71,7 @@ Prints the draft of your daily for the organization:
 - `date`: the standup date this daily will count for.
 - `since`: the start of the activity window.
 - `teams`: your teams in this organization.
-- `activity`: up to 50 items, newest first. `kind` is `pr_opened`, `pr_merged`, `review`, `commits`, `card_started` or `card_done`. Commits are grouped per repository, with `count`. For cards, `repo` is the Linear team key and `url` is the card link, which you can use as the link of a blocker.
+- `activity`: up to 50 items, newest first. `kind` is `pr_opened`, `pr_merged`, `pr_deployed`, `review`, `commits`, `card_started`, `card_moved` or `card_done`. Commits are grouped per repository, with `count`. `pr_deployed` is your pull request reaching the staging or production branch of your team's production report, with `branch` and `environment` (`staging` or `production`). `card_moved` is your card changing state, with `state` and, when Linear has it, `previousState`. For cards, `repo` is the Linear team key and `url` is the card link, which you can use as the link of a blocker.
 - `suggestions`: possible blockers Standcast noticed for you, each `{ id, kind, ref, since }`. `kind` is `pr_no_review` (your pull request without review), `ci_failing` (checks failing on it for 24 hours) or `card_stale` (one of your Linear cards in progress for `card_stale_days`). Only you see them. See [`standcast suggestion`](#standcast-suggestion).
 
 #### Planned against done and pending

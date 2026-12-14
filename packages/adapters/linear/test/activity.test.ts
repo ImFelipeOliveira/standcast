@@ -98,3 +98,122 @@ test('a full stale page is flagged as truncated, even with dropped nodes', async
   expect(stale.truncated).toBe(true);
   expect(stale.cards).toHaveLength(STALE_PAGE_SIZE - 1);
 });
+
+function issue(overrides: Record<string, unknown>) {
+  return {
+    id: 'x',
+    identifier: 'ENG-9',
+    url: 'https://linear.app/acme/issue/ENG-9',
+    title: 'Moved one',
+    startedAt: '2026-10-20T10:00:00.000Z',
+    completedAt: null,
+    history: { nodes: [] },
+    ...overrides,
+  };
+}
+
+function change(createdAt: string, from: [string, string] | null, to: string | null) {
+  return {
+    createdAt,
+    fromState: from ? { name: from[0], type: from[1] } : null,
+    toState: to ? { name: to } : null,
+  };
+}
+
+async function activityOf(nodes: unknown[]) {
+  const f = fakeFetch({ body: JSON.stringify({ data: { issues: { nodes } } }) });
+  const items = await listCardActivity(createLinearClient('t', f.fetch), {
+    userId: 'u1',
+    teamKey: 'ENG',
+    since,
+  });
+  return { items, sent: JSON.parse(f.calls[0]?.body ?? '') };
+}
+
+test('a card that changed state in the window is card_moved with the latest change', async () => {
+  const { items, sent } = await activityOf([
+    issue({
+      history: {
+        nodes: [
+          change('2026-10-30T15:00:00.000Z', ['In Progress', 'started'], 'In Review'),
+          change('2026-10-28T15:00:00.000Z', ['Todo', 'unstarted'], 'In Progress'),
+          change('2026-10-29T08:00:00.000Z', null, null),
+        ],
+      },
+    }),
+  ]);
+  expect(items).toEqual([
+    {
+      kind: 'card_moved',
+      title: 'Moved one',
+      url: 'https://linear.app/acme/issue/ENG-9',
+      repo: 'ENG',
+      at: new Date('2026-10-30T15:00:00.000Z'),
+      state: 'In Review',
+      previousState: 'In Progress',
+    },
+  ]);
+  expect(sent.query).toContain('history(first: 50)');
+});
+
+test('starting a card in the window stays card_started', async () => {
+  const { items } = await activityOf([
+    issue({
+      startedAt: '2026-10-29T10:00:00.000Z',
+      history: {
+        nodes: [change('2026-10-29T10:00:00.000Z', ['Todo', 'unstarted'], 'In Progress')],
+      },
+    }),
+  ]);
+  expect(items.map((i) => i.kind)).toEqual(['card_started']);
+});
+
+test('a started card moved again in the window is card_moved', async () => {
+  const { items } = await activityOf([
+    issue({
+      startedAt: '2026-10-29T10:00:00.000Z',
+      history: {
+        nodes: [
+          change('2026-10-29T10:00:00.000Z', ['Todo', 'unstarted'], 'In Progress'),
+          change('2026-10-29T17:00:00.000Z', ['In Progress', 'started'], 'In Review'),
+        ],
+      },
+    }),
+  ]);
+  expect(items).toMatchObject([{ kind: 'card_moved', state: 'In Review' }]);
+});
+
+test('a completed card stays card_done and a change before the window is ignored', async () => {
+  const { items } = await activityOf([
+    issue({
+      completedAt: '2026-10-30T09:00:00.000Z',
+      history: { nodes: [change('2026-10-30T09:00:00.000Z', ['In Review', 'started'], 'Done')] },
+    }),
+    issue({
+      url: 'https://linear.app/acme/issue/ENG-10',
+      history: {
+        nodes: [change('2026-10-28T23:59:59.000Z', ['In Progress', 'started'], 'In Review')],
+      },
+    }),
+  ]);
+  expect(items.map((i) => i.kind)).toEqual(['card_done']);
+});
+
+test('a card moved out of the backlog has no previous state when Linear sends none', async () => {
+  const { items } = await activityOf([
+    issue({
+      startedAt: null,
+      history: { nodes: [change('2026-10-29T12:00:00.000Z', null, 'Todo')] },
+    }),
+  ]);
+  expect(items).toEqual([
+    {
+      kind: 'card_moved',
+      title: 'Moved one',
+      url: 'https://linear.app/acme/issue/ENG-9',
+      repo: 'ENG',
+      at: new Date('2026-10-29T12:00:00.000Z'),
+      state: 'Todo',
+    },
+  ]);
+});

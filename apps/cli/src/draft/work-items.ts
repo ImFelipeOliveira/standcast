@@ -17,8 +17,8 @@ type BuildInput = { activity: ActivityItem[]; sessions: RepoSession[] };
 type Group = { activity: ActivityItem[]; sessions: SessionSummary[]; nodes: Set<string> };
 
 const CARD_ID = /\b([a-z][a-z0-9]{1,9}-\d{1,6})\b/gi;
-const PR_KINDS = new Set<ActivityItem['kind']>(['pr_opened', 'pr_merged', 'review']);
-const CARD_KINDS = new Set<ActivityItem['kind']>(['card_started', 'card_done']);
+const PR_KINDS = new Set<ActivityItem['kind']>(['pr_opened', 'pr_merged', 'pr_deployed', 'review']);
+const CARD_KINDS = new Set<ActivityItem['kind']>(['card_started', 'card_moved', 'card_done']);
 
 function time(value: Date | string): number {
   const ms = new Date(value).getTime();
@@ -75,14 +75,18 @@ function refsOf(activity: ActivityItem[]): Ref[] {
     refs.push({ kind, url: item.url, title: clampTitle(item.title) });
   };
   for (const item of activity) if (CARD_KINDS.has(item.kind)) push('card', item);
-  for (const item of activity) if (PR_KINDS.has(item.kind)) push('pull_request', item);
+  const pulls = activity.filter((item) => PR_KINDS.has(item.kind));
+  for (const item of pulls) if (item.kind !== 'pr_deployed') push('pull_request', item);
+  for (const item of pulls) push('pull_request', item);
   return refs;
 }
 
 function describe(group: Group): { key: string; title: string } {
   const card = group.activity.find((item) => CARD_KINDS.has(item.kind));
   if (card) return { key: cardKey(card), title: card.title };
-  const pr = group.activity.find((item) => PR_KINDS.has(item.kind));
+  const pr =
+    group.activity.find((item) => PR_KINDS.has(item.kind) && item.kind !== 'pr_deployed') ??
+    group.activity.find((item) => PR_KINDS.has(item.kind));
   if (pr) return { key: `pr:${pr.url}`, title: pr.title };
   const project = [...group.nodes].find((node) => node.startsWith('project:')) ?? 'project:';
   return { key: project, title: project.slice('project:'.length) };

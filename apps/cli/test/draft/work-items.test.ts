@@ -259,4 +259,38 @@ describe('buildWorkItems', () => {
       },
     ]);
   });
+  test('a deploy joins its pull request and keeps the pull request title', () => {
+    const items = buildWorkItems({
+      activity: [
+        pr({
+          url: 'https://github.com/acme/app/pull/7',
+          kind: 'pr_deployed',
+          title: 'app#7',
+          at: new Date('2026-10-31T18:00:00.000Z'),
+          branch: 'main',
+          environment: 'production',
+        }),
+        pr({ url: 'https://github.com/acme/app/pull/7', kind: 'pr_merged', title: 'Login' }),
+      ],
+      sessions: [],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.title).toBe('Login');
+    expect(items[0]?.refs).toEqual([
+      { kind: 'pull_request', url: 'https://github.com/acme/app/pull/7', title: 'Login' },
+    ]);
+    expect(items[0]?.activity.map((a) => a.kind)).toEqual(['pr_deployed', 'pr_merged']);
+  });
+
+  test('a moved card joins the pull request that names it', () => {
+    const items = buildWorkItems({
+      activity: [
+        card('ENG-4', { kind: 'card_moved', state: 'In Review', previousState: 'In Progress' }),
+        pr({ url: 'https://github.com/acme/app/pull/8', branch: 'eng-4-login' }),
+      ],
+      sessions: [],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.key).toBe('card:ENG-4');
+  });
 });

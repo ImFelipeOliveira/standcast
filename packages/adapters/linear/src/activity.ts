@@ -2,6 +2,8 @@ import type { ActivityItem, CardSnapshot } from '@standcast/core';
 import { z } from 'zod';
 import type { LinearClient } from './client';
 
+const HISTORY_PAGE_SIZE = 50;
+
 const ACTIVITY_QUERY = `query CardActivity($userId: ID!, $teamKey: String!, $since: DateTimeOrDuration!) {
   issues(
     filter: {
@@ -12,7 +14,12 @@ const ACTIVITY_QUERY = `query CardActivity($userId: ID!, $teamKey: String!, $sin
     first: 50
     orderBy: updatedAt
   ) {
-    nodes { id identifier url title startedAt completedAt }
+    nodes {
+      id identifier url title startedAt completedAt
+      history(first: ${HISTORY_PAGE_SIZE}) {
+        nodes { createdAt fromState { name type } toState { name } }
+      }
+    }
   }
 }`;
 
@@ -42,12 +49,40 @@ const dateField = z
     return Number.isNaN(d.getTime()) ? null : d;
   });
 
+const stateField = z.object({ name: z.string(), type: z.string().nullish() }).nullish();
+
 const activityNode = z.object({
   url: z.string().min(1),
   title: z.string(),
   startedAt: dateField,
   completedAt: dateField,
+  history: z
+    .object({
+      nodes: z.array(
+        z.object({ createdAt: dateField, fromState: stateField, toState: stateField }),
+      ),
+    })
+    .nullish(),
 });
+
+type ActivityNode = z.infer<typeof activityNode>;
+
+type StateMove = { at: Date; from: { name: string; type?: string | null } | null; to: string };
+
+function latestMove(node: ActivityNode, since: Date): StateMove | null {
+  let latest: StateMove | null = null;
+  for (const change of node.history?.nodes ?? []) {
+    if (!change.toState || !change.createdAt || change.createdAt < since) continue;
+    if (latest && change.createdAt <= latest.at) continue;
+    latest = { at: change.createdAt, from: change.fromState ?? null, to: change.toState.name };
+  }
+  return latest;
+}
+
+function movedItem(move: StateMove, base: Omit<ActivityItem, 'kind' | 'at'>): ActivityItem {
+  const item: ActivityItem = { kind: 'card_moved', ...base, at: move.at, state: move.to };
+  return move.from ? { ...item, previousState: move.from.name } : item;
+}
 
 const staleNode = z.object({
   id: z.string().min(1),
@@ -77,10 +112,15 @@ export async function listCardActivity(
     if (!parsed.success) continue;
     const { url, title, startedAt, completedAt } = parsed.data;
     const base = { title, url, repo: input.teamKey };
+    const move = latestMove(parsed.data, input.since);
     if (completedAt && completedAt >= input.since) {
       items.push({ kind: 'card_done', ...base, at: completedAt });
+    } else if (move && move.from?.type === 'started') {
+      items.push(movedItem(move, base));
     } else if (startedAt && startedAt >= input.since) {
       items.push({ kind: 'card_started', ...base, at: startedAt });
+    } else if (move) {
+      items.push(movedItem(move, base));
     }
   }
   return items;

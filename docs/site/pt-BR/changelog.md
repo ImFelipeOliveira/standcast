@@ -12,6 +12,7 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 - O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LC_ALL` ou `LANG`).
 - O rascunho não mostra mais como revisão de ontem um pull request que você revisou antes e que alguém atualizou depois da sua última daily. A revisão só conta quando você a enviou nesse período, no horário em que enviou.
+- O rascunho mostra os seus pull requests que chegaram na branch de staging ou de produção do relatório de produção do time desde a sua última daily (`pr_deployed`), e os seus cards do Linear que mudaram de status de outro jeito que não começar ou terminar, como de em andamento para em revisão (`card_moved`).
 
 ### 0.24.0 — 11/12/2026
 

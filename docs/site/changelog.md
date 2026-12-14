@@ -12,6 +12,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 - The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LC_ALL` or `LANG`).
 - The draft no longer lists as yesterday's review a pull request you reviewed earlier and someone updated since your last daily. A review counts only when you submitted it in that time, at the time you submitted it.
+- The draft shows your pull requests that reached the staging or production branch of your team's production report since your last daily (`pr_deployed`), and your Linear cards that changed state in another way than starting or finishing, such as from in progress to in review (`card_moved`).
 
 ### 0.24.0 — 2026-12-11
 

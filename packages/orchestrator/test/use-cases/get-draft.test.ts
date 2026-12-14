@@ -12,11 +12,13 @@ import {
 import {
   decideSuggestion,
   listPendingSuggestions,
+  recordProductionPullRequests,
   saveConnection,
   setIdentity,
   setMemberInstallations,
   syncSuggestions,
   upsertDaily,
+  upsertTeamReport,
 } from '@standcast/db';
 import { GitHubRateLimitError } from '@standcast/github';
 import { LinearAuthError, LinearRateLimitError } from '@standcast/linear';
@@ -408,6 +410,80 @@ const reviewPr: PendingItem = {
   reviewDecision: 'review_required',
   checks: 'pending',
 };
+
+describe('getDraft deploys', () => {
+  const enableReport = (enabled = true) =>
+    upsertTeamReport(
+      db,
+      {
+        installationId: INST,
+        teamName: 'Alpha',
+        enabled,
+        channel: '#alpha',
+        weekday: 'fri',
+        time: '09:00',
+        productionBranch: 'main',
+        frequency: 'weekly',
+        environments: 'both',
+        stagingBranch: 'homolog',
+      },
+      new Date('2026-10-01T00:00:00Z'),
+    );
+
+  const reached = (number: number, branch: string, at: string, authorLogin = 'alice') => ({
+    repository: 'api',
+    number,
+    url: `https://github.com/acme/api/pull/${number}`,
+    authorLogin,
+    branch,
+    reachedAt: new Date(at),
+  });
+
+  async function seedReached() {
+    await recordProductionPullRequests(db, INST, [
+      reached(1, 'homolog', '2026-10-27T14:00:00Z'),
+      reached(1, 'main', '2026-10-27T20:00:00Z', 'Alice'),
+      reached(2, 'main', '2026-10-27T02:59:59Z'),
+      reached(3, 'main', '2026-10-27T15:00:00Z', 'bob'),
+      reached(4, 'release', '2026-10-27T15:00:00Z'),
+    ]);
+  }
+
+  test('pull requests of the person that reached a report branch since the window', async () => {
+    const { deps, isMember, member } = await setup();
+    await enableReport();
+    await seedReached();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    expect(draft.activity).toEqual([
+      {
+        kind: 'pr_deployed',
+        title: 'api#1',
+        url: 'https://github.com/acme/api/pull/1',
+        repo: 'acme/api',
+        at: new Date('2026-10-27T20:00:00Z'),
+        branch: 'main',
+        environment: 'production',
+      },
+      {
+        kind: 'pr_deployed',
+        title: 'api#1',
+        url: 'https://github.com/acme/api/pull/1',
+        repo: 'acme/api',
+        at: new Date('2026-10-27T14:00:00Z'),
+        branch: 'homolog',
+        environment: 'staging',
+      },
+    ]);
+  });
+
+  test('without an enabled report the draft has no deploys', async () => {
+    const { deps, isMember, member } = await setup();
+    await enableReport(false);
+    await seedReached();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    expect(draft.activity).toEqual([]);
+  });
+});
 
 describe('getDraft plan against done', () => {
   test('the draft carries the previous plan with statuses', async () => {

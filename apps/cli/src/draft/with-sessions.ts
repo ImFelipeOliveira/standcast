@@ -10,9 +10,11 @@ type Options = { now: Date; env: Record<string, string | undefined>; dir?: strin
 const KINDS = new Set<string>([
   'pr_opened',
   'pr_merged',
+  'pr_deployed',
   'review',
   'commits',
   'card_started',
+  'card_moved',
   'card_done',
 ]);
 
