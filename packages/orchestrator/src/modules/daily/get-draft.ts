@@ -11,8 +11,8 @@ import { getLastDaily, listPendingSuggestions, type MemberRow } from '@standcast
 import type { Deps } from '../../deps';
 import { logError } from '../../log-error';
 import { type MembershipCheck, type OrgContext, resolveOrgContext } from '../access/org-context';
-import { nullTracker, type ProjectTracker } from '../linear/project-tracker';
 import { getMyLinks, type MyLinks } from '../people/get-my-links';
+import { nullTracker, type ProjectTracker, trackerSource } from '../tracker';
 import { loadPending } from './draft-pending';
 import { loadPlan } from './draft-plan';
 import { type DraftWarn, type DraftWarning, fromSource, sortWarnings } from './draft-warnings';
@@ -84,7 +84,7 @@ export async function getDraft(
 }
 
 function trackerOf(deps: Deps, ctx: OrgContext, warn: DraftWarn): Promise<ProjectTracker> {
-  return fromSource('linear_activity', ctx, warn, nullTracker, () =>
+  return fromSource(trackerSource(ctx.mine[0], 'activity'), ctx, warn, nullTracker, () =>
     deps.trackerFor(ctx.installationId, ctx.owner, ctx.config, ctx.mine[0]),
   );
 }
@@ -107,7 +107,7 @@ function listCards(
   since: Date,
   warn: DraftWarn,
 ): Promise<ActivityItem[]> {
-  return fromSource('linear_activity', ctx, warn, [], async () => {
+  return fromSource(trackerSource(ctx.mine[0], 'activity'), ctx, warn, [], async () => {
     if (!tracker.connected) return [];
     const items = await tracker.listActivity(ctx.member.login, since);
     return items.map((item) => ({ ...item, title: clampTitle(item.title) }));

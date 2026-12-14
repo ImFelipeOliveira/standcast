@@ -27,8 +27,8 @@ import type { JobQueue } from '@standcast/queue';
 import type { EmailMessage } from '@standcast/resend';
 import type { exchangeSlackCode } from '@standcast/slack';
 import type { JiraDeps } from './modules/jira';
-import type { TrackerFor } from './modules/linear/linear-tracker';
 import type { TextModelFor } from './modules/report/text-model-for';
+import type { TrackerFor } from './modules/tracker';
 import type { SafeFetchOptions } from './safe-fetch';
 
 export type Deps = {

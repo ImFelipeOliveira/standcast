@@ -24,6 +24,7 @@ import { db, useCleanDb } from '../../../db/test/setup';
 import {
   blockerRouteId,
   createMembershipCheck,
+  nullTracker,
   type RouteBlockerJob,
   resolveRouteTarget,
   routeBlocker,
@@ -406,6 +407,7 @@ describe('resolveRouteTarget', () => {
       seen.push(args);
       return {
         connected: true,
+        provider: 'linear' as const,
         cardOwners: async () => ({
           blockers: ['Erin', 'bob', 'erin', 'a1', 'a2', 'a3', 'a4', 'a5'],
           assignee: null,
@@ -423,6 +425,36 @@ describe('resolveRouteTarget', () => {
       logins: ['erin', 'a1', 'a2', 'a3', 'a4'],
     });
     expect(seen).toEqual([[INST, 'acme', fake.cfg, team(fake.cfg)]]);
+  });
+
+  test("a Jira blocker routes through Jira when the author's first team uses Linear", async () => {
+    const cfg = routeConfig(`  - name: Ops
+    timezone: America/Sao_Paulo
+    remind_at: "09:00"
+    digest_at: "10:00"
+    managers: [mgr]
+    members: [alice, bob, carla]
+    chat: { provider: slack, channel: "#ops" }
+    tracker: { provider: jira, team: ENG }
+${identities}`);
+    const core = { ...team(cfg), name: 'core' };
+    const fake = await setup();
+    const asked: string[] = [];
+    fake.deps.trackerFor = async (_installationId, _owner, _config, askedTeam) => {
+      asked.push(askedTeam.tracker?.provider ?? 'none');
+      return nullTracker;
+    };
+    const ops = cfg.teams.find((t) => t.tracker?.provider === 'jira');
+    expect(ops).toBeDefined();
+    await resolveRouteTarget(fake.deps, {
+      installationId: INST,
+      owner: 'acme',
+      config: cfg,
+      author: 'bob',
+      firstTeam: core,
+      blocker: cardBlocker('https://acme.atlassian.net/browse/ENG-1'),
+    });
+    expect(asked).toEqual(['jira']);
   });
 
   test('a GitHub failure on the PR falls back to managers without rethrowing', async () => {

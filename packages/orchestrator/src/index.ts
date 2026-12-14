@@ -19,6 +19,7 @@ export * from './modules/report';
 export * from './modules/retention';
 export * from './modules/session';
 export * from './modules/setup';
+export * from './modules/tracker';
 export * from './safe-fetch';
 export * from './state-token';
 export * from './teams';

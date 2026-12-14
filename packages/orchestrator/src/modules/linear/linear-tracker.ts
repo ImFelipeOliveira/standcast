@@ -23,33 +23,27 @@ import {
 } from '@standcast/linear';
 import type { Deps } from '../../deps';
 import { logError } from '../../log-error';
-import { type LinearAccess, type LinearAccessDeps, linearClientFor } from './linear-access';
 import {
   type CardOwners,
   type CardText,
   nullTracker,
   type ProjectTracker,
   type StaleCards,
-} from './project-tracker';
+} from '../tracker/project-tracker';
+import { type LinearAccess, type LinearAccessDeps, linearClientFor } from './linear-access';
 import { configPeople, loginForLinearUser } from './tracker-identity';
 
-export type TrackerDeps = LinearAccessDeps & Pick<Deps, 'github'>;
-
-export type TrackerFor = (
-  installationId: number,
-  owner: string,
-  config: StandcastConfig,
-  team: TeamConfig,
-) => Promise<ProjectTracker>;
+export type LinearTrackerDeps = LinearAccessDeps & Pick<Deps, 'github'>;
 
 const FINAL_GRAPHQL_CODES = new Set(['FORBIDDEN', 'INVALID_INPUT']);
 
 class LinearTracker implements ProjectTracker {
   readonly connected = true;
+  readonly provider = 'linear' as const;
   private people: Promise<Set<string>> | null = null;
 
   constructor(
-    private readonly deps: TrackerDeps,
+    private readonly deps: LinearTrackerDeps,
     private readonly access: LinearAccess,
     private readonly installationId: number,
     private readonly owner: string,
@@ -192,8 +186,13 @@ class LinearTracker implements ProjectTracker {
   }
 }
 
-export function createTrackerFor(deps: TrackerDeps): TrackerFor {
-  return async (installationId, owner, config, team) => {
+export function createLinearTracker(deps: LinearTrackerDeps) {
+  return async (
+    installationId: number,
+    owner: string,
+    config: StandcastConfig,
+    team: TeamConfig,
+  ): Promise<ProjectTracker> => {
     const tracker = team.tracker;
     if (tracker?.provider !== 'linear') return nullTracker;
     try {

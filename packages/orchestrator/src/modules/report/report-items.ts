@@ -6,7 +6,7 @@ import {
   type ReportLink,
 } from '@standcast/core';
 import type { PullRequestText } from '@standcast/github';
-import type { CardText } from '../linear/project-tracker';
+import type { CardText } from '../tracker/project-tracker';
 
 const INTERNAL = /^(chore|ci|build|test|docs|style|refactor)(\([^)]*\))?!?:/i;
 const CARD_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b/g;

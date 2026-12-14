@@ -9,7 +9,7 @@ import {
 import { getPreviousDaily } from '@standcast/db';
 import type { Deps } from '../../deps';
 import type { OrgContext } from '../access/org-context';
-import type { ProjectTracker } from '../linear/project-tracker';
+import { type ProjectTracker, trackerSource } from '../tracker';
 import { type DraftWarn, fromSource } from './draft-warnings';
 
 type Lookups = Map<string, PlanLookupResult>;
@@ -41,7 +41,7 @@ export async function loadPlan(
         targets: targets.pullRequests,
       });
     }),
-    fromSource('linear_plan', ctx, warn, none, async (): Promise<Lookups> => {
+    fromSource(trackerSource(ctx.mine[0], 'plan'), ctx, warn, none, async (): Promise<Lookups> => {
       if (targets.cards.length === 0) return none;
       return tracker.lookupCards(login, targets.cards, since);
     }),

@@ -174,6 +174,18 @@ describe('internal openapi document', () => {
     expect((await new Validator().validate(doc)).valid).toBe(true);
   });
 
+  test('draft warnings list the Jira sources', async () => {
+    const { app } = createTestApp();
+    const token = await loginToken(app);
+    const res = await app.request('/openapi.internal.json', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const text = await res.text();
+    for (const source of ['jira_activity', 'jira_pending', 'jira_plan']) {
+      expect(text).toContain(`"${source}"`);
+    }
+  });
+
   test('every internal operation documents its errors and examples', async () => {
     const { app } = createTestApp();
     const token = await loginToken(app);

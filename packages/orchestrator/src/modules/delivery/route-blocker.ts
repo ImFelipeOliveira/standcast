@@ -4,6 +4,7 @@ import {
   type GitHubPullRef,
   type Item,
   ownersForFiles,
+  parseCardUrl,
   parseCodeowners,
   parsePullRequestUrl,
   parseTeamReference,
@@ -30,7 +31,7 @@ import {
   forgetStaleChatIdentity,
   membershipTimeout,
 } from '../chat/chat-identity';
-import type { CardOwners } from '../linear/project-tracker';
+import { type CardOwners, nullTracker, teamForProvider } from '../tracker';
 import { describeDeliveryError, isTerminalDeliveryError } from './delivery-error';
 import { blockerRouteId } from './events';
 
@@ -142,9 +143,14 @@ async function cardTarget(
   ctx: RouteContext,
   ref: Ref,
 ): Promise<RouteTarget | null> {
+  const parsed = parseCardUrl(ref.url);
+  if (!parsed) return null;
   let owners: CardOwners | null;
   try {
-    const tracker = await deps.trackerFor(ctx.installationId, ctx.owner, ctx.config, ctx.firstTeam);
+    const team = teamForProvider(ctx.config, [ctx.firstTeam], parsed.provider);
+    const tracker = team
+      ? await deps.trackerFor(ctx.installationId, ctx.owner, ctx.config, team)
+      : nullTracker;
     owners = await tracker.cardOwners(ref);
   } catch (error) {
     logError('blocker route tracker lookup failed', error, {

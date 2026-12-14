@@ -198,6 +198,9 @@ export const DraftWarningSchema = z
       'linear_activity',
       'linear_pending',
       'linear_plan',
+      'jira_activity',
+      'jira_pending',
+      'jira_plan',
     ]),
     code: z.string().openapi({ example: 'rate_limited' }),
   })
