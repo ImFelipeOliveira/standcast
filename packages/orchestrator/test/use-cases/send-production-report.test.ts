@@ -1219,11 +1219,16 @@ teams:
     const pulls = Array.from({ length: sources }, (_, i) => ({
       text: pr(i + 1, `feat: item ${i}`),
     }));
-    const { deps } = await setup(pulls, { textModel: model.textModel });
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
     await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
     expect(model.calls.length).toBeLessThanOrEqual(
       (2 * DESCRIBE_CONCURRENCY - 1) * DESCRIBE_ATTEMPTS,
     );
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: bad_response api#1');
+    expect(await itemFailures()).toEqual([]);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
   });
 
   test('an item left out in one environment does not hold back the other', async () => {
