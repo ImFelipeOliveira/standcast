@@ -174,3 +174,93 @@ Use "fixed" when something that went wrong now works, "new" when customers can d
   - Remove the per-field table, the thread text, and the ticket-link rules.
 - [ ] **Step 5: Run** the touched test files, then typecheck, lint and check-layers. Expect PASS.
 - [ ] **Step 6: Commit** in two commits: `feat: leave promotion pull requests out and group repeats by ticket or title`, then `docs: describe the sales-ready production report`.
+
+### Task 4: Leave out an item the model cannot write
+
+Added on 2026-12-14 after the whole-branch review and its fix wave. The spec's "The model is required" section now has three failure cases: a problem with one item, any other model error, and no item written. The person chose to leave a failing item out and name it in the panel.
+
+**Files:**
+- Modify: `packages/core/src/text-model.ts`, `packages/adapters/deepseek/src/index.ts`
+- Modify: `packages/db/src/repo/deliveries.ts` (and its index export, if the repo uses one)
+- Modify: `packages/orchestrator/src/modules/report/send-production-report.ts`
+- Modify: `apps/web/src/pages/configuracao/labels.ts`, `apps/web/src/i18n/en.ts`, `apps/web/src/i18n/pt-BR.ts`
+- Modify: `docs/site/admin/production-report.md`, `docs/site/pt-BR/admin/production-report.md`, `docs/site/changelog.md`, `docs/site/pt-BR/changelog.md`
+- Test: `packages/adapters/deepseek/test/deepseek.test.ts`, the db test that covers `markDeliverySent` (add the new helper's test next to it), `packages/orchestrator/test/use-cases/send-production-report.test.ts`, and the web test that covers `failureReason` and the failed deliveries list
+
+**Interfaces:**
+- Consumes:
+  - `ReportItemFailed(code, pullRequest)`, whose message is `report_llm_failed: <code> <pullRequest>`.
+  - `ReportModelUnavailable`.
+  - `describeItem`, which throws a `TextModelError` after `DESCRIBE_ATTEMPTS`.
+  - `DESCRIBE_CONCURRENCY = 4`.
+- Produces:
+  - `TextModelErrorCode` gains `'rejected_input'`. The DeepSeek adapter throws it for HTTP 400, with the message `text model rejected the request (400)`. Other non-OK statuses stay `http_error`, and 401 stays `rejected_key`.
+  - `markDeliveryFailed(db: Db, k: DeliveryKey, error: string): Promise<void>` in `deliveries.ts`. Like `markDeliverySent`, it upserts on the delivery key. It inserts `status: 'failed'`, `attempts: 1` and `error`; on conflict it sets `status: 'failed'`, `error` and `updatedAt`.
+  - Failure reason `report_item_skipped: <code> <pullRequest>`. `<pullRequest>` is `githubRefLabel(url) ?? url` of the source's first pull request, the same as in `ReportItemFailed`.
+
+- [ ] **Step 1: The adapter.** Write the failing test `a 400 is rejected_input`. Add the code to the union, then the `400` branch before the generic `!response.ok` branch, cancelling the body like the other branches.
+- [ ] **Step 2: The db helper.** Write the failing test. Calling `markDeliveryFailed` twice for the same key gives one row: `status: 'failed'`, the second call's error, and `attempts: 1`. Implement it next to `markDeliverySent`.
+- [ ] **Step 3: Write the failing use-case tests.** Make the fakes throw `TextModelError` directly, as the existing tests do.
+  - `an item the model cannot write is left out and listed as a failed item`:
+    - Three pull requests; the model answers invalid JSON for `api#2` on every attempt.
+    - The report posts the other two items, the `production_report` delivery is `sent`, and the cutoff moves.
+    - A `production_report_item` delivery for that date, with subject the pull request URL, is `failed` with `report_item_skipped: bad_response api#2`.
+    - Neither that row nor the posted text holds the model's reply or the raw title of `api#2`.
+  - `a 400 from DeepSeek on one item leaves that item out`: the same, with `TextModelError('rejected_input', …)` and `report_item_skipped: rejected_input api#2`.
+  - `a timeout on one item fails the report even after another item was left out`:
+    - One item answers invalid JSON and another times out.
+    - The delivery fails with `report_llm_failed: timeout …`, nothing is posted or stored, the cutoff stays, and no `production_report_item` row exists.
+  - `when every item fails the report is not sent`:
+    - Every reply is invalid JSON, with three pull requests.
+    - The delivery fails with `report_llm_failed: bad_response api#1`, the first source.
+    - Nothing is posted or stored, the cutoff stays, and no `production_report_item` row exists.
+  - `the model stops once DESCRIBE_CONCURRENCY items fail with none written`:
+    - Every reply is invalid JSON, with `DESCRIBE_CONCURRENCY * DESCRIBE_ATTEMPTS * 3` pull requests.
+    - The send rejects with `ReportItemFailed`, and the model calls are at most `(2 * DESCRIBE_CONCURRENCY - 1) * DESCRIBE_ATTEMPTS`.
+  - `an item left out in one environment does not hold back the other`:
+    - Both environments are set (see the existing staging tests for the setup).
+    - The only staging item answers invalid JSON, and the production item is fine.
+    - The report posts the production item, and the staging item is listed as left out.
+  - `an item left out next to internal answers posts nothing and moves the cutoff`:
+    - One item answers `internal` and the other answers invalid JSON.
+    - Nothing is posted, the delivery is `sent`, the cutoff moves, and the bad item's `production_report_item` row exists.
+  - `a retry that reuses the stored report does not list items again`:
+    - An item is left out, and the post then fails once.
+    - The retry posts from the stored report, and the `production_report_item` row is unchanged (same `updatedAt`).
+  - The tests already in the file that use `timeout` for the general path stay as they are and must pass unchanged. The single-item `bad_response` case in `a model that keeps failing names the error code and the pull request in the delivery` still fails the report, through the "no item written" rule.
+- [ ] **Step 4: Implement in `send-production-report.ts`.**
+  - `buildReport` creates one tally per build: `{ written: number; skipped: { code: TextModelErrorCode; pullRequest: string; url: string }[] }`. It passes the tally to `describeAll` for every environment.
+  - In a lane:
+    - Any described answer, including `internal`, adds 1 to `written`.
+    - A `TextModelError` with code `bad_response` or `rejected_input` adds the source to `skipped`, logs `production report item skipped` with `{ team, code, pullRequest }`, and the lane goes on to its next item.
+    - Then, if `written === 0` and `skipped.length >= DESCRIBE_CONCURRENCY`, the lane clears `pending` and throws `ReportItemFailed` for `skipped[0]`.
+    - `rejected_key` and every other code keep today's path: clear `pending`, then throw `ReportModelUnavailable` or `ReportItemFailed`.
+    - Errors that are not `TextModelError` still pass through.
+  - After every environment is described, if `written === 0` and `skipped` is not empty, throw `ReportItemFailed` for `skipped[0]` before saving anything.
+  - After `saveProductionReport` returns, call `markDeliveryFailed` once per skipped item, with kind `production_report_item`, the job's date, subject the pull request URL, and error `report_item_skipped: <code> <pullRequest>`. The build is the only place that does this, so a retry that reuses the stored report records nothing.
+- [ ] **Step 5: The panel.**
+  - Add `report_item_skipped: 'setup.failure.report_item_skipped'` to `FAILURE_REASONS`.
+  - `failureReason` returns the text after the colon as `detail` for it too, as it does for `report_llm_failed`.
+  - Copy:
+    - en `setup.failure.report_item_skipped`: `DeepSeek could not write this item after 3 tries, so it was left out of the report. Check the pull request named here.`
+    - pt-BR: `A DeepSeek não conseguiu escrever este item depois de 3 tentativas, então ele ficou fora do report. Confira o pull request indicado aqui.`
+    - Rename `setup.failed.kind.production_report_item` to en `Production report item` and pt-BR `Item do report de produção`.
+  - Test the label and its `detail`, following the `report_llm_failed` test.
+- [ ] **Step 6: Docs.**
+  - Rewrite "If DeepSeek fails" (pt-BR: "Se o DeepSeek falhar") in each page's voice. Each item gets 3 attempts and is never sent with its raw title.
+    - If DeepSeek cannot write one item (its reply is unreadable, or DeepSeek refuses that item's text), the report goes out without it. The failed deliveries in the Reports settings list the item with the error code and the pull request.
+    - If DeepSeek fails in any other way (it times out, is down, has no balance left, or limits the rate), or no item could be written, the report is not sent and is tried again. The panel shows the error code and the pull request it was writing.
+  - In both changelogs, add one sentence to the existing `Unreleased` production report bullet, right after the sentence about the required key:
+    - en: `An item DeepSeek cannot write after 3 attempts is left out and listed there.`
+    - pt-BR: the same meaning, in that page's voice.
+- [ ] **Step 7: Run** the touched test files, then typecheck, lint and check-layers. Expect PASS.
+- [ ] **Step 8: Commit** in conventional commits, for example:
+  - `feat(deepseek): report a refused request as rejected_input`
+  - `feat: leave out a production report item the model cannot write`
+  - `docs: describe items left out of the production report`
+
+**Review focus for this task:**
+- A general error on any item still fails the whole report, even after other items were left out, and then no `production_report_item` row is written.
+- The early stop: once `DESCRIBE_CONCURRENCY` items have failed with none written, no further item goes to the model.
+- `written` counts across environments, and `internal` counts as written.
+- No raw title and no model reply text reaches a delivery row, a log line or the channel.
