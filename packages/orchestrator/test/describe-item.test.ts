@@ -203,6 +203,22 @@ test('emails and phones are stripped from title and summary', async () => {
   expect(text).not.toContain('91234');
 });
 
+test('a reply whose summary contains a URL comes out without it', async () => {
+  const { model, requests } = fake(
+    ok({
+      title: 'Receipt total fixed https://acme.test/x',
+      summary: 'Totals are right. See HTTPS://acme.test/receipts?id=123 for details.',
+    }),
+  );
+  const item = await describeItem(model, source, 'en');
+  if (item === 'internal') throw new Error('unexpected');
+  expect(item.title).toBe('Receipt total fixed');
+  expect(item.summary).toBe('Totals are right. See for details.');
+  expect(requests[0]?.system).toContain(
+    "Never include people's names, usernames or @mentions.\nNever include links or URLs.",
+  );
+});
+
 test('summary over SUMMARY_MAX is cut and an empty summary is omitted', async () => {
   const item = await describeItem(
     fake(ok({ summary: 's'.repeat(SUMMARY_MAX * 2) })).model,
