@@ -186,8 +186,8 @@ describe('getPullRequestText', () => {
           title: 'Add login',
           body: null,
           labels: [{ name: 'feature' }, { name: 'api' }],
-          head: { ref: 'feat/login' },
-          base: { ref: 'dev' },
+          head: { ref: 'feat/login', repo: { full_name: 'acme/api' } },
+          base: { ref: 'dev', repo: { full_name: 'acme/api' } },
         }),
       },
     });
@@ -199,8 +199,28 @@ describe('getPullRequestText', () => {
       labels: ['feature', 'api'],
       headRef: 'feat/login',
       baseRef: 'dev',
+      fromFork: false,
     });
     expect(await getPullRequestText(octokit, 'acme', 'api', 8)).toBeNull();
+  });
+
+  test('a head in another repository or in a deleted fork is from a fork', async () => {
+    const withHead = (repo: { full_name: string } | null) =>
+      octokitWith({
+        'GET /repos/acme/api/pulls/7': {
+          body: JSON.stringify({
+            html_url: 'https://github.com/acme/api/pull/7',
+            title: 'Add login',
+            head: { ref: 'main', repo },
+            base: { ref: 'main', repo: { full_name: 'acme/api' } },
+          }),
+        },
+      }).octokit;
+    const fromFork = async (repo: { full_name: string } | null) =>
+      (await getPullRequestText(withHead(repo), 'acme', 'api', 7))?.fromFork;
+    expect(await fromFork({ full_name: 'acme/api' })).toBe(false);
+    expect(await fromFork({ full_name: 'bruno-dev/api' })).toBe(true);
+    expect(await fromFork(null)).toBe(true);
   });
 });
 
@@ -210,7 +230,12 @@ describe('timeouts', () => {
       'GET /repos/acme/api/compare/a...b': { body: shaPage(0, 1) },
       'GET /repos/acme/api/pulls/7/commits': { body: '[]' },
       'GET /repos/acme/api/pulls/7': {
-        body: JSON.stringify({ html_url: 'u', title: 't', head: { ref: 'h' }, base: { ref: 'b' } }),
+        body: JSON.stringify({
+          html_url: 'u',
+          title: 't',
+          head: { ref: 'h', repo: { full_name: 'acme/api' } },
+          base: { ref: 'b', repo: { full_name: 'acme/api' } },
+        }),
       },
     });
     await compareCommitShas(octokit, 'acme', 'api', 'a', 'b');

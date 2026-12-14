@@ -48,6 +48,7 @@ const pr = (number: number, title: string, over: Partial<PullRequestText> = {}) 
   labels: [],
   headRef: `branch-${number}`,
   baseRef: 'main',
+  fromFork: false,
   ...over,
 });
 
@@ -320,6 +321,14 @@ describe('sendProductionReport', () => {
     ]);
     await sendProductionReport(deps, job);
     expect(await storedItems()).toHaveLength(2);
+  });
+
+  test("a pull request from a fork's main into main is reported", async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'main', baseRef: 'main', fromFork: true }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([['api#1']]);
   });
 
   test('a head branch that is a base only in another repository is not a promotion', async () => {

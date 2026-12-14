@@ -175,7 +175,7 @@ async function windowPullRequests(
   );
   for (const { row, text } of fetched) {
     if (isInternal(text.title, row.authorLogin)) continue;
-    if (bases.has(`${row.repository}\0${text.headRef}`)) continue;
+    if (!text.fromFork && bases.has(`${row.repository}\0${text.headRef}`)) continue;
     const pull = { ...text, repository: row.repository, reachedAt: row.reachedAt };
     (isMember(row) ? found.team : found.outsideReverts).push(pull);
   }
