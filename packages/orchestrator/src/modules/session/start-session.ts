@@ -52,7 +52,10 @@ export async function syncMemberFromGitHub(
   await setMemberInstallations(deps.db, member.id, ids);
   await linkChatIdentities(deps, member.id, profile.email, ids);
   for (const id of ids) {
-    if (await getConnectionExternalId(deps.db, id, 'linear')) {
+    if (
+      (await getConnectionExternalId(deps.db, id, 'linear')) ||
+      (await getConnectionExternalId(deps.db, id, 'jira'))
+    ) {
       await enqueueLinkTrackerIdentity(deps, id, member.id);
     }
   }

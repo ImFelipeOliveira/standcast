@@ -12,6 +12,9 @@ import { findUserByEmail, LinearAuthError, LinearRateLimitError } from '@standca
 import type { Deps, WorkerDeps } from '../../deps';
 import { logError } from '../../log-error';
 import { resolveTeams } from '../../teams';
+import { jiraClientFor } from '../jira/jira-access';
+import { linkJiraByEmail } from '../jira/jira-identity';
+import { LinkStopped } from '../tracker/link-stopped';
 import { type LinearAccess, linearClientFor } from './linear-access';
 
 export const LINK_TRACKER_IDENTITIES_JOB = 'link-tracker-identities';
@@ -21,21 +24,17 @@ export const LINK_TRACKER_BATCH = 200;
 export type LinkTrackerIdentitiesJob = { installationId: number; afterLogin?: string };
 export type LinkTrackerIdentityJob = { installationId: number; memberId: string };
 
-type LinkDeps = Pick<WorkerDeps, 'db' | 'encryptionKey' | 'linear' | 'now'> & {
+type LinkDeps = Pick<WorkerDeps, 'db' | 'encryptionKey' | 'linear' | 'jira' | 'now'> & {
   env: Pick<Deps['env'], 'linearClientId' | 'linearClientSecret'>;
 };
 
-type StopReason = 'auth' | 'rate_limited' | 'workspace_changed';
+type LinkMember = { id: string; login: string; email: string | null };
 
-class LinkStopped extends Error {
-  constructor(
-    readonly reason: StopReason,
-    options?: ErrorOptions,
-  ) {
-    super(`tracker identity linking stopped: ${reason}`, options);
-    this.name = 'LinkStopped';
-  }
-}
+type Linker = {
+  provider: 'linear' | 'jira';
+  connectionId: string;
+  link: (member: LinkMember) => Promise<void>;
+};
 
 function enqueueRelinkPage(
   deps: Pick<Deps, 'queue'>,
@@ -94,15 +93,14 @@ export async function configPeople(
   return people;
 }
 
-async function linkOne(
+async function linkLinear(
   deps: LinkDeps,
   access: LinearAccess,
   installationId: number,
   config: StandcastConfig,
-  member: { id: string; login: string },
-  githubEmail: string | null,
+  member: LinkMember,
 ): Promise<void> {
-  const email = memberOverrides(config, member.login).linear ?? githubEmail;
+  const email = memberOverrides(config, member.login).linear ?? member.email;
   let externalId: string | null = null;
   if (email) {
     try {
@@ -128,7 +126,38 @@ async function linkOne(
   if (!written) throw new LinkStopped('workspace_changed');
 }
 
+async function linkersFor(
+  deps: LinkDeps,
+  installationId: number,
+  config: StandcastConfig,
+): Promise<Linker[]> {
+  const linkers: Linker[] = [];
+  const linear = await linearClientFor(deps, installationId);
+  if (linear) {
+    linkers.push({
+      provider: 'linear',
+      connectionId: linear.organization.id,
+      link: (member) => linkLinear(deps, linear, installationId, config, member),
+    });
+  }
+  const jira = await jiraClientFor(deps, installationId);
+  if (jira) {
+    linkers.push({
+      provider: 'jira',
+      connectionId: jira.cloudId,
+      link: (member) => linkJiraByEmail(deps, jira, installationId, config, member),
+    });
+  }
+  return linkers;
+}
+
 const causeOf = (error: unknown) => (error instanceof LinkStopped ? (error.cause ?? error) : error);
+
+async function settled(runs: Promise<unknown>[]): Promise<void> {
+  const results = await Promise.allSettled(runs);
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) throw failed.reason;
+}
 
 export async function linkTrackerIdentity(
   deps: LinkDeps,
@@ -136,18 +165,56 @@ export async function linkTrackerIdentity(
   memberId: string,
 ): Promise<void> {
   const extra = { installationId: String(installationId) };
+  let member: LinkMember | null;
+  let linkers: Linker[];
   try {
-    const member = await getMemberById(deps.db, memberId);
-    if (!member) return;
+    member = await getMemberById(deps.db, memberId);
     const config = operationalConfig(await getInstallation(deps.db, installationId));
-    if (!config) return;
-    const access = await linearClientFor(deps, installationId);
-    if (!access) return;
-    await linkOne(deps, access, installationId, config, member, member.email);
+    if (!member || !config) return;
+    linkers = await linkersFor(deps, installationId, config);
   } catch (error) {
-    logError('tracker identity link failed', causeOf(error), extra);
-    if (error instanceof LinkStopped && error.reason === 'rate_limited') throw causeOf(error);
+    logError('tracker identity link failed', error, extra);
+    return;
   }
+  const target = member;
+  await settled(
+    linkers.map(async (linker) => {
+      try {
+        await linker.link(target);
+      } catch (error) {
+        logError('tracker identity link failed', causeOf(error), extra);
+        if (error instanceof LinkStopped && error.reason === 'rate_limited') throw causeOf(error);
+      }
+    }),
+  );
+}
+
+async function linkPage(
+  deps: LinkDeps,
+  installationId: number,
+  linker: Linker,
+  members: LinkMember[],
+): Promise<boolean> {
+  const extra = { installationId: String(installationId) };
+  for (const member of members) {
+    const current = await getConnectionExternalId(deps.db, installationId, linker.provider);
+    if (current !== linker.connectionId) {
+      logError('tracker identity linking stopped', new LinkStopped('workspace_changed'), extra);
+      return false;
+    }
+    try {
+      await linker.link(member);
+    } catch (error) {
+      if (!(error instanceof LinkStopped)) {
+        logError('tracker identity link failed', error, extra);
+        continue;
+      }
+      logError('tracker identity linking stopped', causeOf(error), extra);
+      if (error.reason === 'rate_limited') throw causeOf(error);
+      return false;
+    }
+  }
+  return true;
 }
 
 export async function linkTrackerIdentities(
@@ -158,35 +225,22 @@ export async function linkTrackerIdentities(
   const installation = await getInstallation(deps.db, installationId);
   const config = operationalConfig(installation);
   if (!installation || !config) return;
-  const access = await linearClientFor(deps, installationId);
-  if (!access) return;
+  const linkers = await linkersFor(deps, installationId, config);
+  if (linkers.length === 0) return;
   const logins = await configPeople(deps, installationId, installation.accountLogin, config);
   const candidates = await listInstallationMembers(deps.db, installationId, {
     logins: [...logins],
     ...(afterLogin === undefined ? {} : { afterLogin }),
     limit: LINK_TRACKER_BATCH,
   });
-  const extra = { installationId: String(installationId) };
-  for (const member of candidates) {
-    const current = await getConnectionExternalId(deps.db, installationId, 'linear');
-    if (current !== access.organization.id) {
-      logError('tracker identity linking stopped', new LinkStopped('workspace_changed'), extra);
-      return;
-    }
-    try {
-      await linkOne(deps, access, installationId, config, member, member.email);
-    } catch (error) {
-      if (!(error instanceof LinkStopped)) {
-        logError('tracker identity link failed', error, extra);
-        continue;
-      }
-      logError('tracker identity linking stopped', causeOf(error), extra);
-      if (error.reason === 'rate_limited') throw causeOf(error);
-      return;
-    }
-  }
+  const completed: boolean[] = [];
+  await settled(
+    linkers.map(async (linker) => {
+      completed.push(await linkPage(deps, installationId, linker, candidates));
+    }),
+  );
   const last = candidates[candidates.length - 1];
-  if (candidates.length === LINK_TRACKER_BATCH && last) {
+  if (completed.some(Boolean) && candidates.length === LINK_TRACKER_BATCH && last) {
     await enqueueRelinkPage(deps, installationId, last.login.toLowerCase());
   }
 }

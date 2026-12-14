@@ -42,10 +42,14 @@ async function harness(sites = SITES) {
   deps.jira = {
     clientId: 'jid',
     clientSecret: 'jsecret',
-    fetch: (async (url: RequestInfo | URL) =>
-      String(url).endsWith('/oauth/token')
-        ? Response.json({ access_token: 'jat_1', refresh_token: 'jrt_1', expires_in: 3600 })
-        : Response.json(sites)) as typeof fetch,
+    fetch: (async (url: RequestInfo | URL) => {
+      if (String(url).endsWith('/oauth/token')) {
+        return Response.json({ access_token: 'jat_1', refresh_token: 'jrt_1', expires_in: 3600 });
+      }
+      if (String(url).endsWith('/me'))
+        return Response.json({ account_id: '712020:self-account-1' });
+      return Response.json(sites);
+    }) as typeof fetch,
   };
   deps.github.getUserProfile = async () => ({
     githubUserId: 1,
@@ -135,5 +139,40 @@ describe('jira connection', () => {
     const removed = await appCall(h, 'DELETE', 'jira');
     expect(removed.status).toBe(204);
     expect(await getConnection(db, INST, 'jira', KEY)).toBeNull();
+  });
+});
+
+describe('jira self link', () => {
+  test('linking my Jira account without a session goes through sign-in and back', async () => {
+    const h = await harness(SITES.slice(0, 1));
+    const anonymous = await h.app.request('/connect/jira/me?org=acme');
+    expect(anonymous.status).toBe(302);
+    expect(location(anonymous)).toBe(
+      `/auth/github/login?next=${encodeURIComponent('/connect/jira/me?org=acme')}`,
+    );
+    await callback(h, (await start(h)).state);
+    const signedIn = await h.app.request('/connect/jira/me?org=acme', {
+      headers: { cookie: h.cookie },
+    });
+    expect(signedIn.status).toBe(302);
+    const url = new URL(location(signedIn));
+    expect(url.origin + url.pathname).toBe('https://auth.atlassian.com/authorize');
+    expect(url.searchParams.get('prompt')).toBe('consent');
+  });
+
+  test('a self-link callback sends the person to their account page', async () => {
+    const h = await harness(SITES.slice(0, 1));
+    await callback(h, (await start(h)).state);
+    const begin = await h.app.request('/connect/jira/me?org=acme', {
+      headers: { cookie: h.cookie },
+    });
+    const state = new URL(location(begin)).searchParams.get('state') ?? '';
+    const res = await h.app.request(
+      `/oauth/jira/callback?code=c2&state=${encodeURIComponent(state)}`,
+      { headers: { cookie: h.cookie } },
+    );
+    expect(res.status).toBe(302);
+    expect(location(res)).toBe(`${APP}/orgs/${INST}/account?linked=jira`);
+    expect(location(res)).not.toContain('jat_1');
   });
 });
