@@ -25,3 +25,13 @@ export {
   listJiraSites,
   refreshJiraToken,
 } from './oauth';
+export { lookupPlannedIssues, PLANNED_KEYS_MAX } from './plan';
+export { listPriorities } from './priorities';
+export {
+  JIRA_PAGE_SIZE,
+  type JiraPriority,
+  type JiraScope,
+  listAssignedOpen,
+  listIssueActivity,
+  listStaleInProgress,
+} from './search';

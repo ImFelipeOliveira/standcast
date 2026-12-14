@@ -1,0 +1,64 @@
+{
+  "issues": [
+    {
+      "id": "10020",
+      "key": "ENG-60",
+      "fields": {
+        "summary": "Rotate the signing keys",
+        "status": { "name": "In Progress" },
+        "priority": { "id": "1", "name": "Highest" },
+        "updated": "2026-12-09T10:00:00.000+0000"
+      }
+    },
+    {
+      "id": "10021",
+      "key": "ENG-61",
+      "fields": {
+        "summary": "Tidy the changelog",
+        "status": { "name": "To Do" },
+        "priority": { "id": "2", "name": "High" },
+        "updated": "2026-12-08T10:00:00.000+0000"
+      }
+    },
+    {
+      "id": "10022",
+      "key": "ENG-62",
+      "fields": {
+        "summary": "Review the retry policy",
+        "status": { "name": "In Progress" },
+        "priority": { "id": "3", "name": "Medium" },
+        "updated": "2026-12-07T10:00:00.000+0000"
+      }
+    },
+    {
+      "id": "10023",
+      "key": "ENG-63",
+      "fields": {
+        "summary": "Rename the old flag",
+        "status": { "name": "In Progress" },
+        "priority": { "id": "4", "name": "Low" },
+        "updated": "2026-12-06T10:00:00.000+0000"
+      }
+    },
+    {
+      "id": "10024",
+      "key": "ENG-64",
+      "fields": {
+        "summary": "Unknown priority issue",
+        "status": { "name": "In Progress" },
+        "priority": { "id": "99", "name": "Custom" },
+        "updated": "2026-12-05T10:00:00.000+0000"
+      }
+    },
+    {
+      "id": "10025",
+      "key": "ENG-65",
+      "fields": {
+        "summary": "No priority issue",
+        "status": { "name": "In Progress" },
+        "priority": null,
+        "updated": "2026-12-04T10:00:00.000+0000"
+      }
+    }
+  ]
+}

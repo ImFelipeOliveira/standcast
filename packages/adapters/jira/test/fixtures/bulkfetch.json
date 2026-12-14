@@ -1,0 +1,97 @@
+{
+  "issues": [
+    {
+      "id": "10030",
+      "key": "ENG-70",
+      "fields": {
+        "assignee": { "accountId": "acc-alice" },
+        "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+        "statuscategorychangedate": "2026-12-09T09:00:00.000+0000",
+        "comment": {
+          "total": 3,
+          "comments": [
+            {
+              "id": "20001",
+              "author": { "accountId": "acc-alice" },
+              "created": "2026-12-08T13:00:00.000+0000"
+            },
+            {
+              "id": "20002",
+              "author": { "accountId": "acc-bruno" },
+              "created": "2026-12-09T13:00:00.000+0000"
+            },
+            {
+              "id": "20003",
+              "author": { "accountId": "acc-alice" },
+              "created": "2026-12-09T14:00:00.000+0000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "10031",
+      "key": "ENG-71",
+      "fields": {
+        "assignee": { "accountId": "acc-bruno" },
+        "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+        "statuscategorychangedate": "2026-12-09T09:00:00.000+0000",
+        "comment": { "total": 0, "comments": [] }
+      }
+    },
+    {
+      "id": "10032",
+      "key": "ENG-72",
+      "fields": {
+        "assignee": { "accountId": "acc-alice" },
+        "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+        "statuscategorychangedate": "2026-12-01T09:00:00.000+0000",
+        "comment": {
+          "total": 2,
+          "comments": [
+            {
+              "id": "20010",
+              "author": { "accountId": "acc-bruno" },
+              "created": "2026-12-09T13:00:00.000+0000"
+            },
+            {
+              "id": "20011",
+              "author": { "accountId": "acc-bruno" },
+              "created": "2026-12-09T14:00:00.000+0000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "10033",
+      "key": "ENG-73",
+      "fields": {
+        "assignee": { "accountId": "acc-alice" },
+        "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+        "statuscategorychangedate": "2026-12-01T09:00:00.000+0000",
+        "comment": {
+          "total": 120,
+          "comments": [
+            {
+              "id": "20020",
+              "author": { "accountId": "acc-bruno" },
+              "created": "2026-11-20T13:00:00.000+0000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "10034",
+      "key": "ENG-74",
+      "fields": {
+        "assignee": { "accountId": "acc-alice" },
+        "status": { "name": "To Do", "statusCategory": { "key": "new" } },
+        "statuscategorychangedate": "2026-12-01T09:00:00.000+0000",
+        "comment": { "total": 0, "comments": [] }
+      }
+    }
+  ],
+  "issueErrors": []
+}

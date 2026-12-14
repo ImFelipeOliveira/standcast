@@ -11,6 +11,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   '@standcast/github': ['@standcast/core'],
   '@standcast/deepseek': ['@standcast/core'],
   '@standcast/google-chat': ['@standcast/core'],
+  '@standcast/jira': ['@standcast/core'],
   '@standcast/linear': ['@standcast/core'],
   '@standcast/resend': ['@standcast/core'],
   '@standcast/slack': ['@standcast/core'],
