@@ -6,7 +6,7 @@ O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek
 
 ## O que conta como produção
 
-Cada time tem uma branch de produção, `main` por padrão. Quando um push chega a essa branch, o Standcast registra os pull requests por trás dele e o momento em que o push chegou ao Standcast. Esse momento é a data de **Em produção desde** do relatório.
+Cada time tem uma branch de produção, `main` por padrão. Quando um push chega a essa branch, o Standcast registra os pull requests por trás dele e o momento em que o push chegou ao Standcast. Esse momento decide em qual relatório o pull request entra e a ordem dos itens. O relatório não o mostra.
 
 - Só entram os pushes que chegarem depois de você ligar o relatório. Nada de antes é reportado.
 - A branch de produção é sempre registrada, mesmo quando o relatório cobre só homologação. Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito, mas só depois que o relatório passa a cobrir a homologação. Quando o relatório de outro time já registra essa branch, os pushes dela na janela deste relatório entram.
@@ -58,11 +58,9 @@ Um time removido do `standcast.yml` mantém as configurações, mas o relatório
 
 O título diz "Em produção", "Em homologação" ou "Homologação e produção", seguido da data. Uma janela de um dia mostra a data uma vez só. Quando os dois ambientes estão escolhidos mas só um tem itens, o título nomeia esse ambiente.
 
-A mensagem principal é uma lista com uma linha por item: o título, um travessão, um resumo curto escrito pelo modelo e links para os pull requests e o card. Não há respostas na thread. O texto sai no idioma do time. Os itens ficam em **Novidades** e **Correções**; **Retirado do ar** é só de produção, aparece só quando algo já reportado foi revertido e lista o item, a data de **Fora do ar desde** e o pull request do revert.
+A mensagem principal é uma lista com uma linha por item: o título, um travessão, um resumo curto escrito pelo modelo e links para os pull requests e o card. Não há respostas na thread. O texto sai no idioma do time. Os itens ficam em **Novidades** e **Correções**; **Retirado do ar** é só de produção, aparece só quando algo já reportado foi revertido e mostra o título do item com um link para o pull request do revert.
 
 Com os dois ambientes, a mensagem tem primeiro um bloco de homologação ("Em homologação"), depois um divisor e um bloco de produção ("Em produção"). Cada bloco tem suas próprias seções de Novidades, Correções e Retirado do ar. Um bloco sem itens fica de fora.
-
-Todo item mostra a data de **Em produção desde** (**Em homologação desde** nos itens de homologação) e os links.
 
 - Pull requests de promoção, em que a branch de um ambiente é mesclada no próximo (por exemplo `dev` na `main`), ficam de fora. Eles são detectados pela estrutura: um pull request cuja branch de origem é a base de outro pull request na mesma janela e no mesmo repositório. O nome da branch não importa.
 - Pull requests viram um item só pelo card do Linear primeiro, depois pela chave do chamado na branch ou no título, depois pelo mesmo título.

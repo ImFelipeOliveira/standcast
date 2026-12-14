@@ -6,7 +6,7 @@ The text is written by DeepSeek for people who do not read code. The DeepSeek ke
 
 ## What counts as production
 
-Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time is the **Live since** date in the report.
+Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time decides which report a pull request goes in and the order of the items. The report does not show it.
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
 - The production branch is always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging. When another team's report already records that branch, its pushes in this report's window are included.
@@ -58,11 +58,9 @@ A team removed from `standcast.yml` keeps its settings, but its report stops.
 
 The title says "Live in production", "In staging" or "Staging and production", followed by the date. A one-day window shows the date once. When both environments are chosen but only one has items, the title names that environment.
 
-The main message is a list with one line per item: the title, an em dash, a short summary written by the model, and links to the pull requests and the card. There are no thread replies. The text is in the team's language. Items are grouped under **New** and **Fixed**; **Removed** is production only, shown only when something already reported was reverted, and lists the item, its **Removed since** date and the revert pull request.
+The main message is a list with one line per item: the title, an em dash, a short summary written by the model, and links to the pull requests and the card. There are no thread replies. The text is in the team's language. Items are grouped under **New** and **Fixed**; **Removed** is production only, shown only when something already reported was reverted, and shows the item's title with a link to the revert pull request.
 
 With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out.
-
-Every item shows the **Live since** date (**In staging since** for staging items) and its links.
 
 - Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same window and repository. Branch names do not matter.
 - Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title.
