@@ -106,7 +106,11 @@ export async function describeItem(
       if (error instanceof TextModelError)
         logError('production report model failed', { name, code });
       else logError('production report model reply invalid', { name });
-      if (n >= DESCRIBE_ATTEMPTS) throw error;
+      if (n >= DESCRIBE_ATTEMPTS) {
+        throw error instanceof TextModelError
+          ? error
+          : new TextModelError('bad_response', 'text model reply invalid');
+      }
     }
   }
 }

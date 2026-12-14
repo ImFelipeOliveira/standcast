@@ -149,6 +149,15 @@ test('an invalid reply or an empty title counts as a failed attempt', async () =
   }
 });
 
+test('a reply that never parses throws a bad_response error without the reply text', async () => {
+  const always = fake('not json SECRET-MARKER');
+  const error = await describeItem(always.model, source, 'en').catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(TextModelError);
+  expect((error as TextModelError).code).toBe('bad_response');
+  expect((error as TextModelError).message).not.toContain('SECRET-MARKER');
+  expect(always.requests).toHaveLength(DESCRIBE_ATTEMPTS);
+});
+
 test('a rejected key throws at once without a retry', async () => {
   const rejected = new TextModelError('rejected_key', 'k');
   const failing = flaky(99, rejected);
