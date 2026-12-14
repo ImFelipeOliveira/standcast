@@ -60,7 +60,7 @@ The thread replies go away: the `post-report-item` job, its worker registration,
 
 ### The model is required
 
-- **No model** (no settings, a key marked rejected, or no stored key): the delivery fails with `report_llm_unavailable`, the worker logs one line, and the cutoff does not move. The due check re-enqueues the report until `MAX_DELIVERY_ATTEMPTS`, so a key saved later that day still sends it. Otherwise the next scheduled report covers the whole window.
+- **No model** (no settings, a key marked rejected, or no stored key): the delivery fails with `report_llm_unavailable`, the worker logs one line, and the cutoff does not move. While the installation has no usable key, the due check does not enqueue the report again, so a key saved within two hours of the report time sends that day's report; otherwise the next scheduled report covers the whole window.
 - **A 401 during the build:** the key is marked rejected (as today) and the delivery fails the same way.
 - **Any other model error** (timeout, request failure, HTTP error, unreadable or invalid reply): that item is tried up to 3 times. If it still fails, the build throws, the delivery fails with the error, and the next due check retries the report.
 - No item ever falls back to its raw title.

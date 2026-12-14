@@ -8,12 +8,15 @@ import {
 } from '@standcast/core';
 import {
   getDelivery,
+  getLlmApiKey,
   getProductionReport,
   getTeamReport,
   markDeliverySent,
+  markLlmKeyRejected,
   RECORD_STATEMENT_TIMEOUT_MS,
   recordProductionPullRequests,
   saveProductionReport,
+  upsertLlmSettings,
   upsertTeamReport,
 } from '@standcast/db';
 import type { PullRequestText } from '@standcast/github';
@@ -216,6 +219,38 @@ describe('enqueueProductionReportsIfDue', () => {
     const sent = fakeDeps();
     await enqueueProductionReportsIfDue(sent.deps, { id: INST, config: config() }, NOW);
     expect(sent.queue.enqueued).toEqual([]);
+  });
+
+  async function failedForLackOfKey() {
+    const { deps, queue } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
+    await sendProductionReport(deps, job);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_unavailable');
+    const saveKey = (apiKey: string) =>
+      upsertLlmSettings(
+        db,
+        { installationId: INST, provider: 'deepseek', model: 'deepseek-chat', apiKey },
+        deps.encryptionKey,
+      );
+    const tick = async () => {
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, NOW);
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB);
+    };
+    return { deps, saveKey, tick };
+  }
+
+  test('a report that failed for lack of a key is not enqueued again while there is no usable key', async () => {
+    const { deps, saveKey, tick } = await failedForLackOfKey();
+    expect(await tick()).toEqual([]);
+    await saveKey('sk-rejected-0001');
+    const stored = await getLlmApiKey(db, INST, deps.encryptionKey);
+    await markLlmKeyRejected(db, INST, NOW, stored?.keyCiphertext ?? '');
+    expect(await tick()).toEqual([]);
+  });
+
+  test('a report that failed for lack of a key is enqueued once a key is saved', async () => {
+    const { saveKey, tick } = await failedForLackOfKey();
+    await saveKey('sk-valid-0001');
+    expect(await tick()).toEqual([{ name: SEND_PRODUCTION_REPORT_JOB, data: job }]);
   });
 });
 

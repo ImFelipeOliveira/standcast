@@ -23,6 +23,7 @@ import {
   failDelivery,
   getDelivery,
   getInstallation,
+  getLlmSettings,
   getProductionReport,
   getTeamReport,
   listProductionPullRequests,
@@ -112,6 +113,10 @@ export async function enqueueProductionReportsIfDue(
     const row = await getDelivery(deps.db, reportKey(job));
     if (row?.status === 'sent') continue;
     if (row?.status === 'failed' && row.attempts >= MAX_DELIVERY_ATTEMPTS) continue;
+    if (row?.status === 'failed' && row.error?.startsWith('report_llm_unavailable')) {
+      const llm = await getLlmSettings(deps.db, installation.id);
+      if (!llm || llm.rejectedAt) continue;
+    }
     await deps.queue.enqueue(SEND_PRODUCTION_REPORT_JOB, job, {
       singletonKey: `production-report:${installation.id}:${team.name}:${date}`,
     });
