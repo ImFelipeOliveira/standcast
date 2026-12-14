@@ -15,6 +15,13 @@ export {
   JiraRateLimitError,
 } from './errors';
 export {
+  adfToText,
+  getIssueOwners,
+  getIssueText,
+  type JiraIssueOwners,
+  type JiraIssueText,
+} from './issue';
+export {
   exchangeJiraCode,
   getMyAccountId,
   JIRA_ADMIN_SCOPES,
@@ -27,6 +34,7 @@ export {
 } from './oauth';
 export { lookupPlannedIssues, PLANNED_KEYS_MAX } from './plan';
 export { listPriorities } from './priorities';
+export { type AccountReport, REPORT_BATCH_MAX, reportAccounts } from './report';
 export {
   JIRA_PAGE_SIZE,
   type JiraPriority,
@@ -35,3 +43,4 @@ export {
   listIssueActivity,
   listStaleInProgress,
 } from './search';
+export { findUserByEmail } from './users';
