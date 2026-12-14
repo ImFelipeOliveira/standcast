@@ -22,10 +22,6 @@ import { db, useCleanDb } from '../../../db/test/setup';
 import {
   enqueueProductionReportsIfDue,
   nullTracker,
-  POST_REPORT_ITEM_JOB,
-  type PostReportItemJob,
-  postReportItem,
-  REPLY_SPACING_MS,
   runTick,
   SEND_PRODUCTION_REPORT_JOB,
   sendProductionReport,
@@ -136,11 +132,6 @@ async function setup(
 }
 
 const storedItems = async () => (await getProductionReport(db, INST, 'Alpha', DATE))?.items ?? [];
-
-const replyJobs = (queue: { enqueued: { name: string; data: object; startAfter?: Date }[] }) =>
-  queue.enqueued
-    .filter((j) => j.name === POST_REPORT_ITEM_JOB)
-    .map((j) => ({ data: j.data as PostReportItemJob, startAfter: j.startAfter }));
 
 describe('enqueueProductionReportsIfDue', () => {
   test('tick enqueues once when weekday and time are due in the team time zone', async () => {
@@ -417,31 +408,24 @@ describe('sendProductionReport', () => {
     expect(posted).toEqual([]);
   });
 
-  test('main message posted once, then one reply job per item with spaced startAfter and the chunk thread', async () => {
+  test('every chunk is posted in order and no reply job is enqueued', async () => {
     const { deps, queue, posted } = await setup([
-      { text: pr(1, 'feat: export') },
-      { text: pr(2, 'fix: import crash') },
+      { text: pr(1, `feat: ${'a'.repeat(1500)}`) },
+      { text: pr(2, `feat: ${'b'.repeat(1500)}`) },
     ]);
     await sendProductionReport(deps, job);
     await sendProductionReport(deps, job);
-    expect(posted).toHaveLength(1);
+    expect(posted).toHaveLength(2);
     expect(posted[0]?.channel).toBe('#reports');
     expect(posted[0]?.msg.fallbackText).toContain('Live in production · Alpha');
-    const jobs = replyJobs(queue);
-    expect(jobs.map((j) => j.data.index)).toEqual([0, 1]);
-    expect(jobs.map((j) => j.data.thread)).toEqual([
-      { channel: 'C1', id: '1.0' },
-      { channel: 'C1', id: '1.0' },
-    ]);
-    expect(jobs[0]?.startAfter?.getTime()).toBe(NOW.getTime());
-    expect((jobs[1]?.startAfter?.getTime() ?? 0) - (jobs[0]?.startAfter?.getTime() ?? 0)).toBe(
-      REPLY_SPACING_MS,
-    );
-    expect((await getDelivery(db, reportKey))?.ref).toEqual({ channel: 'C1', id: '1.0' });
+    expect(posted[0]?.msg.fallbackText).toContain('a'.repeat(100));
+    expect(posted[1]?.msg.fallbackText).toContain('b'.repeat(100));
+    expect(queue.enqueued.filter((j) => j.name === 'post-report-item')).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.ref).toEqual({ channel: 'C1', id: '2.0' });
   });
 
   test('cutoff moves to the window end once every chunk is posted', async () => {
-    const { deps, queue, posted, hooks, failWith, setNow } = await setup([
+    const { deps, posted, hooks, failWith, setNow } = await setup([
       { text: pr(1, `feat: ${'a'.repeat(1500)}`) },
       { text: pr(2, `feat: ${'b'.repeat(1500)}`) },
     ]);
@@ -451,7 +435,6 @@ describe('sendProductionReport', () => {
     await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ChatDeliveryError);
     expect(posted).toHaveLength(1);
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
-    expect(replyJobs(queue)).toEqual([]);
 
     hooks.afterSend = undefined;
     failWith(null);
@@ -459,10 +442,6 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(posted).toHaveLength(2);
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
-    expect(replyJobs(queue).map((j) => [j.data.index, j.data.thread])).toEqual([
-      [0, { channel: 'C1', id: '1.0' }],
-      [1, { channel: 'C1', id: '2.0' }],
-    ]);
   });
 
   test('empty window posts nothing, completes the delivery and moves the cutoff', async () => {
@@ -723,7 +702,7 @@ teams:
   });
 
   test('a retry splits the stored report the same way after the environments setting changes', async () => {
-    const { deps, posted, queue, hooks, failWith } = await setup([], { report: BOTH });
+    const { deps, posted, hooks, failWith } = await setup([], { report: BOTH });
     const name = (i: number) => `Item ${String(i).padStart(2, '0')} ${'x'.repeat(90)}`;
     await saveProductionReport(db, INST, {
       teamName: 'Alpha',
@@ -750,14 +729,8 @@ teams:
     await sendProductionReport(deps, job);
     expect(posted).toHaveLength(2);
 
-    const jobs = replyJobs(queue).map((j) => j.data);
-    expect(jobs.map((j) => j.index).sort((a, b) => a - b)).toEqual(
-      Array.from({ length: 30 }, (_, i) => i),
-    );
-    for (const { index, thread } of jobs) {
-      const message = posted[thread.id === '1.0' ? 0 : 1]?.msg.fallbackText;
-      expect(message).toContain(name(index));
-    }
+    const text = posted.map((p) => p.msg.fallbackText).join('\n');
+    for (let i = 0; i < 30; i++) expect(text.split(name(i))).toHaveLength(2);
   });
 
   test('staging only reads only the staging branch', async () => {
@@ -792,52 +765,13 @@ teams:
   });
 });
 
-describe('postReportItem', () => {
-  test('reply job posts the stored item in the thread and a retry posts the same text', async () => {
-    let fields = '"whatChanges":"Export to CSV from the list"';
-    const model = rewriter(() => `{"kind":"new","title":"Export",${fields}}`);
-    const { deps, queue, replies, failWith } = await setup([{ text: pr(1, 'feat: export') }], {
-      textModel: model.textModel,
-    });
-    await sendProductionReport(deps, job);
-    const [reply] = replyJobs(queue);
-    if (!reply) throw new Error('no reply job');
-    fields = '"whatChanges":"Something else"';
-
-    failWith(new ChatDeliveryError('ratelimited', 'slow down'));
-    await expect(postReportItem(deps, reply.data)).rejects.toBeInstanceOf(ChatDeliveryError);
-    failWith(null);
-    await postReportItem(deps, reply.data);
-    await postReportItem(deps, reply.data);
-
-    expect(replies).toHaveLength(1);
-    expect(replies[0]?.ref).toEqual({ channel: 'C1', id: '1.0' });
-    const text = replies[0]?.msg.fallbackText ?? '';
-    expect(text).toContain('New · Export');
-    expect(text).toContain('What changes: Export to CSV from the list');
-    expect(text).toContain('https://github.com/acme/api/pull/1');
-    const key = { ...job, kind: 'production_report_item' as const, subject: '0' };
-    expect((await getDelivery(db, key))?.status).toBe('sent');
-  });
-
-  test('a reply whose delivery is in progress elsewhere throws so the job is retried', async () => {
-    const { deps, queue, replies } = await setup([{ text: pr(1, 'feat: export') }]);
-    await sendProductionReport(deps, job);
-    const [reply] = replyJobs(queue);
-    if (!reply) throw new Error('no reply job');
-    await claimDelivery(db, { ...job, kind: 'production_report_item', subject: '0' });
-    await expect(postReportItem(deps, reply.data)).rejects.toThrow(
-      'production_report_item_in_progress',
-    );
-    expect(replies).toEqual([]);
-  });
-
+describe('posted text', () => {
   test('no message contains an author login', async () => {
     const model = rewriter((user) => {
       if (user.includes('import')) throw new TextModelError('timeout', 'slow');
-      return '{"kind":"new","title":"Export by @alice","whatChanges":"Thanks @alice and (@bob) for it"}';
+      return '{"kind":"new","title":"Export by @alice","summary":"Thanks @alice and (@bob) for it"}';
     });
-    const { deps, queue, posted, replies } = await setup(
+    const { deps, posted } = await setup(
       [
         { text: pr(1, 'feat: export', { body: 'by alice' }) },
         { text: pr(2, 'fix: import crash, thanks @bob'), author: 'bob' },
@@ -845,9 +779,8 @@ describe('postReportItem', () => {
       { textModel: model.textModel },
     );
     await sendProductionReport(deps, job);
-    for (const reply of replyJobs(queue)) await postReportItem(deps, reply.data);
-    expect(replies).toHaveLength(2);
-    const allPostedText = JSON.stringify([...posted, ...replies]);
+    const allPostedText = JSON.stringify(posted);
+    expect(allPostedText).toContain('Export by');
     expect(allPostedText).not.toContain('alice');
     expect(allPostedText).not.toContain('bob');
   });

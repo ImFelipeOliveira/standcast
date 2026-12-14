@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
   cardIdentifiers,
-  hasEmail,
   type ItemSource,
   isInternal,
   itemLinks,
@@ -86,7 +85,7 @@ test('stripContacts removes emails and phones but keeps versions, dates and plai
 test('long runs built to backtrack stay linear', () => {
   const n = 100_000;
   const start = performance.now();
-  expect(hasEmail('!'.repeat(n))).toBe(false);
+  expect(stripContacts('!'.repeat(n))).toBe('!'.repeat(n));
   expect(stripContacts(`1${'('.repeat(n)}1`)).toBe(`1${'('.repeat(n)}1`);
   expect(cardIdentifiers(`https://linear.app/${')'.repeat(n)}x`)).toEqual([]);
   expect(performance.now() - start).toBeLessThan(1000);

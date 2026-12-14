@@ -2,11 +2,11 @@ import { expect, spyOn, test } from 'bun:test';
 import { type TextModel, TextModelError, type TextModelRequest } from '@standcast/core';
 import {
   describeItem,
-  FIELD_MAX,
   type ItemSource,
   itemLinks,
   MAX_SOURCE_CHARS,
   rawItem,
+  SUMMARY_MAX,
 } from '../src';
 
 const source: ItemSource = {
@@ -43,18 +43,39 @@ function fake(answer: string | Error) {
   return { model, requests };
 }
 
-const ok = (o: object) => JSON.stringify({ kind: 'fixed', title: 'Receipt total fixed', ...o });
+const ok = (o: object) =>
+  JSON.stringify({
+    kind: 'fixed',
+    title: 'Receipt total fixed',
+    summary: 'Totals are right.',
+    ...o,
+  });
 
-test('valid answer becomes an item with links and live since from the source', async () => {
-  const { model } = fake(ok({ problem: 'Wrong total', whatChanges: 'ignored' }));
+test('valid answer becomes an item with title, summary, links and live since from the source', async () => {
+  const { model } = fake(ok({ summary: 'Receipts show the right total.' }));
   const item = await describeItem(model, source, 'en');
   if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
   expect(item.kind).toBe('fixed');
   expect(item.title).toBe('Receipt total fixed');
+  expect(item.summary).toBe('Receipts show the right total.');
   expect(item.links).toEqual(itemLinks(source));
   expect(item.liveSince).toBe(rawItem(source).liveSince);
-  expect(item.problem).toBe('Wrong total');
-  expect(item.whatChanges).toBeUndefined();
+});
+
+test('unknown keys in the reply are ignored', async () => {
+  const { model } = fake(JSON.stringify({ kind: 'new', title: 'T', summary: 'S', whoFor: 'x' }));
+  const item = await describeItem(model, source, 'en');
+  if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
+  expect(item.summary).toBe('S');
+  expect(item).not.toHaveProperty('whoFor');
+});
+
+test('the prompt is written for sales and asks for title and summary', async () => {
+  const { model, requests } = fake(ok({}));
+  await describeItem(model, source, 'pt-BR');
+  expect(requests[0]?.system).toContain('sales');
+  expect(requests[0]?.system).toContain('"summary"');
+  expect(requests[0]?.system).toContain('Write in pt-BR');
 });
 
 test('the prompt marks source text as data and names the language', async () => {
@@ -87,7 +108,6 @@ test('non JSON, unknown kind or missing title falls back to the raw item', async
     'nope',
     JSON.stringify({ kind: 'huge', title: 'x' }),
     JSON.stringify({ kind: 'new' }),
-    JSON.stringify({ kind: 'new', title: 'x', extra: 1 }),
   ]) {
     expect(await describeItem(fake(answer).model, source, 'en')).toEqual(rawItem(source));
   }
@@ -98,80 +118,6 @@ test('internal answer returns internal', async () => {
   expect(
     await describeItem(fake(JSON.stringify({ kind: 'internal', title: 'x' })).model, source, 'en'),
   ).toBe('internal');
-});
-
-test('a ticket is kept only as a source URL that is not already a link', async () => {
-  const zendesk = 'https://acme.zendesk.com/tickets/123';
-  const withUrl = structuredClone(source);
-  withUrl.pullRequests[0].body = `Support ${zendesk}`;
-  const ticket = async (value: string, s: ItemSource) =>
-    describeItem(fake(ok({ ticket: value })).model, s, 'en');
-  expect(await ticket(zendesk, withUrl)).toHaveProperty('ticket', zendesk);
-  expect(await ticket('ACME-12', source)).not.toHaveProperty('ticket');
-  expect(await ticket(zendesk, source)).not.toHaveProperty('ticket');
-  expect(await ticket(source.card?.url ?? '', source)).not.toHaveProperty('ticket');
-});
-
-test('a ticket URL with a long numeric id is kept intact', async () => {
-  const intercom = 'https://app.intercom.com/a/inbox/acme/inbox/conversation/215463729384756';
-  const withUrl = structuredClone(source);
-  withUrl.pullRequests[0].body = `Reported in ${intercom}`;
-  const item = await describeItem(fake(ok({ ticket: intercom })).model, withUrl, 'en');
-  expect(item).toHaveProperty('ticket', intercom);
-});
-
-test('a ticket URL is dropped when its query or fragment carries contact data or it has userinfo', async () => {
-  const base = 'https://acme.zendesk.com/tickets/215463729384756';
-  const tickets = {
-    [`${base}?tab=messages`]: true,
-    [`${base}?phone=11912345678`]: false,
-    [`${base}?phone=%2B55%2011%2091234-5678`]: false,
-    [`${base}#ana@x.com`]: false,
-    [`${base}?q=%E0%A4%A`]: false,
-    [`${base}?phone=55+11+91234+5678`]: false,
-    'https://acme.zendesk.com/requesters/ana%40cliente.com': false,
-    'https://agent:secret@localhost:8080/tickets/1': false,
-  };
-  const withUrls = structuredClone(source);
-  withUrls.pullRequests[0].body = Object.keys(tickets).join('\n');
-  for (const [ticket, kept] of Object.entries(tickets)) {
-    const item = await describeItem(fake(ok({ ticket })).model, withUrls, 'en');
-    if (kept) expect(item).toHaveProperty('ticket', ticket);
-    else expect(item).not.toHaveProperty('ticket');
-  }
-});
-
-test('a ticket must be a whole source URL, not a prefix of one', async () => {
-  const withUrl = structuredClone(source);
-  withUrl.pullRequests[0].body = 'See https://acme.zendesk.com/tickets/12345.';
-  const ticket = async (value: string) =>
-    describeItem(fake(ok({ ticket: value })).model, withUrl, 'en');
-  expect(await ticket('https://acme.zendesk.com/tickets/123')).not.toHaveProperty('ticket');
-  expect(await ticket('https://acme.zendesk.com/tickets/12345')).toHaveProperty(
-    'ticket',
-    'https://acme.zendesk.com/tickets/12345',
-  );
-});
-
-test('a ticket URL cut by the source limit is not taken for a shorter one', async () => {
-  const full = 'https://support.example/tickets/12345';
-  const cut = structuredClone(source);
-  cut.pullRequests[0].body = `${'x'.repeat(1464)} ${full}`;
-  const ticket = async (value: string) =>
-    describeItem(fake(ok({ ticket: value })).model, cut, 'en');
-  expect(await ticket('https://support.example/tickets/123')).not.toHaveProperty('ticket');
-  expect(await ticket(full)).toHaveProperty('ticket', full);
-});
-
-test('a ticket URL with an email or longer than FIELD_MAX is dropped, not cut', async () => {
-  const withEmail = 'https://acme.zendesk.com/tickets?requester=ana@cliente.com';
-  const long = `https://acme.zendesk.com/tickets/${'1'.repeat(FIELD_MAX)}`;
-  const withUrls = structuredClone(source);
-  withUrls.pullRequests[0].body = `See ${withEmail} and ${long}`;
-  for (const ticket of [withEmail, long]) {
-    const item = await describeItem(fake(ok({ ticket })).model, withUrls, 'en');
-    expect(item).not.toHaveProperty('ticket');
-  }
 });
 
 test('source text cannot close the source tag', async () => {
@@ -192,15 +138,10 @@ test('a very long pull request body never drops the card', async () => {
   expect(requests[0]?.user).toContain('Receipt total');
 });
 
-test('emails and phones are stripped from every field', async () => {
+test('emails and phones are stripped from title and summary', async () => {
   const item = await describeItem(
-    fake(
-      ok({
-        title: 'Fix for a@b.com',
-        problem: 'Call +55 11 91234-5678 now',
-        customerAction: 'mail x@y.io',
-      }),
-    ).model,
+    fake(ok({ title: 'Fix for a@b.com', summary: 'Call +55 11 91234-5678 now, mail x@y.io' }))
+      .model,
     source,
     'en',
   );
@@ -209,15 +150,17 @@ test('emails and phones are stripped from every field', async () => {
   expect(text).not.toContain('91234');
 });
 
-test('fields over FIELD_MAX are cut, empty fields are omitted', async () => {
+test('summary over SUMMARY_MAX is cut and an empty summary is omitted', async () => {
   const item = await describeItem(
-    fake(ok({ problem: 'p'.repeat(FIELD_MAX * 2), whoWasAffected: '  ' })).model,
+    fake(ok({ summary: 's'.repeat(SUMMARY_MAX * 2) })).model,
     source,
     'en',
   );
   if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
-  expect(item.problem?.length).toBe(FIELD_MAX);
-  expect(item).not.toHaveProperty('whoWasAffected');
+  expect(item.summary?.length).toBe(SUMMARY_MAX);
+  expect(await describeItem(fake(ok({ summary: '  ' })).model, source, 'en')).not.toHaveProperty(
+    'summary',
+  );
 });
 
 test('timeout falls back to raw; rejected_key returns the error', async () => {

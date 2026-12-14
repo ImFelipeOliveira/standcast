@@ -62,8 +62,6 @@ export function revertTarget(body: string): { owner: string; repo: string; numbe
   return m ? { owner: m[1] as string, repo: m[2] as string, number: Number(m[3]) } : null;
 }
 
-export const hasEmail = (text: string): boolean => text.search(EMAIL) !== -1;
-
 export function stripContacts(text: string): string {
   return text
     .replace(EMAIL, '')

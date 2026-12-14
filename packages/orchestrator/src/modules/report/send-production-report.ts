@@ -42,7 +42,6 @@ import { isChannelLinked } from '../chat/chat';
 import { describeDeliveryError, spaceNotLinked } from '../delivery/delivery-error';
 import type { CardText } from '../linear/project-tracker';
 import { describeItem } from './describe-item';
-import { POST_REPORT_ITEM_JOB, type PostReportItemJob } from './post-report-item';
 import {
   cardIdentifiers,
   type ItemPullRequest,
@@ -53,7 +52,6 @@ import {
 } from './report-items';
 
 export const SEND_PRODUCTION_REPORT_JOB = 'send-production-report';
-export const REPLY_SPACING_MS = 1500;
 export const DESCRIBE_CONCURRENCY = 4;
 export const REPORT_LOOKBACK_DAYS = 90;
 export const WINDOW_SETTLE_MS = 60_000;
@@ -359,28 +357,18 @@ export async function sendProductionReport(
       items: stored.items,
       environments,
     });
-    const threads: { ref: MessageRef; items: number[] }[] = [];
-    for (const [index, chunk] of chunks.entries()) {
+    let last: MessageRef | null = null;
+    for (const [index, message] of chunks.entries()) {
       const ref = await postOnce(
         deps,
         { ...key, kind: 'production_report_post', subject: String(index) },
         provider,
-        () => chat.postToChannel(report.channel, chunk.message),
+        () => chat.postToChannel(report.channel, message),
       );
-      if (ref) threads.push({ ref, items: chunk.items });
+      if (ref) last = ref;
     }
     await setTeamReportCutoff(deps.db, job.installationId, job.teamName, stored.windowEnd);
-    const start = deps.now().getTime();
-    const replies: PostReportItemJob[] = threads.flatMap(({ ref, items }) =>
-      items.map((index) => ({ ...job, index, thread: ref })),
-    );
-    for (const [position, reply] of replies.entries()) {
-      await deps.queue.enqueue(POST_REPORT_ITEM_JOB, reply, {
-        singletonKey: `report-item:${job.installationId}:${job.teamName}:${job.date}:${reply.index}`,
-        startAfter: new Date(start + position * REPLY_SPACING_MS),
-      });
-    }
-    await completeDelivery(deps.db, key, claim.token, threads.at(-1)?.ref ?? null);
+    await completeDelivery(deps.db, key, claim.token, last);
   } catch (error) {
     await failDelivery(deps.db, key, claim.token, describeDeliveryError(error, provider));
     throw error;
