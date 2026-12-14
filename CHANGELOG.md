@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.24.0...standcast-v0.24.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **mcp:** ask the confirmation form in the person's language ([a026601](https://github.com/ImFelipeOliveira/standcast/commit/a026601a000a802b816d2bed52001353acd331b6))
+* **mcp:** ask the confirmation form in the person's language ([#283](https://github.com/ImFelipeOliveira/standcast/issues/283)) ([d61dba2](https://github.com/ImFelipeOliveira/standcast/commit/d61dba2a9d777e3faa07e08ee983049ff6ab8ed1))
+
 ## [0.24.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.23.0...standcast-v0.24.0) (2026-12-11)
 
 
