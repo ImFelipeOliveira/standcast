@@ -167,6 +167,16 @@ test('a rejected key throws at once without a retry', async () => {
   expect(failing.calls()).toBe(1);
 });
 
+test('an error outside the reply is rethrown at once', async () => {
+  const broken = structuredClone(source);
+  broken.pullRequests[0].reachedAt = new Date(Number.NaN);
+  const { model, requests } = fake(ok({}));
+  const error = await describeItem(model, broken, 'en').catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(RangeError);
+  expect(error).not.toBeInstanceOf(TextModelError);
+  expect(requests).toHaveLength(1);
+});
+
 test('internal answer returns internal', async () => {
   expect(
     await describeItem(fake(JSON.stringify({ kind: 'internal', title: 'x' })).model, source, 'en'),

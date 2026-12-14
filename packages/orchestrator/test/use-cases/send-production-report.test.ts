@@ -1183,6 +1183,16 @@ teams:
     expect(await itemFailures()).toEqual([]);
   });
 
+  test('a bug outside the reply fails the report instead of leaving the item out', async () => {
+    const broken = pr(2, 'feat: import', { labels: null as unknown as string[] });
+    const { deps, posted } = await setup([{ text: pr(1, 'feat: export') }, { text: broken }]);
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(TypeError);
+    expect((await getDelivery(db, reportKey))?.status).toBe('failed');
+    expect(await itemFailures()).toEqual([]);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+  });
+
   test('when every item fails the report is not sent', async () => {
     const model = rewriter(() => UNREADABLE);
     const pulls = [1, 2, 3].map((n) => ({ text: pr(n, `feat: item ${n}`) }));

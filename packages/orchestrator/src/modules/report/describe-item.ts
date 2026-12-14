@@ -69,6 +69,20 @@ const clean = (value: string | undefined, max: number): string | undefined =>
     .slice(0, max)
     .trim() || undefined;
 
+class InvalidReply extends TextModelError {
+  constructor(readonly reason: string) {
+    super('bad_response', 'text model reply invalid');
+  }
+}
+
+function parseAnswer(answer: string) {
+  try {
+    return answerSchema.parse(JSON.parse(answer));
+  } catch (error) {
+    throw new InvalidReply(errorFields(error).name);
+  }
+}
+
 async function attempt(
   model: TextModel,
   source: ItemSource,
@@ -79,10 +93,10 @@ async function attempt(
     system: systemPrompt(lang),
     user: `<source>\n${data}\n</source>`,
   });
-  const parsed = answerSchema.parse(JSON.parse(answer));
+  const parsed = parseAnswer(answer);
   if (parsed.kind === 'internal') return 'internal';
   const title = clean(parsed.title, TITLE_MAX);
-  if (!title) throw new Error('empty title');
+  if (!title) throw new InvalidReply('EmptyTitle');
   const item: ReportItem = {
     kind: parsed.kind,
     title,
@@ -103,16 +117,11 @@ export async function describeItem(
     try {
       return await attempt(model, source, lang);
     } catch (error) {
-      if (error instanceof TextModelError && error.code === 'rejected_key') throw error;
-      const { name, code } = errorFields(error);
-      if (error instanceof TextModelError)
-        logError('production report model failed', { name, code });
-      else logError('production report model reply invalid', { name });
-      if (n >= DESCRIBE_ATTEMPTS) {
-        throw error instanceof TextModelError
-          ? error
-          : new TextModelError('bad_response', 'text model reply invalid');
-      }
+      if (!(error instanceof TextModelError) || error.code === 'rejected_key') throw error;
+      if (error instanceof InvalidReply)
+        logError('production report model reply invalid', { name: error.reason });
+      else logError('production report model failed', { name: error.name, code: error.code });
+      if (n >= DESCRIBE_ATTEMPTS) throw error;
     }
   }
 }
