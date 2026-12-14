@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Relatório de produção: cada item agora é uma linha escrita para vendas (um título curto, um travessão e uma ou duas frases), sem respostas na thread. A chave da DeepSeek agora é obrigatória: sem ela, ou com uma chave rejeitada, o relatório não é enviado e **Configuração → Reports** mostra o motivo. Pull requests de promoção entre branches de ambiente ficam de fora, e pull requests do mesmo card, chamado ou título viram um item só. Veja [Relatório de produção](/pt-BR/admin/production-report).
+
 ### 0.24.1 — 14/12/2026
 
 - O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LC_ALL` ou `LANG`).

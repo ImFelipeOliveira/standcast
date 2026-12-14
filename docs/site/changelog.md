@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- Production report: each item is now one line written for sales (a short title, an em dash and one or two sentences), with no thread replies. A DeepSeek key is now required: without one, or with a rejected key, the report is not sent and **Settings → Reports** says why. Promotion pull requests between environment branches are left out, and pull requests for the same card, ticket or title become one item. See [Production report](/admin/production-report).
+
 ### 0.24.1 — 2026-12-14
 
 - The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LC_ALL` or `LANG`).
