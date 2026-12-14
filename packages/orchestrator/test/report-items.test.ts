@@ -20,6 +20,7 @@ function src(o: { title: string; labels?: string[] }): ItemSource {
         body: '',
         labels: o.labels ?? [],
         headRef: 'x',
+        baseRef: 'main',
         repository: 'acme/api',
         reachedAt: new Date('2026-11-18T13:00:00.000Z'),
       },

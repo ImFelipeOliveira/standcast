@@ -187,6 +187,7 @@ describe('getPullRequestText', () => {
           body: null,
           labels: [{ name: 'feature' }, { name: 'api' }],
           head: { ref: 'feat/login' },
+          base: { ref: 'dev' },
         }),
       },
     });
@@ -197,6 +198,7 @@ describe('getPullRequestText', () => {
       body: '',
       labels: ['feature', 'api'],
       headRef: 'feat/login',
+      baseRef: 'dev',
     });
     expect(await getPullRequestText(octokit, 'acme', 'api', 8)).toBeNull();
   });
@@ -208,7 +210,7 @@ describe('timeouts', () => {
       'GET /repos/acme/api/compare/a...b': { body: shaPage(0, 1) },
       'GET /repos/acme/api/pulls/7/commits': { body: '[]' },
       'GET /repos/acme/api/pulls/7': {
-        body: JSON.stringify({ html_url: 'u', title: 't', head: { ref: 'h' } }),
+        body: JSON.stringify({ html_url: 'u', title: 't', head: { ref: 'h' }, base: { ref: 'b' } }),
       },
     });
     await compareCommitShas(octokit, 'acme', 'api', 'a', 'b');

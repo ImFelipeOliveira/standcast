@@ -36,6 +36,7 @@ import {
   setTeamReportCutoff,
   type TeamReportRow,
 } from '@standcast/db';
+import type { PullRequestText } from '@standcast/github';
 import type { WorkerDeps } from '../../deps';
 import { logError } from '../../log-error';
 import { resolveTeamMembership } from '../../teams';
@@ -45,9 +46,11 @@ import type { CardText } from '../linear/project-tracker';
 import { describeItem } from './describe-item';
 import {
   cardIdentifiers,
+  groupKey,
   type ItemPullRequest,
   type ItemSource,
   isInternal,
+  promotionHeads,
   revertTarget,
 } from './report-items';
 
@@ -157,6 +160,7 @@ async function windowPullRequests(
   const found: WindowPullRequests = { team: [], outsideReverts: [] };
   if (rows.length === 0) return found;
   const octokit = await deps.github.installationOctokit(installation.id);
+  const fetched: { row: ProductionPullRequestRow; text: PullRequestText }[] = [];
   for (const row of rows) {
     const text = await deps.githubProduction.getPullRequestText(
       octokit,
@@ -164,7 +168,14 @@ async function windowPullRequests(
       row.repository,
       row.number,
     );
-    if (!text || isInternal(text.title, row.authorLogin)) continue;
+    if (text) fetched.push({ row, text });
+  }
+  const bases = promotionHeads(
+    fetched.map(({ row, text }) => ({ repository: row.repository, baseRef: text.baseRef })),
+  );
+  for (const { row, text } of fetched) {
+    if (isInternal(text.title, row.authorLogin)) continue;
+    if (bases.has(`${row.repository}\0${text.headRef}`)) continue;
     const pull = { ...text, repository: row.repository, reachedAt: row.reachedAt };
     (isMember(row) ? found.team : found.outsideReverts).push(pull);
   }
@@ -235,7 +246,7 @@ async function groupByCard(
       card = cards.get(key) ?? null;
       if (card) break;
     }
-    const key = card?.identifier ?? pr.url;
+    const key = groupKey(pr, card);
     const group = groups.get(key);
     if (group) group.pullRequests.push(pr);
     else groups.set(key, { pullRequests: [pr], card });

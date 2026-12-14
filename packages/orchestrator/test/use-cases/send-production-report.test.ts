@@ -47,12 +47,14 @@ const pr = (number: number, title: string, over: Partial<PullRequestText> = {}) 
   body: '',
   labels: [],
   headRef: `branch-${number}`,
+  baseRef: 'main',
   ...over,
 });
 
 type Pull = {
   text: PullRequestText;
   author?: string;
+  repository?: string;
   branch?: string;
   reachedAt?: string;
   recordedAt?: string;
@@ -63,7 +65,7 @@ const record = (pulls: Pull[]) =>
     db,
     INST,
     pulls.map((p) => ({
-      repository: 'api',
+      repository: p.repository ?? 'api',
       number: p.text.number,
       url: p.text.url,
       authorLogin: p.author ?? 'alice',
@@ -279,6 +281,99 @@ describe('sendProductionReport', () => {
       ['api#3'],
     ]);
     expect(lookups.filter((id) => id === 'ENG-12')).toHaveLength(1);
+  });
+
+  test('a pull request whose head branch is the base of another pull request in the window is left out as a promotion', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'feat: export', { headRef: 'feature/export', baseRef: 'dev' }) },
+        { text: pr(2, 'Release dev', { headRef: 'dev', baseRef: 'main' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(1);
+    const items = await storedItems();
+    expect(items).toHaveLength(1);
+    expect(items[0]?.links.map((l) => l.label)).toEqual(['api#1']);
+  });
+
+  test('a promotion is found through a pull request that is itself dropped as internal', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'chore: bump', { headRef: 'bump', baseRef: 'dev' }) },
+        { text: pr(2, 'Release dev', { headRef: 'dev', baseRef: 'main' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(0);
+    expect(await storedItems()).toEqual([]);
+  });
+
+  test('a pull request merged straight into the production branch is not a promotion', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'feature/export', baseRef: 'main' }) },
+      { text: pr(2, 'feat: pix', { headRef: 'feature/pix', baseRef: 'main' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('a head branch that is a base only in another repository is not a promotion', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'dev', baseRef: 'main' }) },
+      { text: pr(2, 'feat: pix', { headRef: 'feature/pix', baseRef: 'dev' }), repository: 'web' },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('pull requests with the same ticket key in branch or title become one item even when the tracker has no card', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'fix: login', { headRef: 'fix/eng-7-login' }) },
+        { text: pr(2, 'ENG-7 retry login', { headRef: 'feature/retry' }) },
+        { text: pr(3, 'feat: unrelated') },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(2);
+    const both = model.calls.find((c) => c.includes('login') && c.includes('retry login'));
+    expect(both).toBeDefined();
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+      ['api#3'],
+    ]);
+  });
+
+  test('pull requests with the same title become one item', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'Feat/onboarding', { headRef: 'feature/a' }) },
+        { text: pr(2, 'feat/Onboarding', { headRef: 'feature/b' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(1);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
+  test('a ticket key only in the body does not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { body: 'Relates to ENG-9' }) },
+      { text: pr(2, 'feat: pix', { body: 'Relates to ENG-9' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
   });
 
   test('a feature and its revert in the same window both disappear', async () => {

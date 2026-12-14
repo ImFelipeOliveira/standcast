@@ -18,6 +18,7 @@ const source: ItemSource = {
       body: 'Totals were wrong. See ACME-12.',
       labels: ['bug'],
       headRef: 'x',
+      baseRef: 'main',
       repository: 'acme/api',
       reachedAt: new Date('2026-11-18T13:00:00.000Z'),
     },

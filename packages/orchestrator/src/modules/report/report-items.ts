@@ -80,3 +80,15 @@ export function itemLinks({ pullRequests, card }: ItemSource): ReportLink[] {
 export function liveSince({ pullRequests }: ItemSource): string {
   return new Date(Math.min(...pullRequests.map((pr) => pr.reachedAt.getTime()))).toISOString();
 }
+
+export function promotionHeads(pulls: { repository: string; baseRef: string }[]): Set<string> {
+  return new Set(pulls.map((pr) => `${pr.repository}\0${pr.baseRef}`));
+}
+
+export function groupKey(pr: ItemPullRequest, card: CardText | null): string {
+  if (card) return `card:${card.identifier}`;
+  const ticket = cardIdentifiers(pr.headRef, pr.title)[0]?.identifier;
+  if (ticket) return `ticket:${ticket}`;
+  const title = pr.title.toLowerCase().replace(CONVENTIONAL_PREFIX, '').replace(/\s+/g, ' ').trim();
+  return `title:${title}`;
+}
