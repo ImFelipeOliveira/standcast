@@ -898,6 +898,47 @@ describe('mcp server', () => {
     });
   });
 
+  test('the language of the conversation also picks English over a Portuguese cli', async () => {
+    const asked: string[] = [];
+    const { client } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return { action: 'accept', content: { confirm: true } };
+      },
+      {},
+      { STANDCAST_LANG: 'pt-BR' },
+    );
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'en' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(asked[0]).toContain('Send this daily to acme? Date: 2026-10-29.');
+    expect(asked[0]).toContain('🚧 Blockers:\n- (none)');
+  });
+
+  test('a language longer than 35 characters is refused before the form and sends nothing', async () => {
+    const asked: string[] = [];
+    const { client, api } = await loggedIn(ORGS, (message) => {
+      asked.push(message);
+      return { action: 'accept', content: { confirm: true } };
+    });
+    const accepted = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'p'.repeat(35) },
+    });
+    expect(accepted.isError).toBeFalsy();
+    const before = api.seen.filter((s) => s.method === 'POST').length;
+    const refused = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'p'.repeat(36) },
+    });
+    expect(refused.isError).toBe(true);
+    expect(asked).toHaveLength(1);
+    expect(api.seen.filter((s) => s.method === 'POST')).toHaveLength(before);
+  });
+
   test('with elicitation, the form asks who resolves each blocker and support request', async () => {
     const people = {
       org: 'acme',
