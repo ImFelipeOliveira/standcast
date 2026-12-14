@@ -27,7 +27,7 @@ import type {
 import type { LinearOrganization, LinearTokens } from '@standcast/linear';
 import { createMemoryQueue } from '@standcast/queue';
 import { db } from '../../../db/test/setup';
-import { createTrackerFor, type Deps, type WorkerDeps } from '../../src';
+import { createTrackerFor, type Deps, type JiraDeps, type WorkerDeps } from '../../src';
 
 export const INST = 11;
 
@@ -327,6 +327,7 @@ export function fakeDeps(opts: FakeOptions = {}) {
         opts.slackExchange ??
         (async () => ({ teamId: 'T1', teamName: 'Acme Workspace', botToken: 'xoxb-1' })),
     },
+    jira: null,
     linear: linear.deps,
     chatFor: async () =>
       ({
@@ -513,4 +514,31 @@ export async function seedAway(login: string, from: string, until: string) {
     until,
     createdBy: creator.id,
   });
+}
+
+export type JiraCall = { url: URL; method: string; headers: Headers; body: string };
+export type JiraReply = { status?: number; body?: string; headers?: Record<string, string> };
+
+export function fakeJira(reply: JiraReply | ((call: JiraCall) => JiraReply) = {}) {
+  const calls: JiraCall[] = [];
+  const impl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const call: JiraCall = {
+      url: new URL(String(input)),
+      method: (init?.method ?? 'GET').toUpperCase(),
+      headers: new Headers(init?.headers),
+      body: String(init?.body ?? ''),
+    };
+    calls.push(call);
+    const r = typeof reply === 'function' ? reply(call) : reply;
+    return new Response(r.body ?? '{}', {
+      status: r.status ?? 200,
+      headers: { 'content-type': 'application/json', ...r.headers },
+    });
+  };
+  const deps: JiraDeps = {
+    clientId: 'jid',
+    clientSecret: 'jsecret',
+    fetch: impl as typeof fetch,
+  };
+  return { deps, calls };
 }

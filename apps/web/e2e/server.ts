@@ -56,6 +56,7 @@ const deps: Deps = {
     exchangeWebCode: unused,
   },
   slack: { exchangeCode: unused },
+  jira: null,
   linear: { exchangeCode: unused, refreshToken: unused },
   chatFor: async () => null,
   trackerFor: async () => nullTracker,

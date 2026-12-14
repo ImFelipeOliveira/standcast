@@ -19,6 +19,7 @@ const ALLOWED: Record<string, readonly string[]> = {
     '@standcast/core',
     '@standcast/db',
     '@standcast/github',
+    '@standcast/jira',
     '@standcast/linear',
     '@standcast/queue',
     '@standcast/resend',

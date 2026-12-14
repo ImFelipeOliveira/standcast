@@ -70,6 +70,7 @@ function harness(resolved: string[] = ['93.184.216.34']) {
     github: {} as WorkerDeps['github'],
     webhookTransport: transport,
     trackerFor: async () => nullTracker,
+    jira: null,
     linear: {
       exchangeCode: async () => {
         throw new Error('unused');

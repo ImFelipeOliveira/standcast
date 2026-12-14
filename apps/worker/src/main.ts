@@ -127,6 +127,10 @@ const deps: WorkerDeps = {
   ),
   trackerFor: (...args) => createTrackerFor(deps)(...args),
   linear: { exchangeCode: exchangeLinearCode, refreshToken: refreshLinearToken },
+  jira:
+    env.JIRA_CLIENT_ID && env.JIRA_CLIENT_SECRET
+      ? { clientId: env.JIRA_CLIENT_ID, clientSecret: env.JIRA_CLIENT_SECRET }
+      : null,
   githubProduction: {
     compareCommitShas,
     mergedPullRequestsForCommits,

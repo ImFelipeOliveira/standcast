@@ -75,6 +75,10 @@ const deps: Deps = {
   },
   slack: { exchangeCode: exchangeSlackCode },
   linear: { exchangeCode: exchangeLinearCode, refreshToken: refreshLinearToken },
+  jira:
+    env.JIRA_CLIENT_ID && env.JIRA_CLIENT_SECRET
+      ? { clientId: env.JIRA_CLIENT_ID, clientSecret: env.JIRA_CLIENT_SECRET }
+      : null,
   chatFor: createChatFor(
     db,
     env.STANDCAST_ENCRYPTION_KEY,

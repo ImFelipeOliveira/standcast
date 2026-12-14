@@ -17,6 +17,11 @@ const googleChatServiceAccount = z
     }
   });
 
+const optionalText = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().optional(),
+);
+
 const schema = z
   .object({
     DATABASE_URL: z.string().min(1),
@@ -60,6 +65,8 @@ const schema = z
     SLACK_CLIENT_SECRET: z.string().min(1),
     LINEAR_CLIENT_ID: z.string().min(1),
     LINEAR_CLIENT_SECRET: z.string().min(1),
+    JIRA_CLIENT_ID: optionalText,
+    JIRA_CLIENT_SECRET: optionalText,
     GOOGLE_CHAT_SERVICE_ACCOUNT: googleChatServiceAccount,
     GOOGLE_CHAT_PROJECT_NUMBER: z.preprocess(
       (value) => (value === '' ? undefined : value),
@@ -67,6 +74,20 @@ const schema = z
     ),
   })
   .superRefine((env, ctx) => {
+    if (env.JIRA_CLIENT_ID && !env.JIRA_CLIENT_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JIRA_CLIENT_SECRET'],
+        message: 'is required when JIRA_CLIENT_ID is set',
+      });
+    }
+    if (env.JIRA_CLIENT_SECRET && !env.JIRA_CLIENT_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JIRA_CLIENT_ID'],
+        message: 'is required when JIRA_CLIENT_SECRET is set',
+      });
+    }
     if (env.GOOGLE_CHAT_SERVICE_ACCOUNT && !env.GOOGLE_CHAT_PROJECT_NUMBER) {
       ctx.addIssue({
         code: 'custom',

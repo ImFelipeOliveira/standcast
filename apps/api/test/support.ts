@@ -67,6 +67,7 @@ export function createTestApp(
         throw new Error('unused');
       },
     },
+    jira: null,
     linear: {
       exchangeCode: async () => {
         throw new Error('unused');
