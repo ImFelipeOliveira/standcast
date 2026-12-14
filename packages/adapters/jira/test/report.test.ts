@@ -65,4 +65,26 @@ describe('reportAccounts', () => {
       cyclePeriodDays: null,
     });
   });
+
+  test('an unknown account status is skipped and the closed accounts are still read', async () => {
+    const { client } = run({
+      body: JSON.stringify({
+        accounts: [
+          { accountId: 'acc-1', status: 'closed' },
+          { accountId: 'acc-2', status: 'updated' },
+          { accountId: 'acc-3', status: 'archived' },
+        ],
+      }),
+    });
+    const out = await reportAccounts(client, [{ accountId: 'acc-1', updatedAt: at }]);
+    expect(out.closed).toEqual(['acc-1']);
+    expect(out.updated).toEqual(['acc-2']);
+  });
+
+  test('a report answer without an accounts list is an error', async () => {
+    const { client } = run({ body: '{}' });
+    await expect(reportAccounts(client, [{ accountId: 'acc-1', updatedAt: at }])).rejects.toThrow(
+      'jira invalid response',
+    );
+  });
 });

@@ -9,10 +9,11 @@ export type AccountReport = {
   cyclePeriodDays: number | null;
 };
 
-const answer = z.object({
-  accounts: z
-    .array(z.object({ accountId: z.string(), status: z.enum(['closed', 'updated']) }))
-    .default([]),
+const answer = z.object({ accounts: z.array(z.unknown()) });
+
+const entry = z.object({
+  accountId: z.string(),
+  status: z.enum(['closed', 'updated']),
 });
 
 export async function reportAccounts(
@@ -35,7 +36,13 @@ export async function reportAccounts(
     updated: [],
     cyclePeriodDays: days !== null && days >= 1 && days <= 30 ? days : null,
   };
-  const parsed = res.status === 200 ? answer.safeParse(res.data) : null;
-  for (const a of parsed?.success ? parsed.data.accounts : []) report[a.status].push(a.accountId);
+  if (res.status === 200) {
+    const list = answer.safeParse(res.data);
+    if (!list.success) throw new Error('jira invalid response');
+    for (const item of list.data.accounts) {
+      const a = entry.safeParse(item);
+      if (a.success) report[a.data.status].push(a.data.accountId);
+    }
+  }
   return report;
 }
