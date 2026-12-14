@@ -728,6 +728,22 @@ describe('sendProductionReport', () => {
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
   });
 
+  test('without a model the skip is logged with the team name', async () => {
+    const { deps } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      await sendProductionReport(deps, job);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(logged.find((l) => l[0] === 'production report skipped: no model')?.[1]).toMatchObject({
+      team: 'Alpha',
+    });
+  });
+
   test('a rejected key during the build fails the delivery with report_llm_unavailable and no further item is sent to the model', async () => {
     const model = rewriter(() => {
       throw new TextModelError('rejected_key', 'bad key');

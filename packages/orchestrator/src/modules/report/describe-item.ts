@@ -36,14 +36,14 @@ function systemPrompt(lang: Language): string {
 
 const defang = (value: string): string => value.replaceAll('<', '‹').replaceAll('>', '›');
 
-function sourceText({ pullRequests, card }: ItemSource, bodyMax = BODY_MAX): string {
+function sourceText({ pullRequests, card }: ItemSource): string {
   const parts: string[] = [];
   if (card) {
     parts.push(
       [
         `Card: ${card.identifier}`,
         `Card title: ${card.title}`,
-        `Card description: ${card.description.slice(0, bodyMax)}`,
+        `Card description: ${card.description.slice(0, BODY_MAX)}`,
         `Card labels: ${card.labels.join(', ')}`,
       ]
         .map(defang)
@@ -54,7 +54,7 @@ function sourceText({ pullRequests, card }: ItemSource, bodyMax = BODY_MAX): str
     parts.push(
       [
         `Pull request: ${pr.title}`,
-        `Body: ${pr.body.slice(0, bodyMax)}`,
+        `Body: ${pr.body.slice(0, BODY_MAX)}`,
         `Labels: ${pr.labels.join(', ')}`,
       ]
         .map(defang)
