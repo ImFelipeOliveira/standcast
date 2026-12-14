@@ -111,10 +111,10 @@ describe('jira connect', () => {
       state: stateOf(url),
     });
     expect(outcome).toEqual({ installationId: INST, outcome: 'choose_site' });
-    expect(JSON.stringify(outcome)).not.toContain('jat_1');
     expect(await getConnection(db, INST, 'jira', KEY)).toBeNull();
     const pending = await getPendingConnection(db, INST, 'jira', KEY, h.deps.now());
     expect(pending?.choices.map((c) => c.cloudId)).toEqual(['cloud-1', 'cloud-2']);
+    expect(JSON.parse(pending?.secret ?? '{}')).toMatchObject({ accessToken: 'jat_1' });
     expect(h.queue.enqueued).toEqual([]);
     await chooseJiraSite(h.deps, h.isMember, h.member, {
       installationId: INST,
@@ -124,8 +124,28 @@ describe('jira connect', () => {
       externalId: 'cloud-2',
       externalKey: 'acme-labs.atlassian.net',
     });
+    const saved = await getConnection(db, INST, 'jira', KEY);
+    expect(JSON.parse(saved?.secret ?? '{}')).toMatchObject({ accessToken: 'jat_1' });
     expect(await getPendingConnection(db, INST, 'jira', KEY, h.deps.now())).toBeNull();
     expect(h.queue.enqueued).toHaveLength(1);
+  });
+
+  test('a one site connect clears an older site choice', async () => {
+    const h = await setup();
+    await savePendingConnection(
+      db,
+      {
+        installationId: INST,
+        provider: 'jira',
+        secret: '{}',
+        choices: [{ cloudId: 'cloud-2', name: 'Acme Labs', host: 'acme-labs.atlassian.net' }],
+        expiresAt: new Date(h.deps.now().getTime() + 60_000),
+      },
+      KEY,
+    );
+    await connect(h);
+    expect(await getConnection(db, INST, 'jira', KEY)).toMatchObject({ externalId: 'cloud-1' });
+    expect(await getPendingConnection(db, INST, 'jira', KEY, h.deps.now())).toBeNull();
   });
 
   test('a site that was not offered cannot be chosen', async () => {

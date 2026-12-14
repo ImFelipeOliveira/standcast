@@ -118,6 +118,7 @@ describe('jira connection', () => {
     const choose = await callback(many, (await start(many)).state);
     expect(location(choose)).toBe(`${APP}/orgs/${INST}/settings?jira=choose_site`);
     expect(location(choose)).not.toContain('jat_1');
+    expect(location(choose)).not.toContain('jrt_1');
 
     expect((await callback(many, 'forged')).status).toBe(400);
   });

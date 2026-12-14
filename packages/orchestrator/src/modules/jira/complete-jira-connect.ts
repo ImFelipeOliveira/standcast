@@ -1,4 +1,4 @@
-import { type MemberRow, savePendingConnection } from '@standcast/db';
+import { deletePendingConnection, type MemberRow, savePendingConnection } from '@standcast/db';
 import { exchangeJiraCode, type JiraSite, type JiraTokens, listJiraSites } from '@standcast/jira';
 import type { Deps } from '../../deps';
 import { logError } from '../../log-error';
@@ -56,6 +56,7 @@ export async function completeJiraConnect(
   if (!only) throw new DomainError('jira_no_site', 'no Jira site is available for this account');
   if (sites.length === 1) {
     await saveJiraSite(deps, installation.id, only, tokens);
+    await deletePendingConnection(deps.db, installation.id, 'jira');
     await enqueueLinkTrackerIdentities(deps, installation.id);
     return { installationId: installation.id, outcome: 'connected' };
   }
