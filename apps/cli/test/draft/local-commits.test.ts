@@ -27,7 +27,21 @@ function git(cwd: string, args: string[], date = '2026-10-31T12:00:00Z'): void {
 }
 
 function commit(cwd: string, message: string, date?: string, email = 'dev@acme.com'): void {
-  git(cwd, ['-c', `user.email=${email}`, 'commit', '-q', '--allow-empty', '-m', message], date);
+  git(
+    cwd,
+    [
+      '-c',
+      'user.name=Dev',
+      '-c',
+      `user.email=${email}`,
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      message,
+    ],
+    date,
+  );
 }
 
 async function repos(): Promise<{ origin: string; clone: string }> {
