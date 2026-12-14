@@ -12,6 +12,7 @@ import {
   reportBranches,
   type StandcastConfig,
   type TeamConfig,
+  TextModelError,
   weekdayOf,
 } from '@standcast/core';
 import {
@@ -47,7 +48,6 @@ import {
   type ItemPullRequest,
   type ItemSource,
   isInternal,
-  rawItem,
   revertTarget,
 } from './report-items';
 
@@ -58,6 +58,13 @@ export const WINDOW_SETTLE_MS = 60_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KIND_ORDER = { new: 0, fixed: 1, removed: 2 };
+
+export class ReportModelUnavailable extends Error {
+  constructor() {
+    super('report_llm_unavailable');
+    this.name = 'ReportModelUnavailable';
+  }
+}
 
 export type SendProductionReportJob = { installationId: number; teamName: string; date: string };
 
@@ -243,24 +250,21 @@ async function describeAll(
   lang: Language,
 ): Promise<ReportItem[]> {
   if (sources.length === 0) return [];
-  let model = await deps.textModelFor(installationId);
+  const model = await deps.textModelFor(installationId);
+  if (!model) throw new ReportModelUnavailable();
   const items: (ReportItem | null)[] = [];
   const pending = [...sources.entries()];
   const lane = async () => {
     for (let next = pending.shift(); next; next = pending.shift()) {
       const [index, source] = next;
-      const described = await describeItem(
-        source.pullRequests[0].title ? model : null,
-        source,
-        lang,
-      );
-      if (described === 'internal') {
-        items[index] = null;
-      } else if ('error' in described) {
-        model = null;
-        items[index] = rawItem(source);
-      } else {
-        items[index] = described;
+      try {
+        const described = await describeItem(model, source, lang);
+        items[index] = described === 'internal' ? null : described;
+      } catch (error) {
+        pending.length = 0;
+        throw error instanceof TextModelError && error.code === 'rejected_key'
+          ? new ReportModelUnavailable()
+          : error;
       }
     }
   };
@@ -370,6 +374,11 @@ export async function sendProductionReport(
     await setTeamReportCutoff(deps.db, job.installationId, job.teamName, stored.windowEnd);
     await completeDelivery(deps.db, key, claim.token, last);
   } catch (error) {
+    if (error instanceof ReportModelUnavailable) {
+      logError('production report skipped: no model', error, { team: team.name });
+      await failDelivery(deps.db, key, claim.token, 'report_llm_unavailable');
+      return;
+    }
     await failDelivery(deps.db, key, claim.token, describeDeliveryError(error, provider));
     throw error;
   }

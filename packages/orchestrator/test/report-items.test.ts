@@ -4,7 +4,7 @@ import {
   type ItemSource,
   isInternal,
   itemLinks,
-  rawItem,
+  liveSince,
   revertTarget,
   stripContacts,
   trimEnd,
@@ -109,14 +109,6 @@ test('stripContacts removes @mentions after a comma, quote or bracket', () => {
   expect(stripContacts('thanks,@bob and "@carol" [@dan] \'@eve\'')).toBe('thanks, and "" [] \'\'');
 });
 
-test('raw item drops the conventional prefix, is fixed for fix titles or bug labels, else new', () => {
-  expect(rawItem(src({ title: 'fix(app): recibo duplicado' })).kind).toBe('fixed');
-  expect(rawItem(src({ title: 'fix(app): recibo duplicado' })).title).toBe('recibo duplicado');
-  expect(rawItem(src({ title: 'Pix agendado', labels: ['Bug'] })).kind).toBe('fixed');
-  expect(rawItem(src({ title: 'feat: pix' })).kind).toBe('new');
-  expect(rawItem(src({ title: 'feat: pix' })).liveSince).toBe('2026-11-18T13:00:00.000Z');
-});
-
 test('item links list pull requests then the card', () => {
   const s = {
     ...src({ title: 'x' }),
@@ -161,33 +153,17 @@ test('phones and long digit runs are removed whole; versions, dates, money and r
   expect(stripContacts('em 2026-11-24 30 dias')).toBe('em 2026-11-24 30 dias');
 });
 
-test('titles are never empty and fall back to the card title, then the pull request label', () => {
-  expect(rawItem(src({ title: 'feat: ana@x.com' })).title).toBe('api#1');
-  const withCard = {
-    ...src({ title: 'feat: ana@x.com' }),
-    card: {
-      identifier: 'PAG-1',
-      url: 'https://linear.app/a/issue/PAG-1',
-      title: 'Pix agendado',
-      description: '',
-      labels: [],
-    },
-  };
-  expect(rawItem(withCard).title).toBe('Pix agendado');
-});
-
-test('grouped pull requests use the first title and the oldest reachedAt', () => {
+test('grouped pull requests are live since the oldest reachedAt', () => {
   const [a] = src({ title: 'feat: primeiro' }).pullRequests;
-  const item = rawItem({
+  const grouped: ItemSource = {
     card: null,
     pullRequests: [
       { ...a, reachedAt: new Date('2026-11-20T00:00:00.000Z') },
       { ...a, title: 'feat: segundo', reachedAt: new Date('2026-11-19T00:00:00.000Z') },
     ],
-  });
-  expect(item.title).toBe('primeiro');
-  expect(item.liveSince).toBe('2026-11-19T00:00:00.000Z');
-  expect(item.links).toHaveLength(2);
+  };
+  expect(liveSince(grouped)).toBe('2026-11-19T00:00:00.000Z');
+  expect(itemLinks(grouped)).toHaveLength(2);
 });
 
 test('card identifiers are capped at three', () => {
@@ -196,11 +172,4 @@ test('card identifiers are capped at three', () => {
     'B-2',
     'C-3',
   ]);
-});
-
-test('only known conventional prefixes are stripped; fix detection is word-bounded', () => {
-  expect(rawItem(src({ title: 'Pix: agendamento' })).title).toBe('Pix: agendamento');
-  expect(rawItem(src({ title: 'hotfix: x' })).kind).toBe('fixed');
-  expect(rawItem(src({ title: 'Fixes login' })).kind).toBe('fixed');
-  expect(rawItem(src({ title: 'fixture: x' })).kind).toBe('new');
 });

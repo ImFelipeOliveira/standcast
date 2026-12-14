@@ -84,6 +84,7 @@ const FAILURE_REASONS: Record<string, MessageKey> = {
   worker_died: 'setup.failure.worker_died',
   space_not_linked: 'setup.failure.space_not_linked',
   no_dm_space: 'setup.failure.no_dm_space',
+  report_llm_unavailable: 'setup.failure.report_llm_unavailable',
 };
 
 export type FailureReason = { code: string; text: string | null; detail: string | null };

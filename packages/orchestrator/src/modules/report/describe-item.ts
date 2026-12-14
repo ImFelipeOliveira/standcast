@@ -1,11 +1,12 @@
 import { type Language, type ReportItem, type TextModel, TextModelError } from '@standcast/core';
 import { z } from 'zod';
 import { errorFields, logError } from '../../log-error';
-import { type ItemSource, itemLinks, rawItem, stripContacts } from './report-items';
+import { type ItemSource, itemLinks, liveSince, stripContacts } from './report-items';
 
 export const MAX_SOURCE_CHARS = 4000;
 export const SUMMARY_MAX = 300;
 export const TITLE_MAX = 120;
+export const DESCRIBE_ATTEMPTS = 3;
 
 const BODY_MAX = 1500;
 
@@ -66,43 +67,46 @@ const clean = (value: string | undefined, max: number): string | undefined =>
     .slice(0, max)
     .trim() || undefined;
 
-export async function describeItem(
-  model: TextModel | null,
+async function attempt(
+  model: TextModel,
   source: ItemSource,
   lang: Language,
-): Promise<ReportItem | 'internal' | { error: TextModelError }> {
-  const raw = rawItem(source);
-  if (!model) return raw;
+): Promise<ReportItem | 'internal'> {
   const data = sourceText(source).slice(0, MAX_SOURCE_CHARS);
-  let answer: string;
-  try {
-    answer = await model.completeJson({
-      system: systemPrompt(lang),
-      user: `<source>\n${data}\n</source>`,
-    });
-  } catch (error) {
-    if (error instanceof TextModelError && error.code === 'rejected_key') return { error };
-    const { name, code } = errorFields(error);
-    logError('production report model failed', { name, code });
-    return raw;
-  }
-  let parsed: z.infer<typeof answerSchema>;
-  try {
-    parsed = answerSchema.parse(JSON.parse(answer));
-  } catch (error) {
-    logError('production report model reply invalid', { name: errorFields(error).name });
-    return raw;
-  }
+  const answer = await model.completeJson({
+    system: systemPrompt(lang),
+    user: `<source>\n${data}\n</source>`,
+  });
+  const parsed = answerSchema.parse(JSON.parse(answer));
   if (parsed.kind === 'internal') return 'internal';
   const title = clean(parsed.title, TITLE_MAX);
-  if (!title) return raw;
+  if (!title) throw new Error('empty title');
   const item: ReportItem = {
     kind: parsed.kind,
     title,
-    liveSince: raw.liveSince,
+    liveSince: liveSince(source),
     links: itemLinks(source),
   };
   const summary = clean(parsed.summary, SUMMARY_MAX);
   if (summary) item.summary = summary;
   return item;
+}
+
+export async function describeItem(
+  model: TextModel,
+  source: ItemSource,
+  lang: Language,
+): Promise<ReportItem | 'internal'> {
+  for (let n = 1; ; n++) {
+    try {
+      return await attempt(model, source, lang);
+    } catch (error) {
+      if (error instanceof TextModelError && error.code === 'rejected_key') throw error;
+      const { name, code } = errorFields(error);
+      if (error instanceof TextModelError)
+        logError('production report model failed', { name, code });
+      else logError('production report model reply invalid', { name });
+      if (n >= DESCRIBE_ATTEMPTS) throw error;
+    }
+  }
 }

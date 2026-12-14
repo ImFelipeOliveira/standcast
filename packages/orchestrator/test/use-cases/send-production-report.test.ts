@@ -19,6 +19,8 @@ import {
 import type { PullRequestText } from '@standcast/github';
 import { db, useCleanDb } from '../../../db/test/setup';
 import {
+  DESCRIBE_ATTEMPTS,
+  DESCRIBE_CONCURRENCY,
   enqueueProductionReportsIfDue,
   nullTracker,
   runTick,
@@ -112,6 +114,23 @@ function rewriter(
   return { calls, textModel };
 }
 
+const longPulls = Array.from({ length: 30 }, (_, i) => ({
+  text: pr(i + 1, `feat: ${(i < 15 ? 'a' : 'b').repeat(100)} ${i}`),
+}));
+
+const titleOf = (user: string) => /^Pull request: (.*)$/m.exec(user)?.[1] ?? '';
+
+const titleModel: TextModel = {
+  completeJson: async ({ user }) => {
+    const title = titleOf(user);
+    return JSON.stringify({
+      kind: /^fix/i.test(title) ? 'fixed' : 'new',
+      title: title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, ''),
+      summary: 'A short summary.',
+    });
+  },
+};
+
 async function setup(
   pulls: Pull[],
   opts: FakeOptions & { cfg?: StandcastConfig; report?: Parameters<typeof enableReport>[0] } = {},
@@ -123,6 +142,7 @@ async function setup(
   const fake = fakeDeps({
     production: { getPullRequestText: async (_o, _owner, _repo, n) => texts.get(n) ?? null },
     ...opts,
+    textModel: opts.textModel === undefined ? titleModel : opts.textModel,
   });
   const chat = fakeChat();
   fake.deps.chatFor = async () => chat.chat;
@@ -347,6 +367,7 @@ describe('sendProductionReport', () => {
         kind: 'new',
         environment: 'production',
         title: 'import',
+        summary: 'A short summary.',
         liveSince: '2026-11-24T12:00:00.000Z',
         links: [{ label: 'api#11', url: 'https://github.com/acme/api/pull/11' }],
       },
@@ -358,6 +379,31 @@ describe('sendProductionReport', () => {
         links: [{ label: 'api#10', url: 'https://github.com/acme/api/pull/10' }],
       },
     ]);
+  });
+
+  test('a window with only a revert of an earlier reported item needs no model', async () => {
+    const { deps, posted } = await setup(
+      [{ text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#9' }) }],
+      { textModel: null },
+    );
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [
+        {
+          kind: 'new',
+          title: 'Export to CSV',
+          liveSince: '2026-11-18T12:00:00.000Z',
+          links: [{ label: 'api#9', url: 'https://github.com/acme/api/pull/9' }],
+        },
+      ],
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.kind)).toEqual(['removed']);
+    expect(posted).toHaveLength(1);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
   });
 
   test('a revert of a revert in the same window removes nothing and both reverts drop', async () => {
@@ -408,10 +454,7 @@ describe('sendProductionReport', () => {
   });
 
   test('every chunk is posted in order and no reply job is enqueued', async () => {
-    const { deps, queue, posted } = await setup([
-      { text: pr(1, `feat: ${'a'.repeat(1500)}`) },
-      { text: pr(2, `feat: ${'b'.repeat(1500)}`) },
-    ]);
+    const { deps, queue, posted } = await setup(longPulls);
     await sendProductionReport(deps, job);
     await sendProductionReport(deps, job);
     expect(posted).toHaveLength(2);
@@ -424,10 +467,7 @@ describe('sendProductionReport', () => {
   });
 
   test('cutoff moves to the window end once every chunk is posted', async () => {
-    const { deps, posted, hooks, failWith, setNow } = await setup([
-      { text: pr(1, `feat: ${'a'.repeat(1500)}`) },
-      { text: pr(2, `feat: ${'b'.repeat(1500)}`) },
-    ]);
+    const { deps, posted, hooks, failWith, setNow } = await setup(longPulls);
     hooks.afterSend = async () => {
       failWith(new ChatDeliveryError('ratelimited', 'slow down'));
     };
@@ -473,17 +513,55 @@ describe('sendProductionReport', () => {
     expect(posted[1]?.msg.fallbackText).not.toContain('Second');
   });
 
-  test('a rejected key leaves the report raw', async () => {
+  test('without a model the delivery fails with report_llm_unavailable, nothing is posted, nothing is stored and the cutoff stays', async () => {
+    const { deps, posted } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
+    await sendProductionReport(deps, job);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    const row = await getDelivery(db, reportKey);
+    expect(row?.status).toBe('failed');
+    expect(row?.error).toBe('report_llm_unavailable');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
+  });
+
+  test('a rejected key during the build fails the delivery with report_llm_unavailable and no further item is sent to the model', async () => {
     const model = rewriter(() => {
       throw new TextModelError('rejected_key', 'bad key');
     });
-    const { deps, posted } = await setup(
-      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
-      { textModel: model.textModel },
-    );
+    const pulls = Array.from({ length: 6 }, (_, i) => ({ text: pr(i + 1, `feat: item ${i}`) }));
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
     await sendProductionReport(deps, job);
-    expect((await storedItems()).map((i) => i.title)).toEqual(['export', 'import']);
+    expect(model.calls.length).toBeLessThanOrEqual(DESCRIBE_CONCURRENCY);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_unavailable');
+  });
+
+  test('an item that keeps failing fails the delivery with the error and saves nothing, so a retry rebuilds it', async () => {
+    let broken = true;
+    const model = rewriter((user) => {
+      if (broken) throw new TextModelError('timeout', 'slow');
+      return JSON.stringify({ kind: 'new', title: titleOf(user) });
+    });
+    const pulls = Array.from({ length: 8 }, (_, i) => ({ text: pr(i + 1, `feat: item ${i}`) }));
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(TextModelError);
+    expect(model.calls.length).toBeLessThan(8 * DESCRIBE_ATTEMPTS);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('failed');
+    broken = false;
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(8);
     expect(posted).toHaveLength(1);
+  });
+
+  test('an empty window needs no model', async () => {
+    const { deps, posted } = await setup([], { textModel: null });
+    await sendProductionReport(deps, job);
+    expect(posted).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
   });
 
   test('a GitHub failure on one pull request fails the delivery and saves nothing, so a retry rebuilds it', async () => {
@@ -767,7 +845,7 @@ teams:
 describe('posted text', () => {
   test('no message contains an author login', async () => {
     const model = rewriter((user) => {
-      if (user.includes('import')) throw new TextModelError('timeout', 'slow');
+      if (user.includes('import')) return '{"kind":"fixed","title":"Import crash, thanks @bob"}';
       return '{"kind":"new","title":"Export by @alice","summary":"Thanks @alice and (@bob) for it"}';
     });
     const { deps, posted } = await setup(

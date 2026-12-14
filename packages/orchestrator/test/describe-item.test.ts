@@ -1,11 +1,11 @@
 import { expect, spyOn, test } from 'bun:test';
 import { type TextModel, TextModelError, type TextModelRequest } from '@standcast/core';
 import {
+  DESCRIBE_ATTEMPTS,
   describeItem,
   type ItemSource,
   itemLinks,
   MAX_SOURCE_CHARS,
-  rawItem,
   SUMMARY_MAX,
 } from '../src';
 
@@ -54,18 +54,18 @@ const ok = (o: object) =>
 test('valid answer becomes an item with title, summary, links and live since from the source', async () => {
   const { model } = fake(ok({ summary: 'Receipts show the right total.' }));
   const item = await describeItem(model, source, 'en');
-  if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
+  if (item === 'internal') throw new Error('unexpected');
   expect(item.kind).toBe('fixed');
   expect(item.title).toBe('Receipt total fixed');
   expect(item.summary).toBe('Receipts show the right total.');
   expect(item.links).toEqual(itemLinks(source));
-  expect(item.liveSince).toBe(rawItem(source).liveSince);
+  expect(item.liveSince).toBe('2026-11-18T13:00:00.000Z');
 });
 
 test('unknown keys in the reply are ignored', async () => {
   const { model } = fake(JSON.stringify({ kind: 'new', title: 'T', summary: 'S', whoFor: 'x' }));
   const item = await describeItem(model, source, 'en');
-  if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
+  if (item === 'internal') throw new Error('unexpected');
   expect(item.summary).toBe('S');
   expect(item).not.toHaveProperty('whoFor');
 });
@@ -103,15 +103,57 @@ test('source text is cut at MAX_SOURCE_CHARS', async () => {
   expect(inner.length).toBeLessThanOrEqual(MAX_SOURCE_CHARS + 2);
 });
 
-test('non JSON, unknown kind or missing title falls back to the raw item', async () => {
+function flaky(failures: number, error: Error) {
+  let calls = 0;
+  const model: TextModel = {
+    completeJson: async () => {
+      calls++;
+      if (calls <= failures) throw error;
+      return ok({});
+    },
+  };
+  return { model, calls: () => calls };
+}
+
+test('a failed attempt is retried and the third failure throws the last error', async () => {
+  expect(DESCRIBE_ATTEMPTS).toBe(3);
+  const timeout = new TextModelError('timeout', 't');
+  const recovering = flaky(2, timeout);
+  const item = await describeItem(recovering.model, source, 'en');
+  expect(item).toMatchObject({ title: 'Receipt total fixed' });
+  expect(recovering.calls()).toBe(3);
+  const failing = flaky(99, timeout);
+  await expect(describeItem(failing.model, source, 'en')).rejects.toBe(timeout);
+  expect(failing.calls()).toBe(3);
+});
+
+test('an invalid reply or an empty title counts as a failed attempt', async () => {
   for (const answer of [
     'nope',
     JSON.stringify({ kind: 'huge', title: 'x' }),
     JSON.stringify({ kind: 'new' }),
+    JSON.stringify({ kind: 'new', title: '  ' }),
   ]) {
-    expect(await describeItem(fake(answer).model, source, 'en')).toEqual(rawItem(source));
+    let calls = 0;
+    const model: TextModel = {
+      completeJson: async () => {
+        calls++;
+        return calls < 3 ? answer : ok({});
+      },
+    };
+    expect(await describeItem(model, source, 'en')).toMatchObject({ title: 'Receipt total fixed' });
+    expect(calls).toBe(3);
+    const always = fake(answer);
+    await expect(describeItem(always.model, source, 'en')).rejects.toBeDefined();
+    expect(always.requests).toHaveLength(3);
   }
-  expect(await describeItem(null, source, 'en')).toEqual(rawItem(source));
+});
+
+test('a rejected key throws at once without a retry', async () => {
+  const rejected = new TextModelError('rejected_key', 'k');
+  const failing = flaky(99, rejected);
+  await expect(describeItem(failing.model, source, 'en')).rejects.toBe(rejected);
+  expect(failing.calls()).toBe(1);
 });
 
 test('internal answer returns internal', async () => {
@@ -156,19 +198,11 @@ test('summary over SUMMARY_MAX is cut and an empty summary is omitted', async ()
     source,
     'en',
   );
-  if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
+  if (item === 'internal') throw new Error('unexpected');
   expect(item.summary?.length).toBe(SUMMARY_MAX);
   expect(await describeItem(fake(ok({ summary: '  ' })).model, source, 'en')).not.toHaveProperty(
     'summary',
   );
-});
-
-test('timeout falls back to raw; rejected_key returns the error', async () => {
-  expect(await describeItem(fake(new TextModelError('timeout', 't')).model, source, 'en')).toEqual(
-    rawItem(source),
-  );
-  const rejected = new TextModelError('rejected_key', 'k');
-  expect(await describeItem(fake(rejected).model, source, 'en')).toEqual({ error: rejected });
 });
 
 test('an invalid model reply is logged by error name only', async () => {
@@ -177,19 +211,18 @@ test('an invalid model reply is logged by error name only', async () => {
     logged.push(args);
   });
   try {
-    await describeItem(fake('Totals were wrong').model, source, 'en');
+    await describeItem(fake('Totals were wrong').model, source, 'en').catch(() => null);
     await describeItem(
       fake(JSON.stringify({ kind: 'huge', title: 'Totals were wrong' })).model,
       source,
       'en',
-    );
+    ).catch(() => null);
   } finally {
     spy.mockRestore();
   }
-  expect(logged.map((l) => l[0])).toEqual([
-    'production report model reply invalid',
-    'production report model reply invalid',
-  ]);
+  expect(logged.map((l) => l[0])).toEqual(
+    Array(2 * DESCRIBE_ATTEMPTS).fill('production report model reply invalid'),
+  );
   const text = JSON.stringify(logged);
   expect(text).toContain('SyntaxError');
   expect(text).toContain('ZodError');
@@ -206,12 +239,14 @@ test('a model failure other than rejected_key is logged with its code and name o
       fake(new TextModelError('timeout', 'Totals were wrong')).model,
       source,
       'en',
+    ).catch(() => null);
+    await describeItem(fake(new TextModelError('rejected_key', 'k')).model, source, 'en').catch(
+      () => null,
     );
-    await describeItem(fake(new TextModelError('rejected_key', 'k')).model, source, 'en');
   } finally {
     spy.mockRestore();
   }
-  expect(logged).toHaveLength(1);
+  expect(logged).toHaveLength(DESCRIBE_ATTEMPTS);
   expect(logged[0]?.[0]).toBe('production report model failed');
   const text = JSON.stringify(logged);
   expect(text).toContain('timeout');
