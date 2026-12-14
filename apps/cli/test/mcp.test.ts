@@ -313,6 +313,7 @@ describe('mcp server', () => {
     const instructions = client.getInstructions() ?? '';
     expect(instructions).toContain('explicit confirmation');
     expect(instructions).toContain("person's language");
+    expect(instructions).toContain("pass language with the person's language");
     expect(instructions).toContain('Never translate or rewrite');
     expect(instructions).toContain('ranking');
     expect(instructions).toContain('unblock');
@@ -859,6 +860,40 @@ describe('mcp server', () => {
           title: 'Enviar esta daily',
           description: 'Marque para enviar a daily exatamente como mostrada.',
         },
+      },
+    });
+  });
+
+  test('the elicitation dialog follows the language of the conversation over the cli language', async () => {
+    const people = { org: 'acme', people: [{ login: 'alice', name: null, teams: ['backend'] }] };
+    const asked: string[] = [];
+    const { client } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return { action: 'accept', content: { confirm: true } };
+      },
+      { '/v1/people': people },
+      { LANG: 'en_US.UTF-8' },
+    );
+    const schemas: unknown[] = [];
+    const server = mcpServers[mcpServers.length - 1];
+    if (!server) throw new Error('no server');
+    const elicit = server.server.elicitInput.bind(server.server);
+    server.server.elicitInput = (params, options) => {
+      if ('requestedSchema' in params) schemas.push(params.requestedSchema);
+      return elicit(params, options);
+    };
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [{ text: 'Aguardando o contrato' }], language: 'pt-BR' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(asked[0]).toContain('🚧 Impedimentos:\n- Aguardando o contrato');
+    expect(schemas[0]).toMatchObject({
+      properties: {
+        mentions_blockers_0: { title: 'Quem deve resolver "Aguardando o contrato"?' },
+        confirm: { title: 'Enviar esta daily' },
       },
     });
   });

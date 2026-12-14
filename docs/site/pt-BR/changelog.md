@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LANG`).
+
 ### 0.24.0 — 11/12/2026
 
 - Quando o seu agente suporta formulários (elicitation do MCP), como o Claude Code, você escolhe quem deve resolver cada impedimento ou pedido de apoio numa lista do formulário de confirmação, em vez de responder com números ou logins no chat.

@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LANG`).
+
 ### 0.24.0 — 2026-12-11
 
 - When your agent supports forms (MCP elicitation), as Claude Code does, you pick who should resolve each blocker or support request from a list in the confirmation form, instead of answering with numbers or logins in the chat.
