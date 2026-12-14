@@ -48,6 +48,12 @@ describe('createDeepSeekModel', () => {
     expect(error.code).toBe('rejected_key');
   });
 
+  test('a 400 is rejected_input', async () => {
+    const error = await failure(() => setup(400, {}).model.completeJson(request));
+    expect(error.code).toBe('rejected_input');
+    expect(error.message).toBe('text model rejected the request (400)');
+  });
+
   test('403, 429 and 5xx are http_error', async () => {
     for (const status of [403, 429, 500, 503]) {
       const error = await failure(() => setup(status, {}).model.completeJson(request));
