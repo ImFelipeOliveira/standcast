@@ -26,6 +26,7 @@ export class ExitError extends Error {
   constructor(
     readonly exitCode: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
   }

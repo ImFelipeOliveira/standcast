@@ -10,8 +10,10 @@ import type { Deps } from './deps';
 import { logError } from './log-error';
 import { chatOverrideFor } from './modules/chat/chat-identity';
 
+type ChatLinkDeps = Pick<Deps, 'db' | 'chatFor'>;
+
 async function lookupChatUser(
-  deps: Deps,
+  deps: ChatLinkDeps,
   installationId: number,
   provider: ChatProvider,
   override: string | undefined,
@@ -23,8 +25,8 @@ async function lookupChatUser(
   return override ?? (email ? await chat.findUserByEmail(email) : null);
 }
 
-async function linkProvider(
-  deps: Deps,
+export async function linkProvider(
+  deps: ChatLinkDeps,
   installationId: number,
   provider: ChatProvider,
   memberId: string,

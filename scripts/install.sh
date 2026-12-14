@@ -28,7 +28,11 @@ asset="standcast-bun-${os}-${arch}"
 if command -v curl >/dev/null 2>&1; then
   download() { curl --proto '=https' --tlsv1.2 -fL --progress-bar -o "$2" "$1"; }
 elif command -v wget >/dev/null 2>&1; then
-  download() { wget -q -O "$2" "$1"; }
+  if wget --help 2>&1 | grep -q -- '--https-only'; then
+    download() { wget -q --https-only -O "$2" "$1"; }
+  else
+    download() { wget -q -O "$2" "$1"; }
+  fi
 else
   fail "curl or wget is required"
 fi

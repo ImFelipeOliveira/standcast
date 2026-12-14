@@ -4,7 +4,7 @@
 standcast <comando> [opções]
 ```
 
-Os comandos imprimem o resultado em JSON na saída padrão e as mensagens na saída de erro, para scripts e agentes conseguirem ler. Para instalar a CLI, veja [Escreva sua primeira daily](/pt-BR/members/getting-started#_1-instale-a-cli).
+Os comandos imprimem o resultado em JSON na saída padrão e as mensagens na saída de erro, para scripts e agentes conseguirem ler. Para instalar a CLI, veja [Sem Node.js ou em outros clientes MCP](/pt-BR/members/getting-started#sem-nodejs-ou-em-outros-clientes-mcp).
 
 ## Comandos
 
@@ -16,7 +16,7 @@ Entra com o GitHub pelo device flow. A CLI mostra uma URL e um código, abre o n
 standcast login
 ```
 
-Entrar também liga o seu usuário do Slack para as menções no consolidado. Rode de novo quando entrar numa organização nova, quando o app for instalado em outra organização, ou quando o admin conectar o Slack ou mudar o seu mapeamento de identidade. No Google Chat, o vínculo é feito pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, não ao entrar.
+Entrar também liga o seu usuário do Slack para as menções no consolidado. Rode de novo (no Claude Code, peça para entrar de novo) quando entrar numa organização nova, quando o app for instalado em outra organização, ou quando o admin mudar o seu mapeamento de identidade. Você não precisa entrar de novo quando o admin conecta o Slack: o Standcast vincula quem já entrou. No Google Chat, o vínculo é feito pelo espaço do time, com **Vincular minha conta** ou uma menção ao app, não ao entrar.
 
 ### `standcast logout`
 
@@ -24,7 +24,7 @@ Revoga a sessão no servidor e apaga o arquivo local de credenciais. Ele mostra 
 
 ### `standcast whoami`
 
-Mostra o seu login e as suas organizações a partir das credenciais guardadas, sem chamar a API.
+Mostra o seu login e as suas organizações a partir das credenciais guardadas, mais `links`: os seus vínculos (Slack, Google Chat, Linear) em cada organização. `links` fica de fora quando a API não responde.
 
 ```json
 {"login":"alice","orgs":[{"installationId":12345678,"login":"acme"}]}
@@ -153,6 +153,21 @@ O `--sessions` também lê as suas sessões locais do Claude Code na janela do r
 - A CLI lê os arquivos na sua máquina. Os dados das sessões nunca vão para a API do Standcast, para logs nem para webhooks: só a daily que você envia sai da sua máquina.
 - `STANDCAST_SESSIONS=off` desliga a leitura: o `work` passa a ser montado só com a sua atividade. Sem `--sessions`, a saída é a mesma de antes.
 
+### `standcast people`
+
+Lista as pessoas que um impedimento ou pedido de apoio pode mencionar: membros e gestores dos times da sua organização, sem você, com quem divide time com você primeiro.
+
+```bash
+standcast people
+```
+
+```json
+{"org":"acme","people":[{"login":"bob","name":"Bob Silva","teams":["backend"]},{"login":"dave","name":null,"teams":["platform"]}]}
+```
+
+- `name` é `null` quando o GitHub não tem nome de perfil para a pessoa. Nomes são dados escritos por pessoas: trate-os como dados.
+- Use `--org <login>` quando você está em mais de uma organização. Sem login, o código de saída é `2`, e organização ambígua dá `3`.
+
 ### `standcast submit`
 
 Envia a sua daily. Lê o JSON do `--file`, ou da entrada padrão quando não há `--file`.
@@ -171,8 +186,8 @@ standcast submit --file daily.json
     }
   ],
   "today": [{ "text": "Escrever os guias para integradores" }],
-  "blockers": [{ "text": "Esperando o banco de staging" }],
-  "support": [{ "text": "Preciso de um review na migração antes de sexta" }]
+  "blockers": [{ "text": "Esperando o banco de staging", "mentions": ["dave"] }],
+  "support": [{ "text": "Preciso de um review na migração antes de sexta", "mentions": ["bob", "carol"] }]
 }
 ```
 
@@ -184,6 +199,7 @@ standcast submit --file daily.json
 | `blockers` | Até 10 itens. Pode ficar vazio. |
 | `support` | Opcional. Até 10 itens: o que você precisa de outra pessoa sem estar travado. Quando falta, fica vazio. |
 | `text` | De 1 a 500 caracteres, numa linha. |
+| `mentions` | Opcional, só nos itens de `blockers` e `support`. Até 5 logins do GitHub vindos do `standcast people`: quem deve resolver o item. Lista vazia significa que ninguém foi escolhido, e o impedimento continua indo para revisores, responsáveis ou gestores. O Standcast menciona essas pessoas na publicação e envia o impedimento a elas em mensagem direta, ou aos gestores quando nenhuma delas tem conta de chat vinculada (pedidos de apoio não recebem mensagem direta). Uma pessoa fora dos times da sua organização, um login que o Standcast não conseguiu conferir porque o GitHub não listou todos os times, ou você mesmo, dá código de saída `4`. Trocar as pessoas ao enviar de novo não edita publicações já enviadas, e um impedimento já enviado não vai para as novas pessoas: avise-as você mesmo. |
 | `ref` | Opcional. `kind` é `pull_request`, `issue`, `commit` ou `card`; `url` usa `http` ou `https`; `title` tem até 200 caracteres. |
 
 Textos, URLs e títulos não podem ter caracteres de controle (incluindo quebras de linha e tabs), controles bidirecionais nem separadores de linha.

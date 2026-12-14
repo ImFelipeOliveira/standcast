@@ -113,6 +113,37 @@ describe('sendDigest', () => {
     expect(row?.error).toBe('no_chat_connection');
   });
 
+  test('digest mentions a picked person outside the team and writes unknown logins', async () => {
+    const base = config();
+    const team = base.teams[0];
+    if (!team) throw new Error('no team');
+    const { deps, alice } = await setup({
+      ...base,
+      teams: [
+        {
+          ...team,
+          chat: { provider: 'google-chat', channel: 'spaces/AAAA', postEachDaily: false },
+        },
+      ],
+    });
+    const carol = await seedMember('Carol', 3);
+    await setIdentity(db, INST, carol.id, 'google-chat', 'users/333');
+    await upsertDaily(db, {
+      installationId: INST,
+      memberId: alice.id,
+      date: DATE,
+      payload: { ...daily, support: [{ text: 'need help', mentions: ['carol', 'dave'] }] },
+      submittedAt: new Date('2026-10-28T12:00:00Z'),
+    });
+    await linkSpace('spaces/AAAA');
+    const google = fakeChat();
+    deps.chatFor = async () => google.chat;
+    await sendDigest(deps, job);
+    const msg = JSON.stringify(google.posted[0]?.msg);
+    expect(msg).toContain('{"mention":"users/333"}');
+    expect(msg).toContain('@dave');
+  });
+
   test('google-chat team uses the google-chat channel', async () => {
     const base = config();
     const team = base.teams[0];

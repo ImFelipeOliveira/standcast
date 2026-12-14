@@ -12,8 +12,10 @@ import { SectionHeader } from '../../shell/SectionHeader';
 import { Loading } from '../RouteStates';
 import { ApiKeys } from './ApiKeys';
 import { ConfigFile } from './ConfigFile';
-import { Connections, setupProgress } from './Connections';
+import { Connections } from './Connections';
 import { FailedDeliveries } from './FailedDeliveries';
+import { GetStarted } from './GetStarted';
+import { setupProgress } from './setup-steps';
 import { Webhooks } from './Webhooks';
 
 export function LoadError({ onRetry, header = true }: { onRetry: () => void; header?: boolean }) {
@@ -37,11 +39,13 @@ export function ConfiguracaoPage({
   connected,
   tab = 'general',
   tabs,
+  linkCode,
 }: {
   installationId: number;
   connected?: 'slack' | 'linear';
   tab?: 'general' | 'api';
   tabs?: ReactNode;
+  linkCode?: string;
 }) {
   const t = useT();
   const lang = useLang();
@@ -89,7 +93,8 @@ export function ConfiguracaoPage({
       </div>
       {tab === 'general' ? (
         <>
-          <Connections status={status} />
+          <GetStarted key={installationId} status={status} installationId={installationId} />
+          <Connections status={status} linkCode={linkCode} />
           <ConfigFile status={status} />
           <FailedDeliveries status={status} />
         </>

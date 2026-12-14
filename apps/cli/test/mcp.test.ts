@@ -7,6 +7,7 @@ import { ElicitRequestSchema, type ElicitResult } from '@modelcontextprotocol/sd
 import { writeCredentials } from '../src/credentials';
 import type { Io } from '../src/io';
 import { createMcpServer } from '../src/mcp/server';
+import { dailySummary } from '../src/mcp/tools';
 import { makeIo } from './support';
 
 type Seen = {
@@ -25,6 +26,13 @@ afterEach(async () => {
   for (const server of servers.splice(0)) server.stop(true);
 });
 
+const MY_LINKS = {
+  login: 'alice',
+  teams: ['backend'],
+  email: null,
+  chat: [{ provider: 'slack', status: 'linked', source: 'identity' }],
+  tracker: [],
+};
 const DRAFT = {
   org: 'acme',
   date: '2026-10-28',
@@ -103,6 +111,8 @@ const BLOCKERS = {
   next_cursor: null,
 };
 
+const PEOPLE = { org: 'acme', people: [{ login: 'alice', name: null, teams: ['backend'] }] };
+
 function fakeApi(overrides: Record<string, unknown> = {}) {
   const seen: Seen[] = [];
   const server = Bun.serve({
@@ -116,11 +126,16 @@ function fakeApi(overrides: Record<string, unknown> = {}) {
         confirmation: req.headers.get('x-standcast-confirmation'),
         body: await req.text(),
       });
-      if (url.pathname in overrides) return Response.json(overrides[url.pathname]);
+      if (url.pathname in overrides) {
+        const override = overrides[url.pathname];
+        return override instanceof Response ? override : Response.json(override);
+      }
       if (url.pathname === '/v1/today') {
         return Response.json({ org: 'acme', date: '2026-10-29', teams: ['backend'] });
       }
       if (url.pathname === '/v1/draft') return Response.json(DRAFT);
+      if (url.pathname === '/v1/people') return Response.json(PEOPLE);
+      if (url.pathname === '/v1/me/links') return Response.json(MY_LINKS);
       if (url.pathname === `/v1/suggestions/${SUGGESTION_ID}/decision`) {
         return new Response(null, { status: 204 });
       }
@@ -232,7 +247,10 @@ const TOOLS = [
   'standcast_get_draft',
   'standcast_list_blockers',
   'standcast_list_dailies',
+  'standcast_list_people',
   'standcast_list_teams',
+  'standcast_login_finish',
+  'standcast_login_start',
   'standcast_submit_daily',
   'standcast_whoami',
 ];
@@ -277,6 +295,8 @@ describe('mcp server', () => {
       'standcast_decide_suggestion',
       'standcast_away_mark',
       'standcast_away_cancel',
+      'standcast_login_start',
+      'standcast_login_finish',
     ];
     for (const tool of tools.filter((t) => !writes.includes(t.name))) {
       expect(tool.annotations).toMatchObject({
@@ -293,6 +313,7 @@ describe('mcp server', () => {
     const instructions = client.getInstructions() ?? '';
     expect(instructions).toContain('explicit confirmation');
     expect(instructions).toContain("person's language");
+    expect(instructions).toContain("pass language with the person's language");
     expect(instructions).toContain('Never translate or rewrite');
     expect(instructions).toContain('ranking');
     expect(instructions).toContain('unblock');
@@ -305,6 +326,8 @@ describe('mcp server', () => {
     expect(instructions).toContain('the pull request ref when it has one, otherwise the card ref');
     expect(instructions).toContain('A line built only from sessions has no ref.');
     expect(instructions).toContain('never sent to Standcast');
+    expect(instructions).toContain('standcast_list_people');
+    expect(instructions).toContain('Never add a mention the person did not pick');
   });
 
   test('instructions open the daily with the plan and pending work', async () => {
@@ -319,7 +342,11 @@ describe('mcp server', () => {
     const { client } = await loggedIn();
     const result = await client.callTool({ name: 'standcast_whoami', arguments: {} });
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual({ login: 'alice', orgs: ORGS });
+    expect(result.structuredContent).toEqual({
+      login: 'alice',
+      orgs: ORGS,
+      links: ORGS.map((o) => ({ org: o.login, links: MY_LINKS })),
+    });
   });
 
   test('draft passthrough', async () => {
@@ -579,6 +606,26 @@ describe('mcp server', () => {
     expect(api.seen.map((s) => s.path)).toEqual(['/v1/draft?org=beta']);
   });
 
+  test('a rejected session is not_logged_in so the sign-in can start', async () => {
+    const rejected = Response.json(
+      { error: { code: 'unauthorized', message: 'missing or invalid session' } },
+      { status: 401 },
+    );
+    const { client } = await loggedIn(ORGS, undefined, { '/v1/draft': rejected });
+    const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('not_logged_in');
+  });
+
+  test('an account with no organization is no_organization in any language', async () => {
+    const { client, api } = await loggedIn([], undefined, {}, { STANDCAST_LANG: 'pt-BR' });
+    const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('no_organization');
+    expect(text(result)).toContain('Nenhuma organização');
+    expect(api.seen).toEqual([]);
+  });
+
   test('submit requires confirmation', async () => {
     const { client, api } = await loggedIn();
     for (const args of [DAILY, { ...DAILY, confirmed: false }, { ...DAILY, confirmed: 'yes' }]) {
@@ -738,6 +785,33 @@ describe('mcp server', () => {
     expect(api.seen.filter((s) => s.method === 'POST')).toEqual([]);
   });
 
+  test('a rejected mention names the login in the tool error', async () => {
+    const issues = [
+      {
+        path: ['blockers', 0, 'mentions', 0],
+        message: 'zed is not in a team of this organization',
+      },
+    ];
+    const { client, api } = await loggedIn(ORGS, undefined, {
+      '/v1/dailies': Response.json(
+        { error: { code: 'invalid_daily', message: 'invalid daily', issues } },
+        { status: 422 },
+      ),
+    });
+    const blockers = [{ text: 'stuck', mentions: ['zed'] }];
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers, confirmed: true },
+    });
+    expect(result.isError).toBe(true);
+    const posted = api.seen.find((s) => s.method === 'POST' && s.path === '/v1/dailies');
+    expect(JSON.parse(posted?.body ?? '{}').blockers).toEqual(blockers);
+    expect(text(result)).toContain('invalid_daily: invalid daily');
+    expect(text(result)).toContain(
+      'blockers.0.mentions.0: zed is not in a team of this organization',
+    );
+  });
+
   test('says so when the posted date differs from the date shown', async () => {
     const { client } = await loggedIn(ORGS, () => ({
       action: 'accept',
@@ -788,6 +862,178 @@ describe('mcp server', () => {
         },
       },
     });
+  });
+
+  test('the elicitation dialog follows the language of the conversation over the cli language', async () => {
+    const people = { org: 'acme', people: [{ login: 'alice', name: null, teams: ['backend'] }] };
+    const asked: string[] = [];
+    const { client } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return { action: 'accept', content: { confirm: true } };
+      },
+      { '/v1/people': people },
+      { LANG: 'en_US.UTF-8' },
+    );
+    const schemas: unknown[] = [];
+    const server = mcpServers[mcpServers.length - 1];
+    if (!server) throw new Error('no server');
+    const elicit = server.server.elicitInput.bind(server.server);
+    server.server.elicitInput = (params, options) => {
+      if ('requestedSchema' in params) schemas.push(params.requestedSchema);
+      return elicit(params, options);
+    };
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [{ text: 'Aguardando o contrato' }], language: 'pt-BR' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(asked[0]).toContain('🚧 Impedimentos:\n- Aguardando o contrato');
+    expect(schemas[0]).toMatchObject({
+      properties: {
+        mentions_blockers_0: { title: 'Quem deve resolver "Aguardando o contrato"?' },
+        confirm: { title: 'Enviar esta daily' },
+      },
+    });
+  });
+
+  test('the language of the conversation also picks English over a Portuguese cli', async () => {
+    const asked: string[] = [];
+    const { client } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return { action: 'accept', content: { confirm: true } };
+      },
+      {},
+      { STANDCAST_LANG: 'pt-BR' },
+    );
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'en' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(asked[0]).toContain('Send this daily to acme? Date: 2026-10-29.');
+    expect(asked[0]).toContain('🚧 Blockers:\n- (none)');
+  });
+
+  test('a language longer than 35 characters is refused before the form and sends nothing', async () => {
+    const asked: string[] = [];
+    const { client, api } = await loggedIn(ORGS, (message) => {
+      asked.push(message);
+      return { action: 'accept', content: { confirm: true } };
+    });
+    const accepted = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'p'.repeat(35) },
+    });
+    expect(accepted.isError).toBeFalsy();
+    const before = api.seen.filter((s) => s.method === 'POST').length;
+    const refused = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'p'.repeat(36) },
+    });
+    expect(refused.isError).toBe(true);
+    expect(asked).toHaveLength(1);
+    expect(api.seen.filter((s) => s.method === 'POST')).toHaveLength(before);
+  });
+
+  test('with elicitation, the form asks who resolves each blocker and support request', async () => {
+    const people = {
+      org: 'acme',
+      people: [
+        { login: 'alice', name: null, teams: ['backend'] },
+        { login: 'bruno-dev', name: 'Bruno', teams: ['backend'] },
+      ],
+    };
+    const asked: string[] = [];
+    const { client, api } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return {
+          action: 'accept',
+          content: { confirm: true, mentions_blockers_0: ['bruno-dev'], mentions_support_0: [] },
+        };
+      },
+      { '/v1/people': people },
+    );
+    const schemas: unknown[] = [];
+    const server = mcpServers[mcpServers.length - 1];
+    if (!server) throw new Error('no server');
+    const elicit = server.server.elicitInput.bind(server.server);
+    server.server.elicitInput = (params, options) => {
+      if ('requestedSchema' in params) schemas.push(params.requestedSchema);
+      return elicit(params, options);
+    };
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: {
+        ...DAILY,
+        blockers: [{ text: 'Waiting on the vendor contract' }],
+        support: [{ text: 'Help with the deploy', mentions: ['alice'] }],
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const options = [
+      { const: 'alice', title: 'alice' },
+      { const: 'bruno-dev', title: 'Bruno (bruno-dev)' },
+    ];
+    expect(schemas[0]).toMatchObject({
+      properties: {
+        mentions_blockers_0: {
+          type: 'array',
+          title: 'Who should resolve "Waiting on the vendor contract"?',
+          maxItems: 5,
+          items: { anyOf: options },
+          default: [],
+        },
+        mentions_support_0: {
+          type: 'array',
+          title: 'Who can help with "Help with the deploy"?',
+          items: { anyOf: options },
+          default: ['alice'],
+        },
+      },
+    });
+    expect(asked[0]).not.toContain('@alice');
+    const posted = JSON.parse(api.seen.find((s) => s.method === 'POST')?.body ?? '{}');
+    expect(posted.blockers).toEqual([
+      { text: 'Waiting on the vendor contract', mentions: ['bruno-dev'] },
+    ]);
+    expect(posted.support).toEqual([{ text: 'Help with the deploy' }]);
+  });
+
+  test('when the people list fails, the form keeps the mentions it was given', async () => {
+    const schemas: unknown[] = [];
+    const { client, api } = await loggedIn(
+      ORGS,
+      () => ({ action: 'accept', content: { confirm: true } }),
+      { '/v1/people': new Response('down', { status: 500 }) },
+    );
+    const server = mcpServers[mcpServers.length - 1];
+    if (!server) throw new Error('no server');
+    const elicit = server.server.elicitInput.bind(server.server);
+    server.server.elicitInput = (params, options) => {
+      if ('requestedSchema' in params) schemas.push(params.requestedSchema);
+      return elicit(params, options);
+    };
+    const support = [{ text: 'Help with the deploy', mentions: ['alice'] }];
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, support },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(Object.keys((schemas[0] as { properties: object }).properties)).toEqual(['confirm']);
+    const posted = JSON.parse(api.seen.find((s) => s.method === 'POST')?.body ?? '{}');
+    expect(posted.support).toEqual(support);
+  });
+
+  test('list_people says whether the confirmation form picks the people', async () => {
+    const { client } = await loggedIn(ORGS, () => ({ action: 'cancel' }));
+    const result = await client.callTool({ name: 'standcast_list_people', arguments: {} });
+    expect(result.structuredContent).toMatchObject({ pickInForm: true });
   });
 
   test('with elicitation, decline, cancel or an unchecked box sends nothing', async () => {
@@ -847,6 +1093,7 @@ describe('mcp server', () => {
       standcast_get_draft: {},
       standcast_submit_daily: { ...DAILY, confirmed: true },
       standcast_list_teams: {},
+      standcast_list_people: {},
       standcast_get_digest: { team: 'backend', date: '2026-10-27' },
       standcast_list_dailies: { team: 'backend', from: '2026-10-20', to: '2026-10-27' },
       standcast_list_blockers: { team: 'backend' },
@@ -884,6 +1131,29 @@ describe('mcp server', () => {
     const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('network_error');
+  });
+
+  test('list_people returns the people as untrusted data', async () => {
+    const { client, api } = await loggedIn();
+    const result = await client.callTool({ name: 'standcast_list_people', arguments: {} });
+    expect(result.structuredContent).toEqual({ ...PEOPLE, pickInForm: false, untrusted: true });
+    expect(fenced(result)).toEqual({ ...PEOPLE, pickInForm: false });
+    expect(api.seen.map((s) => s.path)).toEqual(['/v1/people?org=acme']);
+  });
+
+  test('the confirmation summary shows the mentions of an item', () => {
+    const summary = dailySummary(
+      'en',
+      {
+        org: 'acme',
+        yesterday: [],
+        today: [],
+        blockers: [{ text: 'Launch', mentions: ['alice', 'bruno-dev'] }],
+        support: [],
+      },
+      '2026-10-29',
+    );
+    expect(summary).toContain('- Launch → @alice, @bruno-dev');
   });
 
   test('manager tools list and return the api data', async () => {
@@ -955,6 +1225,7 @@ describe('mcp server', () => {
     expect(body).toContain('standcast_decide_suggestion');
     expect(body).toContain("Never add a suggestion without the person's answer");
     expect(body).toContain('support');
+    expect(body).toContain('standcast_list_people');
     for (const rule of DAILY_PLAN_RULES) expect(body).toContain(rule);
     for (const rule of GROUPING_RULES) expect(body).toContain(rule);
     expect(body).not.toMatch(/manager will see/i);
@@ -967,6 +1238,7 @@ describe('mcp server', () => {
       /^\d+\. Focus/m,
       /^\d+\. Today/m,
       /^\d+\. Support/m,
+      /^\d+\. Mentions/m,
       /^\d+\. Show me the final daily/m,
       /^\d+\. Only after I explicitly confirm, call standcast_submit_daily/m,
     ];

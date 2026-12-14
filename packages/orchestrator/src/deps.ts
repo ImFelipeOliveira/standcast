@@ -15,6 +15,7 @@ import type {
   listPendingPullRequests,
   listPullRequestCommitShas,
   listPullRequestFiles,
+  listUserNames,
   lookupPlannedPullRequests,
   mergedPullRequestsForCommits,
   Octokit,
@@ -47,6 +48,7 @@ export type Deps = {
     listPullRequestFiles: typeof listPullRequestFiles;
     listOpenPullRequestSnapshots: typeof listOpenPullRequestSnapshots;
     listPendingPullRequests: typeof listPendingPullRequests;
+    listUserNames: typeof listUserNames;
     lookupPlannedPullRequests: typeof lookupPlannedPullRequests;
     fetchCodeowners: typeof fetchCodeowners;
     createCheckRun: typeof createCheckRun;

@@ -34,6 +34,16 @@ describe('credentials', () => {
     expect((await readdir(dir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });
 
+  test('an aborted signal stops the write before the file is committed', async () => {
+    const { io } = await makeIo();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(writeCredentials(io.env, creds, controller.signal)).rejects.toThrow();
+    expect(await readCredentials(io.env)).toBeNull();
+    const dir = credentialsPath(io.env).replace(/\/credentials\.json$/, '');
+    expect((await readdir(dir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
   test('defaults to ~/.config/standcast', () => {
     expect(credentialsPath({ HOME: '/home/a' })).toBe('/home/a/.config/standcast/credentials.json');
   });

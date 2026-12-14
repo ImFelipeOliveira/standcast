@@ -1,5 +1,5 @@
 import type { SetupStatus } from '@standcast/orchestrator';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { apiUrl } from '../../api/client';
 import { useLinkGoogleChatSpace, useUnlinkGoogleChatSpace } from '../../api/mutations';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
@@ -9,40 +9,20 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { useT } from '../../i18n';
 import { linkErrorMessage, reasonText, TRACKER_NOTICES, type Translate } from './labels';
+import { linearState, usesLinear } from './setup-steps';
 
-type LinearState = 'done' | 'todo' | 'error';
-
-export const usesLinear = (status: SetupStatus) =>
-  status.teams.some((team) => team.tracker === 'linear');
-
-export const linearState = (status: SetupStatus): LinearState => {
-  if (!status.linear.connected) return 'todo';
-  return status.linear.invalid ? 'error' : 'done';
-};
-
-export const chatConnected = (status: SetupStatus) =>
-  status.slack.connected || status.googleChat.spaces.length > 0;
-
-export function setupProgress(status: SetupStatus): { done: number; total: number } {
-  const steps = [
-    true,
-    chatConnected(status),
-    status.config.status === 'configured',
-    ...(usesLinear(status) ? [linearState(status) === 'done'] : []),
-  ];
-  return { done: steps.filter(Boolean).length, total: steps.length };
-}
-
-const connectUrl = (provider: 'slack' | 'linear', installationId: number) =>
+export const connectUrl = (provider: 'slack' | 'linear', installationId: number) =>
   `${apiUrl}/connect/${provider}?installation_id=${installationId}`;
 
 function ConnectionCard({
+  id,
   title,
   badge,
   description,
   action,
   children,
 }: {
+  id?: string;
   title: string;
   badge: ReactNode;
   description: ReactNode;
@@ -50,7 +30,10 @@ function ConnectionCard({
   children?: ReactNode;
 }) {
   return (
-    <article className="flex flex-col gap-2.5 rounded-[14px] border border-border bg-surface px-5 py-[18px]">
+    <article
+      id={id}
+      className="flex flex-col gap-2.5 rounded-[14px] border border-border bg-surface px-5 py-[18px]"
+    >
       <div className="flex items-center justify-between gap-2">
         <h3 className="m-0 font-bold text-[15px]">{title}</h3>
         {badge}
@@ -104,6 +87,7 @@ function SlackCard({ t, status }: { t: Translate; status: SetupStatus }) {
   const { slack } = status;
   return (
     <ConnectionCard
+      id="setup-slack"
       title={t('setup.slack.title')}
       badge={
         slack.connected ? (
@@ -218,16 +202,19 @@ function SpaceRow({
 function LinkSpaceForm({
   t,
   installationId,
+  initialCode,
   onLinked,
 }: {
   t: Translate;
   installationId: number;
+  initialCode: string;
   onLinked: (displayName: string) => void;
 }) {
   const id = useId();
   const link = useLinkGoogleChatSpace(installationId);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode);
   const [problem, setProblem] = useState<string | null>(null);
+  const [fromLink, setFromLink] = useState(initialCode !== '');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -237,6 +224,12 @@ function LinkSpaceForm({
     try {
       const linked = await link.mutateAsync(value);
       setCode('');
+      setFromLink(false);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('link_code');
+        window.history.replaceState(window.history.state, '', url);
+      }
       onLinked(linked.displayName);
     } catch (error) {
       setProblem(linkErrorMessage(t, error));
@@ -245,6 +238,11 @@ function LinkSpaceForm({
 
   return (
     <form className="flex flex-col gap-1.5" onSubmit={(event) => void submit(event)}>
+      {fromLink ? (
+        <Alert variant="warn" role="status">
+          <AlertDescription>{t('setup.googleChat.fromLink')}</AlertDescription>
+        </Alert>
+      ) : null}
       <Label htmlFor={`${id}-code`}>{t('setup.googleChat.code')}</Label>
       <p id={`${id}-hint`} className="m-0 text-[12px] text-muted">
         {t('setup.googleChat.instructions')}
@@ -276,8 +274,21 @@ function LinkSpaceForm({
   );
 }
 
-function GoogleChatCard({ t, status }: { t: Translate; status: SetupStatus }) {
+function GoogleChatCard({
+  t,
+  status,
+  linkCode,
+}: {
+  t: Translate;
+  status: SetupStatus;
+  linkCode: string;
+}) {
   const { googleChat } = status;
+  useEffect(() => {
+    if (linkCode && typeof document !== 'undefined') {
+      document.getElementById('setup-google-chat')?.scrollIntoView?.({ block: 'center' });
+    }
+  }, [linkCode]);
   const unlink = useUnlinkGoogleChatSpace(status.installationId);
   const [linked, setLinked] = useState<string | null>(null);
   const [unlinked, setUnlinked] = useState<string | null>(null);
@@ -305,6 +316,7 @@ function GoogleChatCard({ t, status }: { t: Translate; status: SetupStatus }) {
   if (!googleChat.available && !connected) {
     return (
       <ConnectionCard
+        id="setup-google-chat"
         title={t('setup.googleChat.title')}
         badge={badge}
         description={t('setup.googleChat.unavailable')}
@@ -314,6 +326,7 @@ function GoogleChatCard({ t, status }: { t: Translate; status: SetupStatus }) {
 
   return (
     <ConnectionCard
+      id="setup-google-chat"
       title={t('setup.googleChat.title')}
       badge={badge}
       description={
@@ -360,6 +373,7 @@ function GoogleChatCard({ t, status }: { t: Translate; status: SetupStatus }) {
         <LinkSpaceForm
           t={t}
           installationId={status.installationId}
+          initialCode={linkCode}
           onLinked={(displayName) => {
             setProblem(null);
             setUnlinked(null);
@@ -395,6 +409,7 @@ function LinearCard({ t, status }: { t: Translate; status: SetupStatus }) {
   ) : null;
   return (
     <ConnectionCard
+      id="setup-linear"
       title={t('setup.linear.title')}
       badge={badge}
       description={
@@ -427,7 +442,7 @@ function LinearCard({ t, status }: { t: Translate; status: SetupStatus }) {
   );
 }
 
-export function Connections({ status }: { status: SetupStatus }) {
+export function Connections({ status, linkCode = '' }: { status: SetupStatus; linkCode?: string }) {
   const t = useT();
   return (
     <section aria-labelledby="setup-connections" className="flex flex-col gap-3">
@@ -437,7 +452,7 @@ export function Connections({ status }: { status: SetupStatus }) {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
         <GithubCard t={t} status={status} />
         <SlackCard t={t} status={status} />
-        <GoogleChatCard t={t} status={status} />
+        <GoogleChatCard t={t} status={status} linkCode={linkCode} />
         <LinearCard t={t} status={status} />
       </div>
     </section>

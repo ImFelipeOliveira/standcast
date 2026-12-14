@@ -1,5 +1,81 @@
 # Changelog
 
+## [0.24.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.24.0...standcast-v0.24.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **mcp:** ask the confirmation form in the person's language ([a026601](https://github.com/ImFelipeOliveira/standcast/commit/a026601a000a802b816d2bed52001353acd331b6))
+* **mcp:** ask the confirmation form in the person's language ([#283](https://github.com/ImFelipeOliveira/standcast/issues/283)) ([d61dba2](https://github.com/ImFelipeOliveira/standcast/commit/d61dba2a9d777e3faa07e08ee983049ff6ab8ed1))
+
+## [0.24.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.23.0...standcast-v0.24.0) (2026-12-11)
+
+
+### Features
+
+* **mcp:** pick who resolves each blocker in the confirmation form ([c6a767c](https://github.com/ImFelipeOliveira/standcast/commit/c6a767c50310dcabecfd3acfb7253a968a91357b))
+* **mcp:** pick who resolves each blocker in the confirmation form ([#281](https://github.com/ImFelipeOliveira/standcast/issues/281)) ([1d4135f](https://github.com/ImFelipeOliveira/standcast/commit/1d4135fd5ccb383defe09361ca6c8751c0db4abe))
+
+
+### Bug Fixes
+
+* **install:** download only over HTTPS when falling back to wget ([#277](https://github.com/ImFelipeOliveira/standcast/issues/277)) ([eb47f4d](https://github.com/ImFelipeOliveira/standcast/commit/eb47f4d2380e629fa2af81e906983b3154cfae68))
+
+## [0.23.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.22.1...standcast-v0.23.0) (2026-12-11)
+
+
+### Features
+
+* **api:** list the people a daily can mention ([1e4264d](https://github.com/ImFelipeOliveira/standcast/commit/1e4264d07e603e2950fcebe7ca7058ad1afa0245))
+* **cli:** list the people a daily can mention ([e4d6a1d](https://github.com/ImFelipeOliveira/standcast/commit/e4d6a1d2de266a9a14e077ab9a7aa9066a46bb15))
+* **core:** accept mentions on blocker and support items ([e7509d5](https://github.com/ImFelipeOliveira/standcast/commit/e7509d5b2fcfbc8e008acb89d3efde9e44bd755e))
+* **core:** mention the picked people in daily posts and digests ([0dd7d60](https://github.com/ImFelipeOliveira/standcast/commit/0dd7d6038f746e58733ac00c0eb3ce7db2ebb28c))
+* **core:** treat an empty mentions list as nobody ([9b0d489](https://github.com/ImFelipeOliveira/standcast/commit/9b0d489de7a802043840e4225c77b817c51a11af))
+* **daily:** reject mentions of people outside the org's teams ([22b7a73](https://github.com/ImFelipeOliveira/standcast/commit/22b7a7361fae5a84fc387fd72ca00917ab66f88e))
+* **delivery:** resolve chat ids of mentioned people ([483a0e6](https://github.com/ImFelipeOliveira/standcast/commit/483a0e6996a36fda5fac324692767605d6a58b4f))
+* **github:** look up profile names for a list of logins ([8b336d2](https://github.com/ImFelipeOliveira/standcast/commit/8b336d24cfb5710611e5b3f51f6d385b7b9b5cd7))
+* pick who resolves a blocker or support request ([#276](https://github.com/ImFelipeOliveira/standcast/issues/276)) ([f29ed2d](https://github.com/ImFelipeOliveira/standcast/commit/f29ed2d0f5e068b9847cde12ea89b48e04858656))
+* **routing:** send the blocker DM to the people the author picked ([dceca63](https://github.com/ImFelipeOliveira/standcast/commit/dceca63604143d9dda2dc084c15973a8fad991f5))
+
+
+### Bug Fixes
+
+* **cli:** show which mention the API rejected ([f5fb2f7](https://github.com/ImFelipeOliveira/standcast/commit/f5fb2f71f6b6ae4de1c4308ea978c44cb28d1abb))
+* **core:** count the 5-mention cap after deduplication ([4474203](https://github.com/ImFelipeOliveira/standcast/commit/447420376486390f4817fd09696abc7e65639275))
+* **core:** put each sentence of the daily reminder on its own line ([376d1bc](https://github.com/ImFelipeOliveira/standcast/commit/376d1bc29b58f6d068e00c7b77be3aeff4eb5b2a))
+* **core:** put each sentence of the daily reminder on its own line ([#275](https://github.com/ImFelipeOliveira/standcast/issues/275)) ([4dd986b](https://github.com/ImFelipeOliveira/standcast/commit/4dd986ba7b2ad7a20c0f4b94cb10a2e01b715c68))
+* **daily:** accept mentions that cannot be checked while a team listing is incomplete ([be9bd0f](https://github.com/ImFelipeOliveira/standcast/commit/be9bd0fd4f60d0471feedd613d3af1c16f3aef00))
+* **daily:** reject an unchecked mention with a message that says so ([2d76b42](https://github.com/ImFelipeOliveira/standcast/commit/2d76b42fe9691aeb459f53c754931e240f5d21ab))
+* **routing:** fall back to managers when no earlier recipient is reachable ([6679378](https://github.com/ImFelipeOliveira/standcast/commit/667937893a89b3e011d143137a634ca560ed2a74))
+* **routing:** pin a retry to earlier recipients only once one received the DM ([0d80e33](https://github.com/ImFelipeOliveira/standcast/commit/0d80e337aac9f36046f0eddef3af28f5eacbf1b5))
+
+## [0.22.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.22.0...standcast-v0.22.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ci:** retry the MCP Registry publish until npm shows the new version ([#272](https://github.com/ImFelipeOliveira/standcast/issues/272)) ([5ea52fd](https://github.com/ImFelipeOliveira/standcast/commit/5ea52fd920d2cb77e76441b3cb6c533e370d843e))
+* **orchestrator:** match www.github.com and www.linear.app refs to the bare host ([#269](https://github.com/ImFelipeOliveira/standcast/issues/269)) ([2d6ba66](https://github.com/ImFelipeOliveira/standcast/commit/2d6ba66f5b6abae10d5917b2f2920ecb0172ae92))
+
+## [0.22.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.21.0...standcast-v0.22.0) (2026-12-10)
+
+
+### Features
+
+* **google-chat:** linking without hand-offs (WIP) ([#265](https://github.com/ImFelipeOliveira/standcast/issues/265)) ([28adf92](https://github.com/ImFelipeOliveira/standcast/commit/28adf9274ba4a0ae0afd7d0b16300ba52effc428))
+* member's first daily without help (plugin launcher, sign-in in the conversation, own links) ([#258](https://github.com/ImFelipeOliveira/standcast/issues/258)) ([2c88238](https://github.com/ImFelipeOliveira/standcast/commit/2c8823812c18052445a843ad160346915854e1b9))
+* **web:** Get started checklist, a template that works and a setup page that finishes ([#264](https://github.com/ImFelipeOliveira/standcast/issues/264)) ([8c9efae](https://github.com/ImFelipeOliveira/standcast/commit/8c9efae86b3198668f857f9d5bbd06ff32ee69a9))
+
+
+### Bug Fixes
+
+* **orchestrator:** do not store Slack overrides from the relink job ([b1807cf](https://github.com/ImFelipeOliveira/standcast/commit/b1807cf7135766f81457b7ecef11a4d7c3af8509))
+* **orchestrator:** keep the draft when the links lookup fails ([d29b29d](https://github.com/ImFelipeOliveira/standcast/commit/d29b29d34e1d25ee08ee93f1646b114c96651a4e))
+* **orchestrator:** retry the Slack relink job after a failed identity write ([d6de4ce](https://github.com/ImFelipeOliveira/standcast/commit/d6de4ce64d231c7eaf1b89a42bc92be8030537e3))
+* **plugin:** decide the npx retry after stderr closes ([be05800](https://github.com/ImFelipeOliveira/standcast/commit/be058007a2f6d70c66e683f30eaf65acc3ff582d))
+* **web:** keep the space name input while typing; clarify email refresh and the space picker ([aaba7b7](https://github.com/ImFelipeOliveira/standcast/commit/aaba7b7bebf0d4ff3bcef440978205607f9b1844))
+* **web:** say when copying the guide link fails; remount Get started per installation ([d469a77](https://github.com/ImFelipeOliveira/standcast/commit/d469a77a6f620010913adec22a23bb3f9139bbb7))
+
 ## [0.21.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.20.0...standcast-v0.21.0) (2026-12-03)
 
 

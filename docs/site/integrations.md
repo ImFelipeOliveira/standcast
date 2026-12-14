@@ -10,7 +10,7 @@ The source of the draft: pull requests opened, merged and reviewed, and commits,
 
 ### Linear
 
-Optional tracker. An admin connects one Linear workspace on the setup page, read-only. Your own cards that started or finished show in the draft. A blocker that links a card goes to the people who own the blocking card, then the card's assignee, its creator or the team managers. A card stuck in progress can become a suggestion that only you see. See [Install](/admin/install#_5-connect-linear-optional).
+Optional tracker. An admin connects one Linear workspace on the setup page, read-only. Your own cards that started or finished show in the draft. A blocker that links a card goes to the people who own the blocking card, then the card's assignee, its creator or the team managers. A card stuck in progress can become a suggestion that only you see. See [Install](/admin/install#_4-connect-linear-optional).
 
 ### Slack
 

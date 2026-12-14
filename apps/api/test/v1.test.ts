@@ -120,6 +120,7 @@ function harness(
       listPullRequestFiles: async () => [],
       listOpenPullRequestSnapshots: async () => [],
       listPendingPullRequests: async () => ({ items: [], truncated: false }),
+      listUserNames: async () => new Map(),
       lookupPlannedPullRequests: async () => new Map(),
       fetchCodeowners: async () => null,
       createCheckRun: async () => {},
@@ -411,6 +412,26 @@ describe('today', () => {
   });
 });
 
+describe('people', () => {
+  test('lists the people of the org teams without the caller', async () => {
+    await seed();
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/people?org=acme');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      org: 'acme',
+      people: [{ login: 'bob', name: null, teams: ['Alpha'] }],
+    });
+    expect((await get(h, null, '/v1/people?org=acme')).status).toBe(401);
+    const missing = await get(h, token, '/v1/people');
+    expect(missing.status).toBe(422);
+    expect(((await missing.json()) as { error: { code: string } }).error.code).toBe(
+      'invalid_request',
+    );
+  });
+});
+
 describe('draft', () => {
   test('draft requires auth', async () => {
     const h = harness();
@@ -578,6 +599,53 @@ describe('draft', () => {
     const res = await get(h, token, '/v1/draft?org=acme');
     expect(res.status).toBe(422);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('not_in_team');
+  });
+});
+
+describe('my links', () => {
+  const mineOf = async (res: Response) =>
+    (await res.json()) as {
+      login: string;
+      teams: string[];
+      chat: { provider: string; status: string }[];
+      tracker: unknown[];
+    };
+
+  test("GET /v1/me/links returns the caller's own links", async () => {
+    await seed();
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/me/links?org=acme');
+    expect(res.status).toBe(200);
+    const body = await mineOf(res);
+    expect(body.login).toBe('alice');
+    expect(body.teams.length).toBeGreaterThan(0);
+    expect(body.chat[0]?.provider).toBe('slack');
+  });
+
+  test('GET /v1/me/links works for a member in no team', async () => {
+    await seed(outsider());
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/me/links?org=acme');
+    expect(res.status).toBe(200);
+    const body = await mineOf(res);
+    expect(body.teams).toEqual([]);
+    expect(body.tracker).toEqual([]);
+  });
+
+  test('GET /v1/me/links without org is 422 invalid_request', async () => {
+    await seed();
+    const h = harness();
+    const token = await login(h);
+    const res = await get(h, token, '/v1/me/links');
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('invalid_request');
+  });
+
+  test('GET /v1/me/links requires a session', async () => {
+    await seed();
+    expect((await get(harness(), null, '/v1/me/links?org=acme')).status).toBe(401);
   });
 });
 

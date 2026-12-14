@@ -11,34 +11,10 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table';
-import { type Lang, useLang, useT } from '../../i18n';
+import { useLang, useT } from '../../i18n';
+import { browserTimezone, standcastYmlTemplate, templateChat } from './config-template';
 import { CONFIG_NOTICES, reasonText } from './labels';
 import { LooseNotices, Teams } from './Teams';
-
-export function standcastYmlTemplate(login: string, teamName: string, lang: Lang): string {
-  return `teams:
-  - name: ${teamName} Slack
-    language: ${lang}
-    timezone: America/Sao_Paulo
-    remind_at: "09:00"
-    digest_at: "10:00"
-    managers: [${login}]
-    members: [${login}]
-    chat:
-      provider: slack
-      channel: "#daily"
-  - name: ${teamName} Google Chat
-    language: ${lang}
-    timezone: America/Sao_Paulo
-    remind_at: "09:00"
-    digest_at: "10:00"
-    managers: [${login}]
-    members: [${login}]
-    chat:
-      provider: google-chat
-      channel: spaces/AAAAAAAAAAA
-`;
-}
 
 export function newConfigFileUrl(
   owner: string,
@@ -61,42 +37,60 @@ function LinkButton({ href, primary, label }: { href: string; primary?: boolean;
   );
 }
 
+export function ConfigAction({ status }: { status: SetupStatus }) {
+  const t = useT();
+  const lang = useLang();
+  const { config } = status;
+  if (config.status === 'unconfigured') {
+    return status.configRepo.exists ? (
+      <LinkButton
+        primary
+        href={newConfigFileUrl(
+          status.owner,
+          status.configRepo.name,
+          status.configRepo.defaultBranch,
+          standcastYmlTemplate({
+            login: status.login,
+            teamName: t('setup.config.templateTeam'),
+            lang,
+            timezone: browserTimezone(),
+            chat: templateChat(status),
+          }),
+        )}
+        label={t('setup.config.createFile')}
+      />
+    ) : (
+      <LinkButton
+        primary
+        href={newConfigRepoUrl(status.owner, status.configRepo.name)}
+        label={t('setup.config.createRepo', { repo: status.configRepo.name })}
+      />
+    );
+  }
+  return status.configFileUrl ? (
+    <LinkButton href={status.configFileUrl} label={t('setup.config.editOnGithub')} />
+  ) : null;
+}
+
 export function ConfigFile({ status }: { status: SetupStatus }) {
   const t = useT();
   const lang = useLang();
   const { config } = status;
   const configured = config.status === 'configured';
-  const template = standcastYmlTemplate(status.login, t('setup.config.templateTeam'), lang);
+  const template = standcastYmlTemplate({
+    login: status.login,
+    teamName: t('setup.config.templateTeam'),
+    lang,
+    timezone: browserTimezone(),
+    chat: templateChat(status),
+  });
   const names = new Set(configured ? status.teams.map((team) => team.name) : []);
   const looseNotices = status.teamNotices.filter((notice) => !names.has(notice.team));
-  const action =
-    config.status === 'unconfigured' ? (
-      status.configRepo.exists ? (
-        <LinkButton
-          primary
-          href={newConfigFileUrl(
-            status.owner,
-            status.configRepo.name,
-            status.configRepo.defaultBranch,
-            template,
-          )}
-          label={t('setup.config.createFile')}
-        />
-      ) : (
-        <LinkButton
-          primary
-          href={newConfigRepoUrl(status.owner, status.configRepo.name)}
-          label={t('setup.config.createRepo', { repo: status.configRepo.name })}
-        />
-      )
-    ) : status.configFileUrl ? (
-      <LinkButton href={status.configFileUrl} label={t('setup.config.editOnGithub')} />
-    ) : null;
   return (
-    <Card aria-labelledby="setup-config">
+    <Card id="setup-config" aria-labelledby="setup-config-title">
       <CardHeader>
         <div className="flex flex-col gap-0.5">
-          <CardTitle id="setup-config">{t('setup.config.title')}</CardTitle>
+          <CardTitle id="setup-config-title">{t('setup.config.title')}</CardTitle>
           <CardDescription>
             {configured
               ? t('setup.config.description', { repo: status.configRepo.name })
@@ -113,7 +107,7 @@ export function ConfigFile({ status }: { status: SetupStatus }) {
           ) : (
             <Badge variant="neutral">{t('setup.badge.todo')}</Badge>
           )}
-          {action}
+          <ConfigAction status={status} />
         </span>
       </CardHeader>
       {!configured &&
@@ -172,7 +166,13 @@ export function ConfigFile({ status }: { status: SetupStatus }) {
           <h3 className="m-0 font-semibold text-[11px] text-muted uppercase tracking-[0.06em]">
             {t('setup.config.template')}
           </h3>
-          <p className="m-0 text-[13px]">{t('setup.config.templateHint')}</p>
+          <p className="m-0 text-[13px]">
+            {t(
+              templateChat(status).provider === 'google-chat'
+                ? 'setup.config.templateHintGoogleChat'
+                : 'setup.config.templateHint',
+            )}
+          </p>
           <pre className="m-0 overflow-x-auto rounded-xl border border-border bg-bg p-4 font-mono text-[12px] text-text">
             {template}
           </pre>

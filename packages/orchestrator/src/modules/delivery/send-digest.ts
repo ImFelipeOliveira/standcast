@@ -130,13 +130,12 @@ export async function sendDigest(deps: WorkerDeps, job: SendDigestJob): Promise<
     if (!resolved) throw new Error('team not resolved');
     team = resolved;
     snapshot = teamDailies(team, await listDailies(deps.db, job.installationId, job.date));
-    const chatIds = await chatUserIdsFor(
-      deps,
-      job.installationId,
-      config,
-      provider,
-      team.memberLogins,
-    );
+    const chatIds = await chatUserIdsFor(deps, job.installationId, config, provider, [
+      ...team.memberLogins,
+      ...snapshot
+        .flatMap((d) => [...(d.payload.blockers ?? []), ...(d.payload.support ?? [])])
+        .flatMap((item) => item.mentions ?? []),
+    ]);
     const stored = await getMemberLogins(deps.db, team.memberLogins);
     const written = new Map(teamConfig.members.map((m) => [m.toLowerCase(), m]));
     const person = (login: string): Person => {
@@ -167,6 +166,7 @@ export async function sendDigest(deps: WorkerDeps, job: SendDigestJob): Promise<
         date: job.date,
         entries,
         missing,
+        chatIds,
       }),
     );
   } catch (error) {

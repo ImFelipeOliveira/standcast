@@ -6,7 +6,7 @@ The app is in Portuguese and English, with a light and a dark theme.
 
 ## Settings
 
-Settings shows everything Standcast knows about the organization:
+Settings has five tabs: **General**, **People and links**, **standcast.yml**, **API and webhooks** and **Reports**. Admins see all of them; other members see **General** and **Reports**. Together they show everything Standcast knows about the organization:
 
 - the GitHub App installation;
 - the Slack and Linear connections, with a button to connect or reconnect them (admins only);

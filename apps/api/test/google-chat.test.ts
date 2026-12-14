@@ -302,7 +302,7 @@ describe('POST /webhooks/google-chat', () => {
     expect(await noSpace.json()).toEqual({});
   });
 
-  test('a direct message answers that accounts are linked from the team space', async () => {
+  test('a direct message from an unlinked user answers the not-linked text', async () => {
     const h = await harness();
     for (const user of [
       { name: 'users/123', email: 'nobody@example.com' },
@@ -314,7 +314,7 @@ describe('POST /webhooks/google-chat', () => {
         `Bearer ${await token(h, h.keys)}`,
       );
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ text: t('en', 'googleChat.useSpace') });
+      expect(await res.json()).toEqual({ text: t('en', 'googleChat.dmNotLinked') });
     }
   });
 
@@ -389,7 +389,7 @@ describe('POST /webhooks/google-chat', () => {
     };
     expect(Object.keys(body)).toEqual(['hostAppDataAction']);
     const text = body.hostAppDataAction.chatDataAction.createMessageAction.message.text;
-    expect(text).toBe(t('en', 'googleChat.useSpace'));
+    expect(text).toBe(t('en', 'googleChat.dmNotLinked'));
   });
 
   test('an add-on removed from space event removes the space and answers nothing', async () => {
@@ -495,9 +495,12 @@ describe('google chat link button', () => {
     const res = await event(h, clicked('alice@acme.com'), `Bearer ${await token(h, h.keys)}`);
     const body = (await res.json()) as { text: string; privateMessageViewer: unknown };
     expect(body.privateMessageViewer).toEqual({ name: 'users/123' });
-    expect(body.text).toContain('No Standcast account in this organization uses this email');
+    expect(body.text).toContain(
+      'No Standcast account in this organization uses the email alice@acme.com',
+    );
     expect(body.text).toContain('google_chat: users/123');
     expect(body.text).not.toContain('Nenhuma conta do Standcast nesta organização usa este e-mail');
+    expect(body.text).not.toContain('usa o e-mail');
     expect(await db.select().from(memberIdentities)).toEqual([]);
     expect(await db.select().from(googleChatSignInTokens)).toHaveLength(1);
   });

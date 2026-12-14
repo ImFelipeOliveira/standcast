@@ -10,6 +10,37 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+### 0.24.1 — 14/12/2026
+
+- O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LC_ALL` ou `LANG`).
+
+### 0.24.0 — 11/12/2026
+
+- Quando o seu agente suporta formulários (elicitation do MCP), como o Claude Code, você escolhe quem deve resolver cada impedimento ou pedido de apoio numa lista do formulário de confirmação, em vez de responder com números ou logins no chat.
+- O instalador, quando usa wget como alternativa ao curl, agora baixa só por HTTPS se o wget suportar `--https-only`. Em builds do wget sem essa opção, como o BusyBox wget, o download não muda.
+
+### 0.23.0 — 11/12/2026
+
+- O lembrete da daily agora mostra cada frase numa linha, no Slack e no Google Chat.
+- Na sua daily você pode escolher quem deve resolver cada impedimento ou pedido de apoio. O Standcast menciona essas pessoas ao lado do item na publicação do chat, no consolidado e no resumo dele, e envia o impedimento por mensagem direta a quem foi escolhido, em vez de definir os destinatários automaticamente; quando nenhuma dessas pessoas tem conta de chat vinculada, os gestores do time recebem (pedidos de apoio não recebem mensagem direta). Peça a lista de pessoas ao seu agente ou rode `standcast people`. Veja [Encaminhamento de impedimentos](/pt-BR/how-it-works#encaminhamento-de-impedimentos).
+
+### 0.22.1 — 11/12/2026
+
+### 0.22.0 — 10/12/2026
+
+- Quem entra começa em dois passos: instalar o plugin e rodar `/daily`. Com o Node.js instalado, o plugin do Claude Code inicia o servidor MCP com uma `standcast` instalada de versão pelo menos igual à do plugin, ou com o `npx`, então não há CLI para instalar nem reinício. Sem o Node.js, a `/daily` usa a CLI.
+- Com o servidor MCP do plugin rodando, a `/daily` faz você entrar pela própria conversa (link do GitHub e código); no modo CLI, rode `standcast login` antes. A `/daily` também lista os vínculos que faltam (Slack, Google Chat, Linear), uma linha para cada, sem travar a daily. Se o Standcast não conseguir consultar os seus vínculos, a daily segue sem essa lista. O `standcast whoami` mostra os seus vínculos de cada organização que ele conseguiu consultar.
+- Conectar o Slack, ou um `standcast.yml` válido com o Slack conectado, agora coloca na fila um job em segundo plano que tenta vincular os membros existentes pelo e-mail do GitHub guardado, então quem já tinha entrado normalmente não precisa entrar de novo.
+- O lembrete aponta para o guia da primeira vez, e a aba Pessoas agora diz que o Google Chat é vinculado clicando em **Vincular minha conta** embaixo do consolidado ou mencionando o app no espaço do time.
+- Google Chat: mencionar o app do Standcast num espaço não vinculado a uma organização publica um código de vínculo novo, então não precisa remover e adicionar o app de novo. A mensagem agora traz um link além do código.
+- Google Chat: o link dessa mensagem abre a página de setup, e pergunta em qual organização o espaço deve entrar quando você participa de várias. Para um admin dessa organização, a página mostra o formulário de vínculo com o código preenchido e avisa para vincular só um espaço seu. Quem não é admin não vê o formulário, só um aviso de que só um admin pode vincular ou desvincular um espaço do Google Chat.
+- Editor do standcast.yml: o espaço de chat de um time é um seletor com os seus espaços vinculados, com **Outro nome de espaço…** para digitar outro nome.
+- Google Chat: uma mensagem direta para o app agora diz se a sua conta está vinculada, e com quais logins. A resposta para um e-mail que o Standcast não conhece agora mostra esse e-mail, e a de e-mail em mais de uma conta diz para pedir ao Claude Code para entrar de novo, ou rodar `standcast login`.
+- Página de setup: uma lista **Primeiros passos** com cinco passos (instalar o GitHub App, conectar o Slack ou o Google Chat, criar o `standcast.yml`, conectar o Linear quando um time o usa, trazer o seu time). Ela marca o próximo passo e mostra a ação dele, mostra **Configuração concluída** quando todos os passos, exceto **Traga o seu time**, estão feitos, e pode ser ocultada nesse navegador. Veja [Instalar](/pt-BR/admin/install).
+- O modelo do `standcast.yml` agora tem um time, no chat que você conectou (Google Chat com o seu primeiro espaço vinculado quando o Slack não está conectado, e o Slack com `#daily` nos outros casos), com o fuso do seu navegador.
+- A página "ainda está sendo processada" depois de uma instalação verifica de novo sozinha a cada 3 segundos, até 20 vezes, e vai para a página de setup quando a instalação fica pronta.
+- Um impedimento em `www.github.com` ou `www.linear.app` agora é o mesmo impedimento do link em `github.com` ou `linear.app` na hora de decidir se ele já foi encaminhado. Um impedimento já salvo a partir de um link com `www.` recomeça a idade na próxima daily, e pode receber de novo o alerta de impedimento parado.
+
 ### 0.21.0 — 03/12/2026
 
 - Os relatórios do time podem ser diários ou semanais e cobrir homologação, produção ou ambas. Veja [Relatório de produção](/pt-BR/admin/production-report).

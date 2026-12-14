@@ -7,6 +7,7 @@ import {
 } from '@standcast/db';
 import type { Deps } from '../../deps';
 import { invalidateResolvedTeams } from '../../teams';
+import { enqueueLinkChatIdentities } from '../chat/link-chat-identities-job';
 import { enqueueLinkTrackerIdentities } from '../linear/tracker-identity';
 
 export type ConfigStatus = 'configured' | 'invalid' | 'unconfigured';
@@ -59,7 +60,14 @@ export async function loadInstallationConfig(
   }
   await storeConfig(deps, installationId, { status: 'configured', config: parsed.config });
   await relinkTrackerIdentities(deps, installationId, parsed.config);
+  await relinkChatIdentities(deps, installationId);
   return 'configured';
+}
+
+async function relinkChatIdentities(deps: ConfigDeps, installationId: number): Promise<void> {
+  const connection = await getConnectionInfo(deps.db, installationId, 'slack');
+  if (!connection || connection.invalidatedAt) return;
+  await enqueueLinkChatIdentities(deps, installationId);
 }
 
 async function relinkTrackerIdentities(

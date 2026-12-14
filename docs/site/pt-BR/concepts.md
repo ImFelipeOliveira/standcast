@@ -67,11 +67,11 @@ Um impedimento que o Standcast percebe por você: um pull request seu sem revis�
 
 ## Encaminhamento de impedimentos
 
-Enviar cada impedimento novo uma vez para quem pode ajudar: os revisores do pull request ligado, depois os CODEOWNERS dele, depois os gestores do time. Para um card do Linear: os responsáveis pelos cards que o travam, depois o responsável por ele, depois quem o criou, depois os gestores.
+Enviar cada impedimento novo uma vez para as pessoas escolhidas para ele ou, sem escolha, para quem pode ajudar: os revisores do pull request ligado, depois os CODEOWNERS dele, depois os gestores do time. Para um card do Linear: os responsáveis pelos cards que o travam, depois o responsável por ele, depois quem o criou, depois os gestores.
 
 ## Conexão com o Linear
 
-Uma conexão por instalação, feita por um admin na página de setup. Ela deixa o Standcast ler os cards de um workspace do Linear, só leitura. Veja [Instalar](/pt-BR/admin/install#_5-conecte-o-linear-opcional).
+Uma conexão por instalação, feita por um admin na página de setup. Ela deixa o Standcast ler os cards de um workspace do Linear, só leitura. Veja [Instalar](/pt-BR/admin/install#_4-conecte-o-linear-opcional).
 
 ## Entrega
 

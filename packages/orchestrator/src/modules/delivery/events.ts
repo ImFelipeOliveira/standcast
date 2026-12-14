@@ -62,8 +62,8 @@ export function normalizeRefUrl(url: string): string {
     const parsed = new URL(trimmed);
     const host = parsed.host.toLowerCase();
     const rawPath = parsed.pathname.replace(/\/+$/, '');
-    if (CASE_INSENSITIVE_PATH_HOSTS.has(parsed.hostname.toLowerCase())) {
-      return `${parsed.protocol}//${host}${rawPath.toLowerCase()}`;
+    if (CASE_INSENSITIVE_PATH_HOSTS.has(parsed.hostname.toLowerCase().replace(/^www\./, ''))) {
+      return `${parsed.protocol}//${host.replace(/^www\./, '')}${rawPath.toLowerCase()}`;
     }
     return `${parsed.protocol}//${host}${rawPath}${parsed.search}`;
   } catch {

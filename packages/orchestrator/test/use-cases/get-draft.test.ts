@@ -99,6 +99,42 @@ async function setupCards() {
 }
 
 describe('getDraft with linear cards', () => {
+  test("the draft carries the person's links", async () => {
+    const { deps, member, isMember } = await setup();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    expect(draft.links?.login).toBe(member.login.toLowerCase());
+    expect(draft.links?.teams).toEqual(draft.teams);
+  });
+
+  test('a links lookup that fails leaves links null and keeps the draft', async () => {
+    const { deps, member, isMember } = await setup();
+    let checks = 0;
+    const failsOnLinks: typeof isMember = async (account, who) => {
+      checks += 1;
+      if (checks > 1) throw new Error('github down');
+      return isMember(account, who);
+    };
+    const spy = quietErrors();
+    const draft = await getDraft(deps, failsOnLinks, member, 'acme');
+    const logged = spy.mock.calls.map(([label]) => label);
+    spy.mockRestore();
+    expect(draft.links).toBeNull();
+    expect(draft.teams).toEqual(['Alpha']);
+    expect(logged).toContain('draft links failed');
+  });
+
+  test('a Linear link made while building the draft is used for its cards', async () => {
+    const ctx = await setup(trackerConfig());
+    await connectLinear();
+    ctx.linear.state.users.set('alice@acme.com', 'u1');
+    ctx.linear.state.activity = [node(1, { startedAt: '2026-10-27T13:00:00Z' })];
+    const draft = await getDraft(ctx.deps, ctx.isMember, ctx.member, 'acme');
+    expect(draft.links?.tracker).toEqual([
+      { provider: 'linear', status: 'linked', source: 'identity' },
+    ]);
+    expect(draft.activity.map((a) => a.title)).toEqual(['Card 1']);
+  });
+
   test('merges cards with pull requests newest first', async () => {
     const { deps, isMember, member, linear } = await setupCards();
     deps.github.listActivity = async () => [
@@ -128,12 +164,12 @@ describe('getDraft with linear cards', () => {
     expect(draft.activity[0]?.title).toBe(clampTitle(raw));
   });
 
-  test('a person without a linear identity gets no linear call', async () => {
+  test('a person without a linear identity is only looked up by email', async () => {
     const { deps, isMember, member, linear } = await setup(trackerConfig());
     await connectLinear();
     const draft = await getDraft(deps, isMember, member, 'acme');
     expect(draft.activity).toEqual([]);
-    expect(linear.calls.queries).toEqual([]);
+    expect(linear.calls.queries.map((q) => q.name)).toEqual(['UserByEmail']);
   });
 
   test('without a connection there is no linear call', async () => {
@@ -215,6 +251,13 @@ describe('getDraft', () => {
       plan: null,
       pending: { items: [], truncated: false },
       warnings: [],
+      links: {
+        login: 'alice',
+        teams: ['Alpha'],
+        email: 'alice@acme.com',
+        chat: [{ provider: 'slack', status: 'missing', source: null }],
+        tracker: [],
+      },
     });
     expect(calls.activity[0]?.toISOString()).toBe('2026-10-27T03:00:00.000Z');
   });

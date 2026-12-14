@@ -4,6 +4,31 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.24.1 — 2026-12-14
+
+- MCP: `standcast_submit_daily` accepts an optional `language` (a BCP 47 tag such as `pt-BR`), the language the confirmation form asks in. Without it, the form follows `STANDCAST_LANG`, then `LC_ALL`, then `LANG`, then English, as before.
+
+## 0.24.0 — 2026-12-11
+
+- MCP: when the client supports elicitation, the confirmation form of `standcast_submit_daily` has one multi-select list of people per blocker and support request, and the picks there replace the `mentions` the agent sent. `standcast_list_people` returns `pickInForm`, `true` when that form asks for the mentions.
+
+## 0.23.0 — 2026-12-11
+
+- New route `GET /v1/people?org=`: the login, name and teams of the members and managers of the teams configured for the organization, for any signed-in member.
+- `POST /v1/dailies`: items of `blockers` and `support` accept `mentions`, up to 5 different GitHub logins picked to resolve the item (repeated logins count once; an empty list means nobody was picked, and a blocker is still routed automatically). A mention of a person outside the teams of the organization, or of the author, is rejected with `422 invalid_daily`: each issue has the mention's path, such as `blockers.0.mentions.1`, and the message `<login> is not in a team of this organization`, `you cannot mention yourself`, or, while GitHub cannot list every team, `<login> could not be checked because GitHub did not list every team; try again later`. Standcast mentions them in chat posts, and the blocker direct message goes to those with a chat identity, or to the managers when none has one.
+- The `daily.submitted` webhook includes `mentions` in the items of `blockers` and `support`, only when the person picked someone.
+- CLI and MCP: new command `standcast people` and tool `standcast_list_people`. `standcast submit` exits with code `4` when the API rejects the daily as `invalid_daily`, and its error lists the issues.
+
+## 0.22.1 — 2026-12-11
+
+- No public API changes.
+
+
+## 0.22.0 — 2026-12-10
+
+- Internal: new session route `GET /v1/me/links?org=` (used by the CLI and the MCP tools): the signed-in person's own links in that organization, each chat and tracker provider marked `linked` or `missing`. `GET /v1/draft` now includes the same object as `links`, or `null` when the links could not be read; the draft is returned either way.
+- MCP tools: new tools `standcast_login_start` and `standcast_login_finish`. A session the API no longer accepts (401) now fails with `not_logged_in` instead of the API's error code, an account with no organization fails with the new code `no_organization`, and a sign-in that fails fails with the new code `sign_in_failed`. MCP clients that matched the old codes should match these.
+
 ## 0.21.0 — 2026-12-03
 
 - Internal: `POST /v1/app/orgs/{installationId}/teams/{team}/report` (used by the web app) accepts optional `frequency` (`daily` or `weekly`, default `weekly`), `environments` (`production`, `staging` or `both`, default `production`) and `stagingBranch` (string or `null`, default `null`). Bodies that omit them still work; unsupported values return `422 invalid_request`.

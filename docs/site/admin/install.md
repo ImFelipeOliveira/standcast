@@ -1,12 +1,12 @@
 # Install
 
-Set up Standcast for your organization in four steps. You need to be an owner of the GitHub organization (or of the personal account) to install the app.
+Set up Standcast for your organization in five steps, the same ones as the **Get started** checklist on the setup page. You need to be an owner of the GitHub organization (or of the personal account) to install the app.
 
 ## 1. Install the GitHub App
 
 On the [Standcast GitHub App page](https://github.com/apps/standcast/installations/new), click **Install** and pick your organization or personal account.
 
-Choose **All repositories**, or **Only select repositories** and include the `.github-private` repository (recommended) and the `.github` repository. Standcast reads its configuration from `.github-private` when it has `standcast.yml`, and from `.github` otherwise. If neither exists yet, you can create `.github-private` in step 4 and add it to the app afterwards.
+Choose **All repositories**, or **Only select repositories** and include the `.github-private` repository (recommended) and the `.github` repository. Standcast reads its configuration from `.github-private` when it has `standcast.yml`, and from `.github` otherwise. If neither exists yet, you can create `.github-private` in step 3 and add it to the app afterwards.
 
 Keep the file in a **private** repository: `.github-private`, or a `.github` you made private. In most organizations `.github` is public, and `standcast.yml` names the people of your teams. See [Where the file lives](/admin/configuration#where-the-file-lives).
 
@@ -22,37 +22,47 @@ The app asks for these permissions:
 | Members | read | Resolve GitHub teams (`@org/team`) and check membership and roles |
 | Email addresses (account) | read | Match people to their Slack or Google Chat user by email |
 
-## 2. Open the setup page
+## Open the setup page
 
-After the install, GitHub sends you to `https://app.standcast.app/setup?installation_id=<id>`. Sign in with GitHub when asked. An install that still opens `https://api.standcast.app/setup` is redirected there, and the `installation_id` is kept.
+After the install, GitHub sends you to `https://app.standcast.app/setup?installation_id=<id>`. Sign in with GitHub when asked. An install that still opens `https://api.standcast.app/setup` is redirected there, and the `installation_id` is kept. If the page says "This installation is still being processed", leave it open: it checks again by itself every 3 seconds, up to 20 times, and goes to the setup page as soon as the installation is ready. After that, **Refresh the page** checks again.
 
 Any member of the organization who signs in can open the setup page. Only admins can connect or reconnect Slack and Linear and link Google Chat spaces, and only admins see the **API keys** and **Webhooks** sections. An admin is a GitHub organization admin, or the account owner for a personal account.
 
-The page is a checklist. A badge at the top counts the steps, for example **2 of 3 steps done**, and turns green when every step is done. Each step has a status icon (a check when done, its number while to do, an x when it needs attention) and a badge:
+At the top is the **Get started** card, a list of five steps in this order:
+
+1. **Install the GitHub App**
+2. **Connect Slack or Google Chat**
+3. **Create standcast.yml**
+4. **Connect Linear**, listed only when a team uses `tracker.provider: linear`
+5. **Bring your team**
+
+A badge in the header counts the steps, for example **2 of 3 steps done**. It counts every step except **Bring your team**. The screen numbers the steps in order, so without Linear **Bring your team** is step 4; the Linear step only appears when a team uses Linear. Each step has a badge: **Done**, **To do**, **Needs attention**, or **Next**. The first step that is not done is the next one: it is marked **Next** and carries its action, such as **Connect Slack**, **Create standcast.yml from the template** or **Connect Linear**. When every counted step is done, the title becomes **Setup complete** and a **Hide** button appears. Hiding the card is remembered in that browser only.
+
+Below the card, the page has one section per piece:
 
 - **GitHub App**: installed on your organization, with a warning when Standcast lost access to the configuration repository;
 - **Slack**: **Connect Slack**, or **Reconnect Slack** once connected, for admins;
-- **Linear**: **Connect Linear**, or **Reconnect Linear** once connected, for admins. It counts as a step only when a team uses Linear, and then comes before the standcast.yml file. Otherwise it shows **Optional** and comes after the standcast.yml file;
-- **Google Chat**: the linked spaces and, for admins, a **Link code** field with **Link space**. It shows **Optional** until a space is linked, and **Unavailable** when the server has no Google Chat app. It comes last. The badge at the top counts Slack and Google Chat as one chat step, done when Slack is connected or a space is linked;
+- **Linear**: **Connect Linear**, or **Reconnect Linear** once connected, for admins. It shows **Optional** when no team uses Linear;
+- **Google Chat**: the linked spaces and, for admins, a **Link code** field with **Link space**. It shows **Optional** until a space is linked, and **Unavailable** when the server has no Google Chat app;
 - **standcast.yml file**: the state of the file and the repository it comes from. When it does not exist, a button to create it from a template, and the template itself. When it exists, **Edit on GitHub**, even while the file is invalid. A valid file adds one card per team, with its channel and times, and an invalid one adds a table of its errors. When the file is in a public repository and has identity overrides under `members`, a warning asks you to move it to `.github-private` or remove the overrides.
 
-The side column shows the latest failed deliveries and, for admins, API keys and webhooks, then the support address.
+The page also lists the latest failed deliveries and, for admins, the API keys and webhooks, then the support address.
 
-## 3. Connect Slack or Google Chat
+## 2. Connect Slack or Google Chat
 
-Each team posts to Slack or Google Chat, set per team in `standcast.yml`. Connect the ones your teams use.
+Each team posts to Slack or Google Chat, set per team in `standcast.yml`. Connect the ones your teams use. The step is done when every team in the file has its chat ready: Slack connected for a team on Slack, and a linked space for a team on Google Chat. Before the file exists, either one is enough. Using Google Chat instead of Slack? The step points you to the Google Chat card.
 
-**Slack.** An admin clicks **Connect Slack** and approves the app in the Slack workspace. The Slack step then shows a check, the **Connected** badge and "Connected to" the workspace name, and a **Reconnect Slack** button to connect again. Other members see the connection read-only. While Slack is not connected yet, they see "Only an admin can connect or reconnect Slack." See [Slack](/admin/slack) for the permissions and for private channels.
+**Slack.** An admin clicks **Connect Slack** and approves the app in the Slack workspace. The Slack card then shows the **Connected** badge and "Connected to" the workspace name, and a **Reconnect Slack** button to connect again. Other members see the connection read-only. While Slack is not connected yet, they see "Only an admin can connect or reconnect Slack." See [Slack](/admin/slack) for the permissions and for private channels.
 
-**Google Chat.** Add the Standcast app to the Google Chat space; it posts a link code. An admin pastes the code in the **Google Chat** step, or in the Google Chat card of the [web app](/admin/web-app), and clicks **Link space**. Then each person clicks **Link my account** under the team digest, or mentions the app in the space, to link their Google Chat user. See [Google Chat](/admin/google-chat).
+**Google Chat.** Add the Standcast app to the Google Chat space; it posts a link and a code. An admin opens the link, or pastes the code in the Google Chat card of the [web app](/admin/web-app), and clicks **Link space**. Then each person clicks **Link my account** under the team digest, or mentions the app in the space, to link their Google Chat user. See [Google Chat](/admin/google-chat).
 
-## 4. Create `standcast.yml`
+## 3. Create `standcast.yml`
 
-In the **standcast.yml file** step, click **Create standcast.yml from the template**. GitHub opens its editor on the default branch of your `.github-private` repository, or of `.github` when only that one exists, with the file already filled in. The template has one team on Slack and one on Google Chat, and uses your login as manager and member:
+In the **standcast.yml file** step, click **Create standcast.yml from the template**. GitHub opens its editor on the default branch of your `.github-private` repository, or of `.github` when only that one exists, with the file already filled in. The template has one team, in the chat you connected: Google Chat with the first linked space when Slack is not connected, otherwise Slack with `#daily`. The time zone is the one of your browser, and your login is the manager and member:
 
 ```text
 teams:
-  - name: Team Slack
+  - name: Team
     language: en
     timezone: America/Sao_Paulo
     remind_at: "09:00"
@@ -62,29 +72,19 @@ teams:
     chat:
       provider: slack
       channel: "#daily"
-  - name: Team Google Chat
-    language: en
-    timezone: America/Sao_Paulo
-    remind_at: "09:00"
-    digest_at: "10:00"
-    managers: [your-login]
-    members: [your-login]
-    chat:
-      provider: google-chat
-      channel: spaces/AAAAAAAAAAA
 ```
 
-Delete the team for the chat you do not use. Change the team name, time zone, times, people and channel, then commit. For Google Chat, the channel is the space name from the Google Chat card. The file must be at the **root** of the repository, on the default branch. If neither `.github-private` nor `.github` exists, the page shows **Create the .github-private repository** instead, which opens GitHub's new repository form with your organization as the owner, the name filled in and the visibility set to private. If the GitHub App only has access to selected repositories, the page also says so and shows **Choose repositories on GitHub**: after you create the repository, add it to the app there, or Standcast will not find it.
+Change the team name, time zone, times, people and channel, add a team for each other chat if you need one, then commit. For Google Chat, the channel is the space name from the Google Chat card. The file must be at the **root** of the repository, on the default branch. If neither `.github-private` nor `.github` exists, the page shows **Create the .github-private repository** instead, which opens GitHub's new repository form with your organization as the owner, the name filled in and the visibility set to private. If the GitHub App only has access to selected repositories, the page also says so and shows **Choose repositories on GitHub**: after you create the repository, add it to the app there, or Standcast will not find it.
 
-The template lists your login. For a larger team, prefer a GitHub team (`members: ["@org/team-slug"]`), so the file lists no logins, and leave out the top-level `members` map: people are linked by the verified email of their GitHub account when they run `standcast login`, and in Google Chat by a click or a mention in the team's space. `members.<login>` overrides are only for exceptions, and they are rejected in a public repository. See [Identity mapping](/admin/configuration#identity-mapping).
+The template lists your login. For a larger team, prefer a GitHub team (`members: ["@org/team-slug"]`), so the file lists no logins, and leave out the top-level `members` map: people are linked by the verified email of their GitHub account when they sign in (through `/daily` in Claude Code or with `standcast login`), and in Google Chat by a click or a mention in the team's space. `members.<login>` overrides are only for exceptions, and they are rejected in a public repository. See [Identity mapping](/admin/configuration#identity-mapping).
 
 Full reference: [standcast.yml](/admin/configuration).
 
-Standcast reloads the file on every push to the default branch of `.github-private` or `.github`, and when the repositories of the installation change. Reload the setup page to see the new state. Once the file exists, the step shows **Edit on GitHub**, which opens `standcast.yml` on GitHub, even while the file is invalid.
+Standcast reloads the file on every push to the default branch of `.github-private` or `.github`, and when the repositories of the installation change. Reload the setup page to see the new state. When the file is valid, the step shows **Done** and the next step comes up. Once the file exists, the step shows **Edit on GitHub**, which opens `standcast.yml` on GitHub, even while the file is invalid.
 
-## 5. Connect Linear (optional)
+## 4. Connect Linear (optional)
 
-Skip this step if your teams do not use Linear. An admin clicks **Connect Linear** in the Linear step of the setup page and approves the app in the Linear workspace. The step then shows `Connected to the <workspace> workspace.` and a **Reconnect Linear** button.
+This step is listed in **Get started** only when a team uses `tracker.provider: linear`. Skip it if your teams do not use Linear. An admin clicks **Connect Linear** in the Linear step of the setup page and approves the app in the Linear workspace. The step then shows `Connected to the <workspace> workspace.` and a **Reconnect Linear** button.
 
 - The connection is read-only (scope `read`) and the app acts as itself, not as the admin. There is one Linear workspace per installation. Tokens are encrypted and refreshed automatically.
 - Only an admin can connect or reconnect Linear. While Linear is not connected, or stopped working, other members see "Only an admin can connect or reconnect Linear."
@@ -93,6 +93,10 @@ Skip this step if your teams do not use Linear. An admin clicks **Connect Linear
 - The page warns "This team uses Linear, but Linear is not connected to this installation yet." when a team has `tracker.provider: linear` and Linear is not connected. For `tracker.provider: jira` it shows "The Jira integration is not available yet."
 
 Then set the tracker per team in `standcast.yml`. See [`tracker`](/admin/configuration#tracker) and [Identity mapping](/admin/configuration#identity-mapping). What Standcast reads is in [Privacy](/privacy#linear).
+
+## 5. Bring your team
+
+This step is not counted in the badge. It links to the [member guide](/members/getting-started) and has a **Copy link** button, so you can send the guide to everyone. For admins, **Open People and links** also appears and shows who is linked. See [Next steps](#next-steps) for what each member does.
 
 ## Configuration states
 

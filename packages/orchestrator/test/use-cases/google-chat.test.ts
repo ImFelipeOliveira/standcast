@@ -118,8 +118,8 @@ describe('handleGoogleChatEvent in a room', () => {
     const text = reply?.text ?? '';
     const code = CODE.exec(text)?.[1] ?? '';
     expect(code).toHaveLength(8);
-    expect(text).toContain('Settings → Google Chat');
-    expect(text).not.toContain('Configuração → Google Chat');
+    expect(text).toContain(`https://app.test/link/google-chat-space?code=${code}`);
+    expect(text).toContain('Link space');
     const row = (await db.select().from(googleChatSpaces)).find(
       (r) => r.spaceName === 'spaces/AAAA',
     );
@@ -132,19 +132,19 @@ describe('handleGoogleChatEvent in a room', () => {
   test('the code comes in the language of the team set on the space', async () => {
     const { deps } = await setup(googleConfig({ language: 'pt-BR' }));
     const text = (await handleGoogleChatEvent(deps, added()))?.text ?? '';
-    expect(text).toContain('Configuração → Google Chat');
-    expect(text).not.toContain('Settings → Google Chat');
+    expect(text).toContain('Vincular espaço');
+    expect(text).not.toContain('Link space');
   });
 
   test('the code is in English when no team or teams with different languages use the space', async () => {
     const { deps } = await setup(googleConfig({ language: 'pt-BR' }));
     const unknown = (await handleGoogleChatEvent(deps, added('spaces/ZZZZ')))?.text ?? '';
-    expect(unknown).toContain('Settings → Google Chat');
-    expect(unknown).not.toContain('Configuração → Google Chat');
+    expect(unknown).toContain('Link space');
+    expect(unknown).not.toContain('Vincular espaço');
     await seedOrg(googleConfig({ language: 'en' }), { id: OTHER, accountLogin: 'beta' });
     const mixed = (await handleGoogleChatEvent(deps, added()))?.text ?? '';
-    expect(mixed).toContain('Settings → Google Chat');
-    expect(mixed).not.toContain('Configuração → Google Chat');
+    expect(mixed).toContain('Link space');
+    expect(mixed).not.toContain('Vincular espaço');
   });
 
   test('a new add replaces the previous code', async () => {
@@ -169,13 +169,70 @@ describe('handleGoogleChatEvent in a room', () => {
     expect(
       await handleGoogleChatEvent(deps, { type: 'CARD_CLICKED', space: { name: 'spaces/AAAA' } }),
     ).toBeNull();
-    expect(
-      await handleGoogleChatEvent(deps, {
-        type: 'MESSAGE',
-        space: { name: 'spaces/AAAA', type: 'ROOM' },
-      }),
-    ).toBeNull();
     expect(await db.select().from(googleChatSpaces)).toHaveLength(0);
+  });
+
+  const mention = (name = 'spaces/AAAA'): GoogleChatEvent => ({
+    type: 'MESSAGE',
+    space: { name, type: 'ROOM', spaceType: 'SPACE', displayName: 'Alpha room' },
+    user: { name: 'users/123', email: 'alice@acme.com' },
+  });
+
+  test('a mention in a space not linked yet posts a public code with the setup link', async () => {
+    const { deps } = await setup();
+    const reply = await handleGoogleChatEvent(deps, mention());
+    expect(reply?.privateTo).toBeUndefined();
+    expect(reply?.text).toContain('/link/google-chat-space?code=');
+    expect(CODE.exec(reply?.text ?? '')?.[1]).toHaveLength(8);
+  });
+
+  test('a second mention replaces the first code', async () => {
+    const { deps, isMember, member } = await setup();
+    const first = CODE.exec((await handleGoogleChatEvent(deps, mention()))?.text ?? '')?.[1];
+    const second = CODE.exec((await handleGoogleChatEvent(deps, mention()))?.text ?? '')?.[1];
+    expect(
+      await codeOf(
+        linkGoogleChatSpace(deps, isMember, member, { installationId: INST, code: first ?? '' }),
+      ),
+    ).toBe('invalid_code');
+    const linked = await linkGoogleChatSpace(deps, isMember, member, {
+      installationId: INST,
+      code: second ?? '',
+    });
+    expect(linked.space).toBe('spaces/AAAA');
+  });
+
+  test('a message without a valid user in an unlinked space answers nothing and keeps the code', async () => {
+    const { deps, isMember, member } = await setup();
+    const code = await issueCode(deps);
+    const { user: _user, ...anonymous } = mention();
+    expect(await handleGoogleChatEvent(deps, anonymous)).toBeNull();
+    expect(
+      await handleGoogleChatEvent(deps, { ...anonymous, user: { name: 'bots/1' } }),
+    ).toBeNull();
+    const linked = await linkGoogleChatSpace(deps, isMember, member, {
+      installationId: INST,
+      code,
+    });
+    expect(linked.space).toBe('spaces/AAAA');
+  });
+
+  test('a mention in a linked space does not issue a code', async () => {
+    const { deps } = await setup();
+    await bindElsewhere('spaces/AAAA', INST);
+    const reply = await handleGoogleChatEvent(deps, mention());
+    expect(reply).toEqual({ text: "You're linked, @Alice.", privateTo: 'users/123' });
+  });
+
+  test('without an app url the code message has no link', async () => {
+    const { deps } = await setup();
+    deps.env.appUrl = '';
+    for (const event of [added(), mention('spaces/BBBB')]) {
+      const text = (await handleGoogleChatEvent(deps, event))?.text ?? '';
+      expect(CODE.exec(text)?.[1]).toHaveLength(8);
+      expect(text).not.toContain('http');
+      expect(text).not.toContain('undefined');
+    }
   });
 
   test('removed from space deletes the binding', async () => {
@@ -525,18 +582,70 @@ describe('unlinkGoogleChatSpace', () => {
 });
 
 describe('handleGoogleChatEvent in a direct message', () => {
-  test('a direct message links nobody and points to the team space', async () => {
+  test('a direct message from an unlinked user says reminders arrive there once linked', async () => {
     const { deps } = await setup();
     await bindElsewhere('spaces/AAAA', INST);
     const reply = await handleGoogleChatEvent(deps, dm('alice@acme.com'));
-    expect(reply).toEqual({ text: t('en', 'googleChat.useSpace') });
+    expect(reply).toEqual({ text: t('en', 'googleChat.dmNotLinked') });
+    expect(reply?.text).toContain('reach you here');
     const onAdd = await handleGoogleChatEvent(deps, {
       ...dm('alice@acme.com'),
       type: 'ADDED_TO_SPACE',
     });
-    expect(onAdd).toEqual({ text: t('en', 'googleChat.useSpace') });
+    expect(onAdd).toEqual({ text: t('en', 'googleChat.dmNotLinked') });
     expect(await db.select().from(memberIdentities)).toEqual([]);
     expect(await db.select().from(googleChatSignInTokens)).toEqual([]);
+  });
+
+  test('a linked user sees their login, on a message and on added to space', async () => {
+    const { deps } = await setup();
+    const alice = await seedMember('alice', 1);
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    const text = t('en', 'googleChat.dmLinked', { logins: '@alice' });
+    expect(await handleGoogleChatEvent(deps, dm('alice@acme.com'))).toEqual({ text });
+    expect(text).toContain('@alice');
+    expect(text).toContain('reach you here');
+    expect(
+      await handleGoogleChatEvent(deps, { ...dm('alice@acme.com'), type: 'ADDED_TO_SPACE' }),
+    ).toEqual({ text });
+  });
+
+  test('a user linked in two installations gets both logins and never another person', async () => {
+    const { deps } = await setup(googleConfig({ language: 'pt-BR' }));
+    await seedOrg(googleConfig(), { id: OTHER, accountLogin: 'beta' });
+    const alice = await seedMember('alice', 1);
+    const alice2 = await seedMember('alice2', 2);
+    const bob = await seedMember('bob', 3);
+    await setIdentity(db, OTHER, alice2.id, 'google-chat', 'users/123');
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    await setIdentity(db, INST, bob.id, 'google-chat', 'users/999');
+    const reply = await handleGoogleChatEvent(deps, dm(undefined));
+    expect(reply).toEqual({
+      text: t('pt-BR', 'googleChat.dmLinked', { logins: '@alice, @alice2' }),
+    });
+    expect(reply?.text).not.toContain('bob');
+  });
+
+  test('the same member linked in two installations is listed once', async () => {
+    const { deps } = await setup();
+    await seedOrg(googleConfig(), { id: OTHER, accountLogin: 'beta' });
+    const alice = await seedMember('alice', 1);
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    await setIdentity(db, OTHER, alice.id, 'google-chat', 'users/123');
+    const reply = await handleGoogleChatEvent(deps, dm(undefined));
+    expect(reply).toEqual({ text: t('en', 'googleChat.dmLinked', { logins: '@alice' }) });
+    expect(reply?.text.split('@alice')).toHaveLength(2);
+  });
+
+  test('a linked user whose first installation has no operational config gets english', async () => {
+    const { deps } = await setup();
+    await seedOrg(null);
+    await seedOrg(googleConfig({ language: 'pt-BR' }), { id: OTHER, accountLogin: 'beta' });
+    const alice = await seedMember('alice', 1);
+    await setIdentity(db, INST, alice.id, 'google-chat', 'users/123');
+    await setIdentity(db, OTHER, alice.id, 'google-chat', 'users/123');
+    const reply = await handleGoogleChatEvent(deps, dm(undefined));
+    expect(reply).toEqual({ text: t('en', 'googleChat.dmLinked', { logins: '@alice' }) });
   });
 });
 
@@ -631,7 +740,7 @@ describe('handleGoogleChatEvent link from a space', () => {
     const reply = await handleGoogleChatEvent(deps, click('stranger@other.com'));
     expect(reply?.privateTo).toBe('users/123');
     const lines = reply?.text.split('\n') ?? [];
-    expect(lines[0]).toBe(t('en', 'googleChat.notFound'));
+    expect(lines[0]).toBe(t('en', 'googleChat.notFoundEmail', { email: 'stranger@other.com' }));
     expect(lines[1]).toBe(`${t('en', 'googleChat.signInLink')}:`);
     expect(lines[2]).toMatch(/^https:\/\/app\.test\/link\/google-chat\?token=[A-Za-z0-9_-]{43}$/);
     expect(lines[3]).toBe(t('en', 'googleChat.mapHint', { userId: 'users/123' }));
@@ -660,7 +769,7 @@ describe('handleGoogleChatEvent link from a space', () => {
     const reply = await handleGoogleChatEvent(deps, click('alice@personal.com'));
     expect(reply?.text).toContain('O seu id no Google Chat é users/123');
     expect(reply?.text).toContain(t('pt-BR', 'googleChat.signInLink'));
-    expect(reply?.text).not.toContain('No Standcast account in this organization uses this email');
+    expect(reply?.text).not.toContain('No Standcast account in this organization uses the email');
   });
 
   test('a click in a space not linked to an organization gets notConnected and no token', async () => {
@@ -708,7 +817,9 @@ describe('handleGoogleChatEvent link from a space', () => {
     });
     await bindElsewhere('spaces/AAAA', INST);
     const reply = await handleGoogleChatEvent(deps, click('alice@acme.com'));
-    expect(reply?.text).toContain('No Standcast account in this organization uses this email');
+    expect(reply?.text).toContain(
+      'No Standcast account in this organization uses the email alice@acme.com',
+    );
     expect((await getIdentities(db, INST, 'google-chat')).size).toBe(0);
   });
 
@@ -725,7 +836,9 @@ describe('handleGoogleChatEvent link from a space', () => {
       .set({ verifiedEmailsSyncedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) });
     await bindElsewhere('spaces/AAAA', INST);
     const reply = await handleGoogleChatEvent(deps, click('alice@acme.com'));
-    expect(reply?.text).toContain('No Standcast account in this organization uses this email');
+    expect(reply?.text).toContain(
+      'No Standcast account in this organization uses the email alice@acme.com',
+    );
     expect((await getIdentities(db, INST, 'google-chat')).size).toBe(0);
   });
 

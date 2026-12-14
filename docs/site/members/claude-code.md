@@ -1,18 +1,25 @@
 # Claude Code skill
 
-The Standcast plugin for Claude Code adds the `/daily` skill and registers the Standcast MCP server for you.
+The Standcast plugin for Claude Code adds the `/daily` skill and registers the Standcast MCP server for you. It signs you in from the conversation and tells you what is missing from your account.
 
 ## Install
 
-1. [Install the CLI and sign in](/members/getting-started). The plugin uses the `standcast` binary on your `PATH`; it does not install it.
-2. In Claude Code, add the marketplace and install the plugin:
+You need [Node.js](https://nodejs.org) 18 or later. You do not install the CLI first.
+
+In Claude Code, add the marketplace and install the plugin:
 
 ```text
 /plugin marketplace add ImFelipeOliveira/standcast
 /plugin install standcast@standcast
 ```
 
-3. Restart Claude Code so that it loads the skill and the MCP server.
+Nothing else to install and no restart. The plugin starts the MCP server with a `standcast` already installed on your machine if its version is at least the plugin's, and otherwise runs `npx -y standcast@<plugin version> mcp` from your home directory. The first run downloads the CLI and can take a moment. If the download is blocked (for example by a proxy) or Node.js is missing, the MCP server cannot start and `/daily` falls back to the CLI. See [Without Node.js or in other MCP clients](/members/getting-started#without-nodejs-or-in-other-mcp-clients).
+
+## Sign in and links
+
+The first time, if you are not signed in yet or your account had no organization with Standcast, `/daily` shows a GitHub link and a code, and your browser opens. Authorize Standcast; `/daily` waits for you and goes on. The credentials are saved in the same place as `standcast login`.
+
+`/daily` then lists the links your account is missing (Slack, Google Chat, Linear), one line each with what to do. It never blocks the daily. See [Write your first daily](/members/getting-started#_2-run-daily).
 
 ## Use
 
@@ -26,8 +33,9 @@ Type `/daily`, or ask for it in your words: "my daily", "standup", "what did I d
 6. Recommends up to 5 focus items, each with a short reason, and asks what you will focus on today. Pick by number, say "ok" for the recommendation, or write your own words.
 7. Asks whether anything blocks you, in your language.
 8. Asks whether you need support from anyone, without being blocked: a review, a decision, a pairing session. "No" leaves the section empty.
-9. Shows the final daily and asks for your explicit confirmation.
-10. Sends it, and tells you if it was sent after the digest.
+9. If you have blockers or support requests, shows the people you can mention, from the members and managers of every team configured in your organization, numbered as `Name (login)`, those who share a team with you first, at most 30 lines. For each blocker and support request it asks who should resolve it: numbers, logins or "nobody". Standcast mentions them in the team's post (Slack and Google Chat mention them natively; someone with no linked chat account appears as `@login`) and sends the blocker in a direct message to those with a linked chat account, or to the managers when none of them has one. Support requests get a mention but no direct message. Changing the people after sending does not edit the post or send the blocker again: tell the new person yourself. "Nobody" adds no mention, and a blocker still goes to the reviewers, owners or managers Standcast finds. The skill never adds a mention you did not pick, and if the list is unavailable it says so and goes on without mentions.
+10. Shows the final daily, with the people you picked next to each item, and asks for your explicit confirmation.
+11. Sends it, and tells you if it was sent after the digest.
 
 If GitHub or Linear does not answer, you still get your draft. The skill says in one line which source was unavailable and goes on with the rest. Only cards assigned to you count.
 
@@ -74,6 +82,14 @@ Claude:  Anything blocking you?
 You:     Waiting for the staging database.
 Claude:  Do you need support from anyone, without being blocked?
 You:     A review on the migration PR before Friday.
+Claude:  Who should resolve these?
+         1. Bob Silva (bob)
+         2. Carol Lima (carol)
+         3. dave
+         Blocker "waiting for the staging database":
+You:     3.
+Claude:  And "a review on the migration PR before Friday"?
+You:     1 and 2.
 Claude:  Final daily for acme, 2026-10-28:
          Yesterday
          - Added rate limiting to the public API and merged it (acme/api#42)
@@ -82,9 +98,9 @@ Claude:  Final daily for acme, 2026-10-28:
          - Review "Add audit log" (acme/api#51)
          - Write the integrator guides (ENG-44)
          Blockers
-         - waiting for the staging database
+         - waiting for the staging database → @dave
          Support requests
-         - A review on the migration PR before Friday
+         - A review on the migration PR before Friday → @bob, @carol
          Send it?
 You:     Yes.
 Claude:  Sent for 2026-10-28. It is posted to the backend channel.
@@ -94,8 +110,8 @@ Claude:  Sent for 2026-10-28. It is posted to the backend channel.
 
 | Situation | What the skill does |
 | --- | --- |
-| `standcast` is not installed | Explains how to install the CLI, then stops. |
-| Not signed in, or the session expired | Asks you to run `standcast login`, then stops. |
+| The MCP server cannot start (no Node.js, or the `npx` download is blocked) | Uses the `standcast` CLI. If it is not installed, explains how to install it, then stops. |
+| Not signed in, or the session expired | Shows a GitHub link and a code, waits for you to authorize and goes on. With the CLI, asks you to run `standcast login`, then stops. |
 | More than one organization | Asks which one and retries with it. |
 | A suggestion was already decided | Tells you and moves on. |
 | The daily is invalid | Shows the issues, fixes them with you without changing their meaning, and asks for a new confirmation. |

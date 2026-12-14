@@ -5,6 +5,7 @@ import { hashSessionToken, verifyState } from '../../state-token';
 import { DomainError } from '../access/errors';
 import type { MembershipCheck } from '../access/org-context';
 import { requireAdmin } from '../access/require-admin';
+import { enqueueLinkChatIdentities } from './link-chat-identities-job';
 
 export async function completeSlackConnect(
   deps: Deps,
@@ -49,5 +50,6 @@ export async function completeSlackConnect(
     deps.encryptionKey,
     teamName,
   );
+  await enqueueLinkChatIdentities(deps, installation.id);
   return { installationId: installation.id };
 }

@@ -36,6 +36,18 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced;
 }
 
+export type LinkedSpace = { name: string; displayName: string };
+
+export function spaceChoice(channel: string, spaces: LinkedSpace[], manual = false): string {
+  return !manual && spaces.some((space) => space.name === channel) ? channel : 'other';
+}
+
+export function channelPreset(provider: string, spaces: LinkedSpace[]): string {
+  return provider === 'google-chat'
+    ? (spaces.length === 1 && spaces[0]?.name) || 'spaces/'
+    : '#daily';
+}
+
 const splitList = (value: string) =>
   value
     .split(/[,\s]+/)
@@ -156,15 +168,19 @@ function notesFor(team: TeamDraft, alertTag: string): Note[] {
 function TeamForm({
   team,
   index,
+  spaces,
   onChange,
 }: {
   team: TeamDraft;
   index: number;
+  spaces: LinkedSpace[];
   onChange: (team: TeamDraft) => void;
 }) {
   const t = useT();
   const id = (name: string) => `team-${index}-${name}`;
   const set = (patch: Partial<TeamDraft>) => onChange({ ...team, ...patch });
+  const [manualSpace, setManualSpace] = useState(false);
+  const choice = spaceChoice(team.chat.channel, spaces, manualSpace);
   return (
     <div className="flex flex-col">
       <div className="grid grid-cols-1 gap-3 p-4 desk:grid-cols-2">
@@ -224,15 +240,16 @@ function TeamForm({
             { value: 'google-chat', label: 'Google Chat' },
             { value: 'teams' as never, label: t('editor.teamsSoon'), disabled: true },
           ]}
-          onChange={(provider) =>
+          onChange={(provider) => {
+            setManualSpace(false);
             set({
               chat: {
                 ...team.chat,
                 provider,
-                channel: provider === 'google-chat' ? 'spaces/' : '#daily',
+                channel: channelPreset(provider, spaces),
               },
-            })
-          }
+            });
+          }}
         />
         <Field
           id={id('channel')}
@@ -241,12 +258,50 @@ function TeamForm({
             team.chat.provider === 'google-chat' ? t('editor.spaceHint') : t('editor.channelHint')
           }
         >
-          <input
-            id={id('channel')}
-            className={cn(field, 'font-mono')}
-            value={team.chat.channel}
-            onChange={(e) => set({ chat: { ...team.chat, channel: e.target.value } })}
-          />
+          {team.chat.provider === 'google-chat' && spaces.length > 0 ? (
+            <>
+              <select
+                id={id('channel')}
+                className={field}
+                value={choice}
+                onChange={(e) => {
+                  const other = e.target.value === 'other';
+                  setManualSpace(other);
+                  set({
+                    chat: {
+                      ...team.chat,
+                      channel: other ? 'spaces/' : e.target.value,
+                    },
+                  });
+                }}
+              >
+                {spaces.map((space) => (
+                  <option key={space.name} value={space.name}>
+                    {`${space.displayName} (${space.name})`}
+                  </option>
+                ))}
+                <option value="other">{t('editor.spaceOther')}</option>
+              </select>
+              {choice === 'other' ? (
+                <input
+                  aria-label={t('editor.space')}
+                  className={cn(field, 'font-mono')}
+                  value={team.chat.channel}
+                  onChange={(e) => {
+                    setManualSpace(true);
+                    set({ chat: { ...team.chat, channel: e.target.value } });
+                  }}
+                />
+              ) : null}
+            </>
+          ) : (
+            <input
+              id={id('channel')}
+              className={cn(field, 'font-mono')}
+              value={team.chat.channel}
+              onChange={(e) => set({ chat: { ...team.chat, channel: e.target.value } })}
+            />
+          )}
         </Field>
       </div>
       <div className="flex flex-col gap-3 border-border border-t p-4">
@@ -371,10 +426,12 @@ export function ValidationStatus({
 function Editor({
   installationId,
   initial,
+  spaces,
   editUrl,
 }: {
   installationId: number;
   initial: ConfigDraft;
+  spaces: LinkedSpace[];
   editUrl: string | null;
 }) {
   const t = useT();
@@ -439,7 +496,13 @@ function Editor({
         </div>
         {team ? (
           <Card className="gap-0 p-0">
-            <TeamForm key={ids[selected]} team={team} index={selected} onChange={setTeam} />
+            <TeamForm
+              key={ids[selected]}
+              team={team}
+              index={selected}
+              spaces={spaces}
+              onChange={setTeam}
+            />
             {draft.teams.length > 1 ? (
               <div className="border-border border-t p-3">
                 <Button
@@ -540,9 +603,11 @@ function Editor({
 
 export function ConfigEditor({
   installationId,
+  spaces,
   editUrl,
 }: {
   installationId: number;
+  spaces: LinkedSpace[];
   editUrl: string | null;
 }) {
   const t = useT();
@@ -559,6 +624,7 @@ export function ConfigEditor({
       key={installationId}
       installationId={installationId}
       initial={initial}
+      spaces={spaces}
       editUrl={editUrl}
     />
   );

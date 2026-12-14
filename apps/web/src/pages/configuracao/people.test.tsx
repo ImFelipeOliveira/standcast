@@ -51,7 +51,7 @@ describe('people and links', () => {
   test('summarizes missing chat links per provider with what to do', () => {
     const html = render();
     expect(html).toContain('2 pessoas sem vínculo com o Google Chat');
-    expect(html).toContain('mensagem direta para o app Standcast');
+    expect(html).toContain('menciona o app do Standcast no espaço do time');
     expect(html).toContain('google_chat');
   });
 
@@ -63,10 +63,10 @@ describe('people and links', () => {
     expect(html).toContain('conectada');
   });
 
-  test('the Google Chat option only names ways to link that exist today', () => {
+  test('the Google Chat option names the click, the mention and the direct message for reminders', () => {
     const html = render();
-    expect(html).not.toContain('Vincular minha conta');
-    expect(html).toContain('Depois de entrar no Standcast');
+    expect(html).toContain('Vincular minha conta');
+    expect(html).toContain('mensagem direta');
   });
 
   test('a person without an active CLI session is not said to have never signed in', () => {

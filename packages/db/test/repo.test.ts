@@ -9,6 +9,7 @@ import {
   deleteInstallation,
   deleteMemberSessions,
   failDelivery,
+  findGoogleChatIdentities,
   findMembersByEmail,
   getConnection,
   getConnectionInfo,
@@ -473,6 +474,24 @@ describe('identity by login', () => {
     expect(await getIdentityByLogin(db, 200, 'linear', 'ana')).toBe('lin-b');
     expect(await getIdentityByLogin(db, 201, 'linear', 'ana')).toBeNull();
     expect(await getIdentityByLogin(db, INST, 'slack', 'ana')).toBeNull();
+  });
+});
+
+describe('google chat identities', () => {
+  test('lists only the given chat user, ordered by installation then login', async () => {
+    const ana = await seed();
+    const bob = await upsertMember(db, { githubUserId: 77, login: 'bob', email: 'bob@acme.com' });
+    await upsertInstallation(db, { id: 200, accountLogin: 'other', accountType: 'User' });
+    await setIdentity(db, 200, ana.id, 'google-chat', 'users/1');
+    await setIdentity(db, INST, bob.id, 'google-chat', 'users/1');
+    await setIdentity(db, INST, ana.id, 'slack', 'users/1');
+    const carl = await upsertMember(db, { githubUserId: 78, login: 'carl', email: 'c@acme.com' });
+    await setIdentity(db, INST, carl.id, 'google-chat', 'users/2');
+    expect(await findGoogleChatIdentities(db, 'users/1')).toEqual([
+      { installationId: INST, login: 'bob' },
+      { installationId: 200, login: 'Ana' },
+    ]);
+    expect(await findGoogleChatIdentities(db, 'users/3')).toEqual([]);
   });
 });
 

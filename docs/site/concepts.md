@@ -67,11 +67,11 @@ A blocker Standcast notices for you: your pull request with no review for `pr_re
 
 ## Blocker routing
 
-Sending each new blocker once to whoever can help: the reviewers of the linked pull request, then its CODEOWNERS, then the team managers. For a Linear card: the assignees of the cards that block it, then its assignee, then its creator, then the managers.
+Sending each new blocker once to the people picked for it or, without a pick, to whoever can help: the reviewers of the linked pull request, then its CODEOWNERS, then the team managers. For a Linear card: the assignees of the cards that block it, then its assignee, then its creator, then the managers.
 
 ## Linear connection
 
-One connection per installation, made by an admin on the setup page. It lets Standcast read cards of one Linear workspace, read-only. See [Install](/admin/install#_5-connect-linear-optional).
+One connection per installation, made by an admin on the setup page. It lets Standcast read cards of one Linear workspace, read-only. See [Install](/admin/install#_4-connect-linear-optional).
 
 ## Delivery
 

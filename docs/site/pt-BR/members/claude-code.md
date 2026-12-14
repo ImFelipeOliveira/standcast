@@ -1,18 +1,25 @@
 # Skill do Claude Code
 
-O plugin do Standcast para o Claude Code adiciona a skill `/daily` e registra o servidor MCP do Standcast para você.
+O plugin do Standcast para o Claude Code adiciona a skill `/daily` e registra o servidor MCP do Standcast para você. Ela faz você entrar pela própria conversa e avisa o que falta na sua conta.
 
 ## Instalar
 
-1. [Instale a CLI e entre](/pt-BR/members/getting-started). O plugin usa o binário `standcast` do seu `PATH`; ele não o instala.
-2. No Claude Code, adicione o marketplace e instale o plugin:
+Você precisa do [Node.js](https://nodejs.org) 18 ou mais novo. Não precisa instalar a CLI antes.
+
+No Claude Code, adicione o marketplace e instale o plugin:
 
 ```text
 /plugin marketplace add ImFelipeOliveira/standcast
 /plugin install standcast@standcast
 ```
 
-3. Reinicie o Claude Code para ele carregar a skill e o servidor MCP.
+Não há mais nada para instalar nem para reiniciar. O plugin inicia o servidor MCP com uma `standcast` já instalada na sua máquina, se a versão for pelo menos a do plugin, e senão roda `npx -y standcast@<versão do plugin> mcp` a partir da sua pasta pessoal. Na primeira vez o download da CLI pode levar um instante. Se o download estiver bloqueado (por exemplo por um proxy) ou o Node.js não estiver instalado, o servidor MCP não inicia e a `/daily` usa a CLI. Veja [Sem Node.js ou em outros clientes MCP](/pt-BR/members/getting-started#sem-nodejs-ou-em-outros-clientes-mcp).
+
+## Entrar e vínculos
+
+Na primeira vez, se você ainda não entrou ou a sua conta não tinha organização com o Standcast, a `/daily` mostra um link do GitHub e um código, e o navegador abre. Autorize o Standcast; a `/daily` espera você e segue. As credenciais ficam no mesmo lugar do `standcast login`.
+
+Depois a `/daily` lista os vínculos que faltam na sua conta (Slack, Google Chat, Linear), uma linha para cada, com o que fazer. Isso nunca trava a daily. Veja [Escreva sua primeira daily](/pt-BR/members/getting-started#_2-rode-daily).
 
 ## Usar
 
@@ -26,8 +33,9 @@ Digite `/daily`, ou peça do seu jeito: "minha daily", "standup", "o que eu fiz 
 6. Recomenda até 5 itens de foco, cada um com um motivo curto, e pergunta em que você vai focar hoje. Escolha pelo número, diga "ok" para aceitar a recomendação, ou escreva com as suas palavras.
 7. Pergunta se algo está travando você, no seu idioma.
 8. Pergunta se você precisa de apoio de alguém, sem estar travado: um review, uma decisão, um pareamento. "Não" deixa a seção vazia.
-9. Mostra a daily final e pede a sua confirmação explícita.
-10. Envia e avisa se ela foi enviada depois do consolidado.
+9. Se você tem impedimentos ou pedidos de apoio, mostra as pessoas que você pode mencionar, entre membros e gestores dos times da organização, numeradas como `Nome (login)`, com quem divide time com você primeiro, em até 30 linhas. Para cada impedimento e pedido de apoio, pergunta quem deve resolver: números, logins ou "ninguém". O Standcast menciona essas pessoas na publicação do time (no Slack e no Google Chat a menção é nativa; quem não tem conta de chat vinculada aparece como `@login`) e envia o impedimento em mensagem direta a quem tem conta de chat vinculada, ou aos gestores quando nenhuma delas tem. Pedidos de apoio recebem a menção, mas não a mensagem direta. Trocar as pessoas depois de enviar não edita a publicação nem envia o impedimento de novo: avise a nova pessoa você mesmo. "Ninguém" não adiciona menção, e o impedimento continua indo para os revisores, responsáveis ou gestores que o Standcast encontrar. A skill nunca adiciona uma menção que você não escolheu, e, se a lista estiver indisponível, avisa e segue sem menções.
+10. Mostra a daily final, com as pessoas escolhidas ao lado de cada item, e pede a sua confirmação explícita.
+11. Envia e avisa se ela foi enviada depois do consolidado.
 
 Se o GitHub ou o Linear não responder, você ainda recebe o rascunho. A skill diz em uma linha qual fonte ficou indisponível e segue com o resto. Só contam os cards atribuídos a você.
 
@@ -74,6 +82,14 @@ Claude:  Algo está travando você?
 Você:    Esperando o banco de staging.
 Claude:  Precisa de apoio de alguém, sem estar travado?
 Você:    Um review no PR da migração antes de sexta.
+Claude:  Quem deve resolver cada um?
+         1. Bob Silva (bob)
+         2. Carol Lima (carol)
+         3. dave
+         Impedimento "esperando o banco de staging":
+Você:    3.
+Claude:  E "um review no PR da migração antes de sexta"?
+Você:    1 e 2.
 Claude:  Daily final da acme, 2026-10-28:
          Ontem
          - Adicionou rate limiting na API pública e mergeou (acme/api#42)
@@ -82,9 +98,9 @@ Claude:  Daily final da acme, 2026-10-28:
          - Revisar "Add audit log" (acme/api#51)
          - Escrever os guias para integradores (ENG-44)
          Impedimentos
-         - esperando o banco de staging
+         - esperando o banco de staging → @dave
          Pedidos de apoio
-         - Um review no PR da migração antes de sexta
+         - Um review no PR da migração antes de sexta → @bob, @carol
          Posso enviar?
 Você:    Pode.
 Claude:  Enviada para 2026-10-28. Ela é publicada no canal do backend.
@@ -94,8 +110,8 @@ Claude:  Enviada para 2026-10-28. Ela é publicada no canal do backend.
 
 | Situação | O que a skill faz |
 | --- | --- |
-| O `standcast` não está instalado | Explica como instalar a CLI e para. |
-| Você não entrou, ou a sessão expirou | Pede para você rodar `standcast login` e para. |
+| O servidor MCP não inicia (sem Node.js, ou o download pelo `npx` está bloqueado) | Usa a CLI `standcast`. Se ela não estiver instalada, explica como instalar e para. |
+| Você não entrou, ou a sessão expirou | Mostra um link do GitHub e um código, espera você autorizar e segue. Com a CLI, pede para você rodar `standcast login` e para. |
 | Mais de uma organização | Pergunta qual e tenta de novo com ela. |
 | Uma sugestão já foi decidida | Avisa você e segue em frente. |
 | A daily é inválida | Mostra os problemas, corrige com você sem mudar o sentido e pede uma nova confirmação. |

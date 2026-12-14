@@ -11,6 +11,7 @@ import {
 } from '@standcast/db';
 import { db, useCleanDb } from '../../db/test/setup';
 import {
+  blockerRouteId,
   createMembershipCheck,
   type Envelope,
   emitEvent,
@@ -114,6 +115,32 @@ describe('normalizeRefUrl', () => {
     };
     expect(normalizeRefUrl(a.ref.url)).toBe(normalizeRefUrl(b.ref.url));
     expect(newRoutedBlockers([a], [b])).toEqual([]);
+  });
+
+  test('www hosts of github and linear match the bare host', () => {
+    expect(normalizeRefUrl('https://www.github.com/Acme/API/pull/12')).toBe(
+      normalizeRefUrl('https://github.com/acme/api/pull/12'),
+    );
+    expect(normalizeRefUrl('https://www.linear.app/acme/issue/ENG-9/Flaky')).toBe(
+      normalizeRefUrl('https://linear.app/acme/issue/eng-9/flaky'),
+    );
+    const a = {
+      text: 'a',
+      ref: { kind: 'pull_request' as const, url: 'https://www.github.com/Acme/API/pull/12' },
+    };
+    const b = {
+      text: 'b',
+      ref: { kind: 'pull_request' as const, url: 'https://github.com/acme/api/pull/12' },
+    };
+    expect(blockerRouteId(a)).toBe(blockerRouteId(b));
+    expect(newRoutedBlockers([a], [b])).toEqual([]);
+  });
+
+  test('www is kept on other hosts', () => {
+    expect(normalizeRefUrl('https://www.example.com/Foo')).toBe('https://www.example.com/Foo');
+    expect(normalizeRefUrl('https://www.example.com/Foo')).not.toBe(
+      normalizeRefUrl('https://example.com/Foo'),
+    );
   });
 
   test('other hosts keep the query so distinct issues stay distinct', () => {

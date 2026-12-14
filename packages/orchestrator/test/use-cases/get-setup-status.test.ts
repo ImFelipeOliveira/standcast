@@ -420,8 +420,22 @@ describe('getSetupStatus teams and config file', () => {
       ),
     );
     expect(status.teams).toEqual([
-      { name: 'Alpha', channel: '#alpha', remindAt: '09:00', digestAt: '10:00', tracker: 'linear' },
-      { name: 'Beta', channel: '#beta', remindAt: '08:30', digestAt: '11:00', tracker: null },
+      {
+        name: 'Alpha',
+        channel: '#alpha',
+        chat: 'slack',
+        remindAt: '09:00',
+        digestAt: '10:00',
+        tracker: 'linear',
+      },
+      {
+        name: 'Beta',
+        channel: '#beta',
+        chat: 'slack',
+        remindAt: '08:30',
+        digestAt: '11:00',
+        tracker: null,
+      },
     ]);
   });
 

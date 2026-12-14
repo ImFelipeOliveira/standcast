@@ -13,7 +13,7 @@ No LLM processes your data on the Standcast servers. The draft is built with pla
 Standcast uses the permissions of its GitHub App: Metadata (read), Contents (read), Pull requests (read), Checks (write), Commit statuses (read), Members (read) and the account permission Email addresses (read). With them it reads:
 
 - `standcast.yml` from the `.github-private` repository of the installation owner or, when that one has no file, from the `.github` repository, and whether that repository is private;
-- the members of the GitHub teams you reference in `standcast.yml` (`@org/team`);
+- the members of the GitHub teams you reference in `standcast.yml` (`@org/team`), and the GitHub profile name of those members and of the managers, to offer them in the list of people a daily can mention;
 - organization membership and role, to check who belongs to the organization and who is an admin;
 - for the person asking for a draft: titles, links, repositories and dates of the pull requests they opened, merged and reviewed, and of the commits they authored, in the organization;
 - for the person asking for a draft, to plan against done and list what is pending: the pull requests they opened and the ones where their review is requested directly, with title, link, repository, draft state, review decision and the state of the checks on the head commit; and, for the pull requests in the "today" items of their previous daily, the dates of the commits they authored, their reviews and whether it was merged or closed;
@@ -93,7 +93,7 @@ Standcast does not connect to Jira, ClickUp, Asana, GitHub Projects, Microsoft T
 | Linear connection | Workspace id, name and URL key, and the access and refresh tokens | Tokens encrypted with AES-256-GCM |
 | Linear identity | The Linear user id of each person, per installation. The email is never stored | |
 | Sessions | A SHA-256 hash of each CLI and web session token, its kind and when it was created and last used | Only the hash; the token itself is never stored |
-| Dailies | Date, first and latest submission time, the yesterday, today, blocker and support request items with their links, and whether the person (`human`) or the agent (`agent`) confirmed it | |
+| Dailies | Date, first and latest submission time, the yesterday, today, blocker and support request items with their links, and the GitHub logins picked to resolve each blocker or support request (mentions), and whether the person (`human`) or the agent (`agent`) confirmed it | |
 | Blocker states | For each blocker someone listed: its text and link, the first and last day it was seen, and when it was resolved and who resolved it. Kept until the app is uninstalled | |
 | Away periods | For each period: the organization, the person's GitHub login, the first and last day, who marked it and when, and who cancelled it and when | Visible to the person, the managers of their teams and organization admins. Teammates see only that the person is away today, on Today in the web app |
 | Digest missing list | For each digest, the people who had not sent their daily when it was posted, without those who were away | |
@@ -132,6 +132,7 @@ When someone asks for beta access on the Standcast landing page, the form collec
 
 | Who | Sees |
 | --- | --- |
+| Any member of the organization | The login, name and teams of the members and managers of the teams configured in `standcast.yml`, through `standcast people` and `standcast_list_people`, to pick who resolves a blocker or support request |
 | You | Your draft, your planned against done, your pending work, your suggested blockers, your own dailies and your own away periods, through your agent |
 | Members of the team's Slack channel or Google Chat space | Each daily as its own message and the digest; with `chat.post_each_daily: false`, the digest with every daily and the late dailies in its thread |
 | Team managers | The team's digests, dailies and confirmed blockers for the last 90 days, through the MCP manager tools; in the web app, the away periods of the people in their teams |
