@@ -4,6 +4,8 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.24.1 — 2026-12-14
+
 - MCP: `standcast_submit_daily` accepts an optional `language` (a BCP 47 tag such as `pt-BR`), the language the confirmation form asks in. Without it, the form follows `STANDCAST_LANG`, then `LC_ALL`, then `LANG`, then English, as before.
 
 ## 0.24.0 — 2026-12-11
