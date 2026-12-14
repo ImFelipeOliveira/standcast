@@ -9,6 +9,7 @@ import {
   type Item,
   type Language,
   MENTIONS_MAX,
+  negotiateLanguage,
   stripUnsafeChars,
   t,
 } from '@standcast/core';
@@ -593,6 +594,13 @@ export function registerTools(server: McpServer, io: Io): void {
         support: DailySubmissionSchema.shape.support.describe(
           'What the person needs help with from others, without being blocked.',
         ),
+        language: z
+          .string()
+          .max(35)
+          .optional()
+          .describe(
+            'The language the person writes to you in, as a BCP 47 tag such as pt-BR or en. Standcast asks the person in this language.',
+          ),
         confirmed: z
           .literal(true, { error: CONFIRMATION_RULE })
           .optional()
@@ -628,7 +636,13 @@ export function registerTools(server: McpServer, io: Io): void {
           confirmation,
           shownDate,
           daily: confirmed,
-        } = await confirmSubmission(server, cliLanguage(io.env), s, daily, input.confirmed);
+        } = await confirmSubmission(
+          server,
+          input.language ? negotiateLanguage(input.language) : cliLanguage(io.env),
+          s,
+          daily,
+          input.confirmed,
+        );
         const result = (await postDaily(s.apiUrl, s.token, confirmed, confirmation)) as Record<
           string,
           unknown
