@@ -85,6 +85,14 @@ describe('reports tab', () => {
     expect(reason.text).toBe('mapped');
   });
 
+  test('a report_llm_failed failure has its own reason and keeps the error code and the pull request as detail', () => {
+    const reason = failureReason(
+      (key) => (key === 'setup.failure.report_llm_failed' ? 'mapped' : 'other'),
+      'report_llm_failed: timeout api#12',
+    );
+    expect(reason).toEqual({ code: 'report_llm_failed', text: 'mapped', detail: 'timeout api#12' });
+  });
+
   test('removing the key, a team report or an orphan report opens a confirmation first', () => {
     const html = render(admin);
     expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(3);

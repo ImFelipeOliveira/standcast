@@ -23,6 +23,7 @@ import {
   DESCRIBE_CONCURRENCY,
   enqueueProductionReportsIfDue,
   nullTracker,
+  ReportItemFailed,
   runTick,
   SEND_PRODUCTION_REPORT_JOB,
   sendProductionReport,
@@ -713,7 +714,7 @@ describe('sendProductionReport', () => {
     });
     const pulls = Array.from({ length: 8 }, (_, i) => ({ text: pr(i + 1, `feat: item ${i}`) }));
     const { deps, posted } = await setup(pulls, { textModel: model.textModel });
-    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(TextModelError);
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
     expect(model.calls.length).toBeLessThan(8 * DESCRIBE_ATTEMPTS);
     expect(posted).toEqual([]);
     expect(await storedItems()).toEqual([]);
@@ -722,6 +723,27 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(await storedItems()).toHaveLength(8);
     expect(posted).toHaveLength(1);
+  });
+
+  test('a model that keeps failing names the error code and the pull request in the delivery', async () => {
+    let answer = (): string => {
+      throw new TextModelError('timeout', 'slow');
+    };
+    const model = rewriter(() => answer());
+    const { deps, posted } = await setup([{ text: pr(12, 'feat: export') }], {
+      textModel: model.textModel,
+    });
+    const timedOut = await sendProductionReport(deps, job).catch((e: unknown) => e);
+    expect(timedOut).toBeInstanceOf(ReportItemFailed);
+    expect(timedOut).toMatchObject({ code: 'timeout', pullRequest: 'api#12' });
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: timeout api#12');
+
+    answer = () => 'not json SECRET-MARKER';
+    const unreadable = await sendProductionReport(deps, job).catch((e: unknown) => e);
+    const failed = 'report_llm_failed: bad_response api#12';
+    expect((await getDelivery(db, reportKey))?.error).toBe(failed);
+    expect((unreadable as Error).message).toBe(failed);
+    expect(posted).toEqual([]);
   });
 
   test('an empty window needs no model', async () => {

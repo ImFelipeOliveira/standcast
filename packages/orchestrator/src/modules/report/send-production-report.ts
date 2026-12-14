@@ -13,6 +13,7 @@ import {
   type StandcastConfig,
   type TeamConfig,
   TextModelError,
+  type TextModelErrorCode,
   weekdayOf,
 } from '@standcast/core';
 import {
@@ -66,6 +67,16 @@ export class ReportModelUnavailable extends Error {
   constructor() {
     super('report_llm_unavailable');
     this.name = 'ReportModelUnavailable';
+  }
+}
+
+export class ReportItemFailed extends Error {
+  constructor(
+    public code: TextModelErrorCode,
+    public pullRequest: string,
+  ) {
+    super(`report_llm_failed: ${code} ${pullRequest}`);
+    this.name = 'ReportItemFailed';
   }
 }
 
@@ -273,9 +284,10 @@ async function describeAll(
         items[index] = described === 'internal' ? null : described;
       } catch (error) {
         pending.length = 0;
-        throw error instanceof TextModelError && error.code === 'rejected_key'
-          ? new ReportModelUnavailable()
-          : error;
+        if (!(error instanceof TextModelError)) throw error;
+        if (error.code === 'rejected_key') throw new ReportModelUnavailable();
+        const { url } = source.pullRequests[0];
+        throw new ReportItemFailed(error.code, githubRefLabel(url) ?? url);
       }
     }
   };
@@ -390,7 +402,9 @@ export async function sendProductionReport(
       await failDelivery(deps.db, key, claim.token, 'report_llm_unavailable');
       return;
     }
-    await failDelivery(deps.db, key, claim.token, describeDeliveryError(error, provider));
+    const reason =
+      error instanceof ReportItemFailed ? error.message : describeDeliveryError(error, provider);
+    await failDelivery(deps.db, key, claim.token, reason);
     throw error;
   }
 }

@@ -340,6 +340,8 @@ export const ptBR = {
     'O espaço do Google Chat não está vinculado a esta organização.',
   'setup.failure.report_llm_unavailable':
     'O report não foi enviado porque não há uma chave válida da DeepSeek. Salve uma na aba Reports.',
+  'setup.failure.report_llm_failed':
+    'A DeepSeek não conseguiu escrever um dos itens, então o report não foi enviado. Ele é tentado de novo. Confira sua conta da DeepSeek ou o pull request indicado aqui.',
   'setup.failure.no_dm_space':
     'A pessoa ainda não mandou mensagem para o app do Standcast no Google Chat.',
   'setup.apiKeys.title': 'API keys',

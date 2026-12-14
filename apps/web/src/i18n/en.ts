@@ -334,6 +334,8 @@ export const en: Record<MessageKey, string> = {
   'setup.failure.space_not_linked': 'The Google Chat space is not linked to this organization.',
   'setup.failure.report_llm_unavailable':
     'The report was not sent because there is no valid DeepSeek key. Save one on the Reports tab.',
+  'setup.failure.report_llm_failed':
+    'DeepSeek could not write one of the items, so the report was not sent. It is tried again. Check your DeepSeek account, or the pull request named here.',
   'setup.failure.no_dm_space': 'The person has not messaged the Standcast app in Google Chat yet.',
   'setup.apiKeys.title': 'API keys',
   'setup.apiKeys.description':
