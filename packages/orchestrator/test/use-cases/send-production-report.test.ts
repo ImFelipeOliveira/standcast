@@ -747,17 +747,34 @@ describe('sendProductionReport', () => {
       if (broken) throw new TextModelError('timeout', 'slow');
       return JSON.stringify({ kind: 'new', title: titleOf(user) });
     });
-    const pulls = Array.from({ length: 8 }, (_, i) => ({ text: pr(i + 1, `feat: item ${i}`) }));
+    const sources = DESCRIBE_CONCURRENCY * 2;
+    const pulls = Array.from({ length: sources }, (_, i) => ({
+      text: pr(i + 1, `feat: item ${i}`),
+    }));
     const { deps, posted } = await setup(pulls, { textModel: model.textModel });
     await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
-    expect(model.calls.length).toBeLessThan(8 * DESCRIBE_ATTEMPTS);
+    expect(model.calls.length).toBeLessThanOrEqual(DESCRIBE_CONCURRENCY * DESCRIBE_ATTEMPTS);
     expect(posted).toEqual([]);
     expect(await storedItems()).toEqual([]);
     expect((await getDelivery(db, reportKey))?.status).toBe('failed');
     broken = false;
     await sendProductionReport(deps, job);
-    expect(await storedItems()).toHaveLength(8);
+    expect(await storedItems()).toHaveLength(sources);
     expect(posted).toHaveLength(1);
+  });
+
+  test('once one item fails, the other lanes send no new item to the model', async () => {
+    const model = rewriter((user) => {
+      if (titleOf(user) === 'feat: item 0') throw new TextModelError('timeout', 'slow');
+      return JSON.stringify({ kind: 'new', title: titleOf(user) });
+    });
+    const sources = DESCRIBE_CONCURRENCY * DESCRIBE_ATTEMPTS * 3;
+    const pulls = Array.from({ length: sources }, (_, i) => ({
+      text: pr(i + 1, `feat: item ${i}`),
+    }));
+    const { deps } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    expect(model.calls.length).toBeLessThan(sources);
   });
 
   test('a model that keeps failing names the error code and the pull request in the delivery', async () => {
