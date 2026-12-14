@@ -301,7 +301,6 @@ async function describeAll(
         if (error instanceof TextModelError && SKIPPED_CODES.includes(error.code)) {
           items[index] = null;
           tally.skipped.push({ code: error.code, pullRequest, url });
-          logError('production report item skipped', error, { team: ctx.team.name, pullRequest });
           const [first] = tally.skipped;
           if (!first || tally.written > 0 || tally.skipped.length < DESCRIBE_CONCURRENCY) continue;
           pending.length = 0;
@@ -342,6 +341,7 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
     items,
   });
   for (const { code, pullRequest, url } of tally.skipped) {
+    logError('production report item skipped', { code }, { team: ctx.team.name, pullRequest });
     await markDeliveryFailed(
       deps.db,
       {

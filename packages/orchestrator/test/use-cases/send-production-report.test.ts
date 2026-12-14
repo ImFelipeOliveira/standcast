@@ -1175,7 +1175,15 @@ teams:
     const logged = await errorsLogged(async () => {
       await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
     });
-    expect(logged.some((l) => l[0] === 'production report item skipped')).toBe(true);
+    expect(model.calls.map(titleOf)).toEqual([
+      'feat: export',
+      'feat: import',
+      'feat: export',
+      'feat: export',
+      'feat: import',
+      'feat: import',
+    ]);
+    expect(logged.some((l) => l[0] === 'production report item skipped')).toBe(false);
     expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: timeout api#2');
     expect(posted).toEqual([]);
     expect(await storedItems()).toEqual([]);
