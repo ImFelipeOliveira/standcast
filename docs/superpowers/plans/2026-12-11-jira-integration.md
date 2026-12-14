@@ -966,7 +966,7 @@ export function personLinks(config: StandcastConfig, teams: readonly ResolvedTea
 jira:
   | { available: false }
   | { available: true; connected: false; choices: SiteChoice[] }
-  | { available: true; connected: true; site: string; host: string; invalid: boolean; invalidSince: string | null };
+  | { available: true; connected: true; site: string; host: string; invalid: boolean; invalidSince: string | null; choices: SiteChoice[] };
 export type TrackerNotice = 'linear_not_connected' | 'jira_not_connected' | 'jira_unavailable';
 ```
 
@@ -992,7 +992,7 @@ export type TrackerNotice = 'linear_not_connected' | 'jira_not_connected' | 'jir
   - `get-setup-status.test.ts`:
     - `Jira notices say unavailable without server credentials and not connected before an admin connects`
     - `the Jira block shows the site, the broken state and since when`
-    - `site choices show while a consent waits for one`
+    - `site choices show while a consent waits for one` (also when Jira is already connected and a reconnect found several sites)
   - `app-people.test.ts`: `the People list shows Jira links`
   - `openapi.test.ts`: `links accept the jira provider and the self source`
 - [ ] **Step 2: Run** `bun test packages/orchestrator/test/use-cases/get-my-links.test.ts packages/orchestrator/test/use-cases/get-setup-status.test.ts apps/api/test/app-people.test.ts apps/api/test/openapi.test.ts`. Expected: FAIL.
@@ -1084,7 +1084,7 @@ git commit -m "feat: report stored Atlassian accounts and erase stale Jira links
 - **The Jira card on the Connections page has four states:**
   1. **Unavailable:** a note that Jira is not available on this server.
   2. **Not connected:** admins get a connect button, with the advice to connect with an account that can browse the teams' projects and has the *Browse users and groups* permission (needed to match people by email), such as an admin or a service account.
-  3. **Choosing a site:** one button per site, which POSTs that site's choice.
+  3. **Choosing a site:** whenever `choices` is not empty, on a first connection or a reconnect, one button per site, which POSTs that site's choice.
   4. **Connected:** the site name and host, a reconnect button, and a disconnect button behind the `Dialog` component, never a browser `confirm()`.
 
   When the connection is broken, an alert shows the reconnect link and the date Standcast deletes the Jira links (`invalidSince` plus 14 days).
