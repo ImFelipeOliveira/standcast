@@ -313,6 +313,7 @@ describe('mcp server', () => {
     const instructions = client.getInstructions() ?? '';
     expect(instructions).toContain('explicit confirmation');
     expect(instructions).toContain("person's language");
+    expect(instructions).toContain("pass language with the person's language");
     expect(instructions).toContain('Never translate or rewrite');
     expect(instructions).toContain('ranking');
     expect(instructions).toContain('unblock');
@@ -861,6 +862,81 @@ describe('mcp server', () => {
         },
       },
     });
+  });
+
+  test('the elicitation dialog follows the language of the conversation over the cli language', async () => {
+    const people = { org: 'acme', people: [{ login: 'alice', name: null, teams: ['backend'] }] };
+    const asked: string[] = [];
+    const { client } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return { action: 'accept', content: { confirm: true } };
+      },
+      { '/v1/people': people },
+      { LANG: 'en_US.UTF-8' },
+    );
+    const schemas: unknown[] = [];
+    const server = mcpServers[mcpServers.length - 1];
+    if (!server) throw new Error('no server');
+    const elicit = server.server.elicitInput.bind(server.server);
+    server.server.elicitInput = (params, options) => {
+      if ('requestedSchema' in params) schemas.push(params.requestedSchema);
+      return elicit(params, options);
+    };
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [{ text: 'Aguardando o contrato' }], language: 'pt-BR' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(asked[0]).toContain('🚧 Impedimentos:\n- Aguardando o contrato');
+    expect(schemas[0]).toMatchObject({
+      properties: {
+        mentions_blockers_0: { title: 'Quem deve resolver "Aguardando o contrato"?' },
+        confirm: { title: 'Enviar esta daily' },
+      },
+    });
+  });
+
+  test('the language of the conversation also picks English over a Portuguese cli', async () => {
+    const asked: string[] = [];
+    const { client } = await loggedIn(
+      ORGS,
+      (message) => {
+        asked.push(message);
+        return { action: 'accept', content: { confirm: true } };
+      },
+      {},
+      { STANDCAST_LANG: 'pt-BR' },
+    );
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'en' },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(asked[0]).toContain('Send this daily to acme? Date: 2026-10-29.');
+    expect(asked[0]).toContain('🚧 Blockers:\n- (none)');
+  });
+
+  test('a language longer than 35 characters is refused before the form and sends nothing', async () => {
+    const asked: string[] = [];
+    const { client, api } = await loggedIn(ORGS, (message) => {
+      asked.push(message);
+      return { action: 'accept', content: { confirm: true } };
+    });
+    const accepted = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'p'.repeat(35) },
+    });
+    expect(accepted.isError).toBeFalsy();
+    const before = api.seen.filter((s) => s.method === 'POST').length;
+    const refused = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, blockers: [], language: 'p'.repeat(36) },
+    });
+    expect(refused.isError).toBe(true);
+    expect(asked).toHaveLength(1);
+    expect(api.seen.filter((s) => s.method === 'POST')).toHaveLength(before);
   });
 
   test('with elicitation, the form asks who resolves each blocker and support request', async () => {

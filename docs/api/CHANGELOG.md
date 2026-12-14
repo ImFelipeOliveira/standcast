@@ -4,6 +4,8 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+- MCP: `standcast_submit_daily` accepts an optional `language` (a BCP 47 tag such as `pt-BR`), the language the confirmation form asks in. Without it, the form follows `STANDCAST_LANG`, then `LC_ALL`, then `LANG`, then English, as before.
+
 ## 0.24.0 — 2026-12-11
 
 - MCP: when the client supports elicitation, the confirmation form of `standcast_submit_daily` has one multi-select list of people per blocker and support request, and the picks there replace the `mentions` the agent sent. `standcast_list_people` returns `pickInForm`, `true` when that form asks for the mentions.
