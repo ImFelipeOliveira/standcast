@@ -14,6 +14,7 @@ import {
   markDeliverySent,
   RECORD_STATEMENT_TIMEOUT_MS,
   recordProductionPullRequests,
+  saveConnection,
   saveProductionReport,
   upsertTeamReport,
 } from '@standcast/db';
@@ -31,7 +32,16 @@ import {
   sendProductionReport,
   WINDOW_SETTLE_MS,
 } from '../../src';
-import { config, type FakeOptions, fakeChat, fakeDeps, INST, linkSpace, seedOrg } from './fakes';
+import {
+  config,
+  type FakeOptions,
+  fakeChat,
+  fakeDeps,
+  fakeJira,
+  INST,
+  linkSpace,
+  seedOrg,
+} from './fakes';
 
 useCleanDb();
 
@@ -269,6 +279,41 @@ describe('sendProductionReport', () => {
       ['api#3'],
     ]);
     expect(lookups.filter((id) => id === 'ENG-12')).toHaveLength(1);
+  });
+
+  test("a Jira team's report reads the issue named in a pull request", async () => {
+    const cfg = config('[alice, bob]', '    tracker: { provider: jira, team: ENG }');
+    const jira = fakeJira((call) =>
+      call.url.pathname.endsWith('/issue/ENG-42')
+        ? {
+            body: JSON.stringify({
+              fields: { summary: 'Export to CSV', description: null, labels: [] },
+            }),
+          }
+        : {},
+    );
+    const { deps } = await setup(
+      [{ text: pr(1, 'feat: export', { body: 'https://acme.atlassian.net/browse/ENG-42' }) }],
+      { cfg },
+    );
+    deps.jira = jira.deps;
+    await saveConnection(
+      db,
+      INST,
+      'jira',
+      'cloud-report',
+      JSON.stringify({ accessToken: 'jira_at_1', refreshToken: null, expiresAt: null }),
+      new Uint8Array(32).fill(7),
+      'Acme',
+      'acme.atlassian.net',
+    );
+    await sendProductionReport(deps, job);
+    const items = await storedItems();
+    expect(items.map((i) => i.links.map((l) => l.label))).toEqual([['api#1', 'ENG-42']]);
+    expect(items[0]?.links.map((l) => l.url)).toContain('https://acme.atlassian.net/browse/ENG-42');
+    expect(jira.calls.map((c) => c.url.pathname)).toEqual([
+      '/ex/jira/cloud-report/rest/api/3/issue/ENG-42',
+    ]);
   });
 
   test('a feature and its revert in the same window both disappear', async () => {
