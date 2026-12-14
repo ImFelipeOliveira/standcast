@@ -86,7 +86,10 @@ const FAILURE_REASONS: Record<string, MessageKey> = {
   no_dm_space: 'setup.failure.no_dm_space',
   report_llm_unavailable: 'setup.failure.report_llm_unavailable',
   report_llm_failed: 'setup.failure.report_llm_failed',
+  report_item_skipped: 'setup.failure.report_item_skipped',
 };
+
+const DETAILED_REASONS = ['no_chat_identity', 'report_llm_failed', 'report_item_skipped'];
 
 export type FailureReason = { code: string; text: string | null; detail: string | null };
 
@@ -96,8 +99,7 @@ export function failureReason(t: Translate, error: string): FailureReason {
   const rest = separator === -1 ? '' : error.slice(separator + 1).trim();
   const key = Object.hasOwn(FAILURE_REASONS, code) ? FAILURE_REASONS[code] : undefined;
   if (!key) return { code: error, text: null, detail: null };
-  const detail =
-    (code === 'no_chat_identity' || code === 'report_llm_failed') && rest ? rest : null;
+  const detail = DETAILED_REASONS.includes(code) && rest ? rest : null;
   return { code, text: t(key), detail };
 }
 

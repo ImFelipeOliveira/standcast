@@ -144,6 +144,31 @@ export async function markDeliverySent(db: Db, k: DeliveryKey): Promise<void> {
     });
 }
 
+export async function markDeliveryFailed(db: Db, k: DeliveryKey, error: string): Promise<void> {
+  await db
+    .insert(deliveries)
+    .values({
+      installationId: k.installationId,
+      teamName: k.teamName,
+      date: k.date,
+      kind: k.kind,
+      subject: k.subject ?? '',
+      status: 'failed',
+      attempts: 1,
+      error,
+    })
+    .onConflictDoUpdate({
+      target: [
+        deliveries.installationId,
+        deliveries.teamName,
+        deliveries.date,
+        deliveries.kind,
+        deliveries.subject,
+      ],
+      set: { status: 'failed', error, updatedAt: sql`now()` },
+    });
+}
+
 export async function listSentDeliverySubjects(
   db: Db,
   k: Omit<DeliveryKey, 'subject'>,

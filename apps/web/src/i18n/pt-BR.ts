@@ -313,7 +313,7 @@ export const ptBR = {
   'setup.failed.kind.daily': 'Daily',
   'setup.failed.kind.production_report': 'Report de produção',
   'setup.failed.kind.production_report_post': 'Mensagem do report de produção',
-  'setup.failed.kind.production_report_item': 'Detalhes de item do report de produção',
+  'setup.failed.kind.production_report_item': 'Item do report de produção',
   'setup.failed.kind.reminder': 'Lembrete',
   'setup.failed.kind.blocker_route': 'Encaminhamento de impedimento',
   'setup.failure.not_in_channel':
@@ -342,6 +342,8 @@ export const ptBR = {
     'O report não foi enviado porque não há uma chave válida da DeepSeek. Salve uma na aba Reports.',
   'setup.failure.report_llm_failed':
     'A DeepSeek não conseguiu escrever um dos itens, então o report não foi enviado. Ele é tentado de novo. Confira sua conta da DeepSeek ou o pull request indicado aqui.',
+  'setup.failure.report_item_skipped':
+    'A DeepSeek não conseguiu escrever este item depois de 3 tentativas, então ele ficou fora do report. Confira o pull request indicado aqui.',
   'setup.failure.no_dm_space':
     'A pessoa ainda não mandou mensagem para o app do Standcast no Google Chat.',
   'setup.apiKeys.title': 'API keys',

@@ -625,6 +625,33 @@ describe('configuração', () => {
     );
   });
 
+  test('an item DeepSeek could not write shows as a left-out production report item, with the error code and the pull request', () => {
+    const status = baseStatus({
+      teamFailures: [
+        {
+          kind: 'production_report_item',
+          team: 'plataforma',
+          date: '2026-11-27',
+          at: new Date('2026-11-27T12:00:00Z'),
+          error: 'report_item_skipped: bad_response api#2',
+        },
+      ],
+    });
+    const html = renderPage(status);
+    expect(html).toContain('Item do report de produção');
+    expect(html).toContain(
+      'A DeepSeek não conseguiu escrever este item depois de 3 tentativas, então ele ficou fora do report. Confira o pull request indicado aqui.',
+    );
+    expect(html).toContain('<code class="font-mono text-[12px]">bad_response api#2</code>');
+    applyLang('en');
+    const english = renderPage(status);
+    expect(english).toContain('Production report item');
+    expect(english).not.toContain('Production report item details');
+    expect(english).toContain(
+      'DeepSeek could not write this item after 3 tries, so it was left out of the report. Check the pull request named here.',
+    );
+  });
+
   test('no failures shows the empty state', () => {
     const html = renderPage(baseStatus());
     expect(html).toContain('Nenhuma entrega com falha.');

@@ -308,7 +308,7 @@ export const en: Record<MessageKey, string> = {
   'setup.failed.kind.daily': 'Daily',
   'setup.failed.kind.production_report': 'Production report',
   'setup.failed.kind.production_report_post': 'Production report message',
-  'setup.failed.kind.production_report_item': 'Production report item details',
+  'setup.failed.kind.production_report_item': 'Production report item',
   'setup.failed.kind.reminder': 'Reminder',
   'setup.failed.kind.blocker_route': 'Blocker routing',
   'setup.failure.not_in_channel':
@@ -336,6 +336,8 @@ export const en: Record<MessageKey, string> = {
     'The report was not sent because there is no valid DeepSeek key. Save one on the Reports tab.',
   'setup.failure.report_llm_failed':
     'DeepSeek could not write one of the items, so the report was not sent. It is tried again. Check your DeepSeek account, or the pull request named here.',
+  'setup.failure.report_item_skipped':
+    'DeepSeek could not write this item after 3 tries, so it was left out of the report. Check the pull request named here.',
   'setup.failure.no_dm_space': 'The person has not messaged the Standcast app in Google Chat yet.',
   'setup.apiKeys.title': 'API keys',
   'setup.apiKeys.description':

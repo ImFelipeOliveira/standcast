@@ -30,6 +30,7 @@ import {
   listPersonDeliveries,
   listSentDeliverySubjects,
   markConnectionInvalid,
+  markDeliveryFailed,
   markDeliverySent,
   resolveSession,
   revokeSession,
@@ -267,6 +268,27 @@ describe('delivery markers', () => {
     expect(row?.status).toBe('sent');
     expect(row?.attempts).toBe(1);
     expect(await claimDelivery(db, key)).toEqual({ status: 'already_sent' });
+  });
+
+  test('markDeliveryFailed keeps one failed row with the latest error', async () => {
+    await upsertInstallation(db, { id: 1, accountLogin: 'acme', accountType: 'Organization' });
+    const key = {
+      installationId: 1,
+      teamName: 'Alpha',
+      date: '2026-10-28',
+      kind: 'production_report_item' as const,
+      subject: 'https://github.com/acme/api/pull/2',
+    };
+    await markDeliveryFailed(db, key, 'report_item_skipped: bad_response api#2');
+    await markDeliveryFailed(db, key, 'report_item_skipped: rejected_input api#2');
+    expect(await getDelivery(db, key)).toMatchObject({
+      status: 'failed',
+      error: 'report_item_skipped: rejected_input api#2',
+      attempts: 1,
+    });
+    expect(await listFailedTeamDeliveries(db, 1, 10)).toMatchObject([
+      { kind: 'production_report_item', error: 'report_item_skipped: rejected_input api#2' },
+    ]);
   });
 
   test('listSentDeliverySubjects lists only sent rows of one team, day and kind', async () => {

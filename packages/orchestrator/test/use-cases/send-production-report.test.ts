@@ -11,6 +11,7 @@ import {
   getLlmApiKey,
   getProductionReport,
   getTeamReport,
+  listFailedTeamDeliveries,
   markDeliverySent,
   markLlmKeyRejected,
   RECORD_STATEMENT_TIMEOUT_MS,
@@ -1097,6 +1098,170 @@ teams:
     const incomplete = logged.filter((l) => l[0] === 'production report team members incomplete');
     expect(incomplete).toHaveLength(1);
     expect((await storedItems()).map((i) => i.environment)).toEqual(['staging', 'production']);
+  });
+
+  const UNREADABLE = 'not json SECRET-MARKER';
+  const written = (user: string) => titleModel.completeJson({ system: '', user });
+  const itemKey = (number: number) => ({
+    ...job,
+    kind: 'production_report_item' as const,
+    subject: `https://github.com/acme/api/pull/${number}`,
+  });
+  const itemFailures = async () =>
+    (await listFailedTeamDeliveries(db, INST, 50)).filter(
+      (f) => f.kind === 'production_report_item',
+    );
+
+  async function errorsLogged(run: () => Promise<unknown>): Promise<unknown[][]> {
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      await run();
+    } finally {
+      spy.mockRestore();
+    }
+    return logged;
+  }
+
+  async function expectSecondLeftOut(fail: () => string, code: string) {
+    const model = rewriter((user) => (user.includes('RAW-TITLE-MARKER') ? fail() : written(user)));
+    const { deps, posted } = await setup(
+      [
+        { text: pr(1, 'feat: export') },
+        { text: pr(2, 'feat: RAW-TITLE-MARKER') },
+        { text: pr(3, 'feat: import') },
+      ],
+      { textModel: model.textModel },
+    );
+    const logged = await errorsLogged(() => sendProductionReport(deps, job));
+    expect((await storedItems()).map((i) => i.title)).toEqual(['export', 'import']);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.msg.fallbackText).toContain('export');
+    expect(posted[0]?.msg.fallbackText).toContain('import');
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    const row = await getDelivery(db, itemKey(2));
+    expect(row).toMatchObject({ status: 'failed', error: `report_item_skipped: ${code} api#2` });
+    expect(logged.find((l) => l[0] === 'production report item skipped')?.[1]).toMatchObject({
+      team: 'Alpha',
+      code,
+      pullRequest: 'api#2',
+    });
+    const seen = JSON.stringify([row, posted, logged]);
+    expect(seen).not.toContain('SECRET-MARKER');
+    expect(seen).not.toContain('RAW-TITLE-MARKER');
+  }
+
+  test('an item the model cannot write is left out and listed as a failed item', () =>
+    expectSecondLeftOut(() => UNREADABLE, 'bad_response'));
+
+  test('a 400 from DeepSeek on one item leaves that item out', () =>
+    expectSecondLeftOut(() => {
+      throw new TextModelError('rejected_input', 'text model rejected the request (400)');
+    }, 'rejected_input'));
+
+  test('a timeout on one item fails the report even after another item was left out', async () => {
+    const model = rewriter(async (user) => {
+      if (user.includes('export')) return UNREADABLE;
+      await Bun.sleep(1);
+      throw new TextModelError('timeout', 'slow');
+    });
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    const logged = await errorsLogged(async () => {
+      await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    });
+    expect(logged.some((l) => l[0] === 'production report item skipped')).toBe(true);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: timeout api#2');
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
+    expect(await itemFailures()).toEqual([]);
+  });
+
+  test('when every item fails the report is not sent', async () => {
+    const model = rewriter(() => UNREADABLE);
+    const pulls = [1, 2, 3].map((n) => ({ text: pr(n, `feat: item ${n}`) }));
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: bad_response api#1');
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
+    expect(await itemFailures()).toEqual([]);
+  });
+
+  test('the model stops once DESCRIBE_CONCURRENCY items fail with none written', async () => {
+    const model = rewriter(() => UNREADABLE);
+    const sources = DESCRIBE_CONCURRENCY * DESCRIBE_ATTEMPTS * 3;
+    const pulls = Array.from({ length: sources }, (_, i) => ({
+      text: pr(i + 1, `feat: item ${i}`),
+    }));
+    const { deps } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    expect(model.calls.length).toBeLessThanOrEqual(
+      (2 * DESCRIBE_CONCURRENCY - 1) * DESCRIBE_ATTEMPTS,
+    );
+  });
+
+  test('an item left out in one environment does not hold back the other', async () => {
+    const model = rewriter((user) => (user.includes('pix') ? UNREADABLE : written(user)));
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { report: BOTH, textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['export', 'production'],
+    ]);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.msg.fallbackText).toContain('export');
+    expect(await getDelivery(db, itemKey(1))).toMatchObject({
+      status: 'failed',
+      error: 'report_item_skipped: bad_response api#1',
+    });
+  });
+
+  test('an item left out next to internal answers posts nothing and moves the cutoff', async () => {
+    const model = rewriter((user) =>
+      user.includes('import') ? UNREADABLE : '{"kind":"internal"}',
+    );
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(posted).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect(await getDelivery(db, itemKey(2))).toMatchObject({
+      status: 'failed',
+      error: 'report_item_skipped: bad_response api#2',
+    });
+  });
+
+  test('a retry that reuses the stored report does not list items again', async () => {
+    const model = rewriter((user) => (user.includes('import') ? UNREADABLE : written(user)));
+    const { deps, posted, failWith } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    failWith(new ChatDeliveryError('ratelimited', 'slow down'));
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ChatDeliveryError);
+    const listed = await getDelivery(db, itemKey(2));
+    expect(listed?.status).toBe('failed');
+    const calls = model.calls.length;
+
+    failWith(null);
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(calls);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.msg.fallbackText).toContain('export');
+    expect((await getDelivery(db, itemKey(2)))?.updatedAt).toEqual(listed?.updatedAt);
   });
 });
 

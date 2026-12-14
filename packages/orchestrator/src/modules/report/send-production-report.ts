@@ -4,7 +4,6 @@ import {
   githubRefLabel,
   isDue,
   isWorkday,
-  type Language,
   localDate,
   type MessageRef,
   type ReportEnvironment,
@@ -30,6 +29,7 @@ import {
   listProductionReportsSince,
   listTeamReports,
   MAX_DELIVERY_ATTEMPTS,
+  markDeliveryFailed,
   operationalConfig,
   type ProductionPullRequestRow,
   type ProductionReportRow,
@@ -270,29 +270,46 @@ async function groupByCard(
   return [...groups.values()];
 }
 
+type Tally = {
+  written: number;
+  skipped: { code: TextModelErrorCode; pullRequest: string; url: string }[];
+};
+
+const SKIPPED_CODES: TextModelErrorCode[] = ['bad_response', 'rejected_input'];
+
 async function describeAll(
   deps: WorkerDeps,
-  installationId: number,
+  ctx: Context,
   sources: ItemSource[],
-  lang: Language,
+  tally: Tally,
 ): Promise<ReportItem[]> {
   if (sources.length === 0) return [];
-  const model = await deps.textModelFor(installationId);
+  const model = await deps.textModelFor(ctx.installation.id);
   if (!model) throw new ReportModelUnavailable();
   const items: (ReportItem | null)[] = [];
   const pending = [...sources.entries()];
   const lane = async () => {
     for (let next = pending.shift(); next; next = pending.shift()) {
       const [index, source] = next;
+      const { url } = source.pullRequests[0];
+      const pullRequest = githubRefLabel(url) ?? url;
       try {
-        const described = await describeItem(model, source, lang);
+        const described = await describeItem(model, source, ctx.team.language);
         items[index] = described === 'internal' ? null : described;
+        tally.written++;
       } catch (error) {
+        if (error instanceof TextModelError && SKIPPED_CODES.includes(error.code)) {
+          tally.skipped.push({ code: error.code, pullRequest, url });
+          logError('production report item skipped', error, { team: ctx.team.name, pullRequest });
+          const [first] = tally.skipped;
+          if (!first || tally.written > 0 || tally.skipped.length < DESCRIBE_CONCURRENCY) continue;
+          pending.length = 0;
+          throw new ReportItemFailed(first.code, first.pullRequest);
+        }
         pending.length = 0;
         if (!(error instanceof TextModelError)) throw error;
         if (error.code === 'rejected_key') throw new ReportModelUnavailable();
-        const { url } = source.pullRequests[0];
-        throw new ReportItemFailed(error.code, githubRefLabel(url) ?? url);
+        throw new ReportItemFailed(error.code, pullRequest);
       }
     }
   };
@@ -302,24 +319,41 @@ async function describeAll(
 
 async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionReportRow> {
   const members = await teamMembers(deps, ctx);
+  const tally: Tally = { written: 0, skipped: [] };
   const items: ReportItem[] = [];
   for (const branch of reportBranches(ctx.report)) {
     const pulls = await windowPullRequests(deps, ctx, members, branch);
     const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
     const sources = await groupByCard(deps, ctx, kept);
-    const described = await describeAll(deps, ctx.installation.id, sources, ctx.team.language);
+    const described = await describeAll(deps, ctx, sources, tally);
     const sorted = [...described, ...removed].sort(
       (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
     );
     items.push(...sorted.map((item) => ({ ...item, environment: branch.environment })));
   }
-  return saveProductionReport(deps.db, ctx.installation.id, {
+  const [first] = tally.skipped;
+  if (first && tally.written === 0) throw new ReportItemFailed(first.code, first.pullRequest);
+  const saved = await saveProductionReport(deps.db, ctx.installation.id, {
     teamName: ctx.team.name,
     date: ctx.date,
     windowStart: ctx.report.cutoffAt,
     windowEnd: ctx.windowEnd,
     items,
   });
+  for (const { code, pullRequest, url } of tally.skipped) {
+    await markDeliveryFailed(
+      deps.db,
+      {
+        installationId: ctx.installation.id,
+        teamName: ctx.team.name,
+        date: ctx.date,
+        kind: 'production_report_item',
+        subject: url,
+      },
+      `report_item_skipped: ${code} ${pullRequest}`,
+    );
+  }
+  return saved;
 }
 
 async function postOnce(
