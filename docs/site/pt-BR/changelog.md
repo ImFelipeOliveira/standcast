@@ -10,7 +10,7 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
-- O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LANG`).
+- O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LC_ALL` ou `LANG`).
 
 ### 0.24.0 — 11/12/2026
 

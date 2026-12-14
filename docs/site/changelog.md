@@ -10,7 +10,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
-- The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LANG`).
+- The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LC_ALL` or `LANG`).
 
 ### 0.24.0 — 2026-12-11
 
