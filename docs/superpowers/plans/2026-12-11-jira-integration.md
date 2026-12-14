@@ -496,7 +496,7 @@ export function lookupPlannedIssues(client: JiraClient, input: { host: string; a
   - Fields: `summary,status,priority,updated`.
   - Each item is `kind: 'card'`, `ref: { kind: 'card', url, title }`, `title: clampTitle(summary)`, `since: updated`, `state: status.name`.
   - `priority` follows the priority's position in the list: 0 → `urgent`, 1 → `high`, 2 → `medium`, 3 and beyond → `low`. An unknown or missing priority is `none`.
-- **Priorities:** `listPriorities` reads `GET /priority`. It is deprecated, but its replacement `/priority/search` needs `manage:jira-configuration`. It keeps Jira's order and treats it as highest first (Jira's default list is Highest, High, Medium, Low, Lowest; the beta site confirms it). A `JiraNotFoundError` gives `[]`, so the JQL without priorities applies.
+- **Priorities:** `listPriorities` reads `GET /priority`. It is deprecated, but its replacement `/priority/search` needs `manage:jira-configuration`. It keeps Jira's order and treats it as highest first (Jira's default list is Highest, High, Medium, Low, Lowest; the order is to be confirmed on a real site during the beta). A `JiraNotFoundError` gives `[]`, so the JQL without priorities applies.
 - **Plan lookup:**
   1. Keep the targets whose `parseCardUrl(url)` is a Jira card on `host`, at most `PLANNED_KEYS_MAX`.
   2. Call `POST /issue/bulkfetch` with `{ issueIdsOrKeys: keys, fields: ['status', 'statuscategorychangedate', 'comment', 'assignee'] }`.
@@ -516,11 +516,12 @@ export function lookupPlannedIssues(client: JiraClient, input: { host: string; a
     - `assigned open asks for in-progress issues or the two highest priorities` (JQL contains `priority in (1, 2)`)
     - `priorities map to urgent, high, medium and low by position`
     - `without priorities only in-progress issues are asked`
-  - `priorities.test.ts`: `priorities keep Jira's order`
+  - `priorities.test.ts`:
+    - `priorities keep Jira's order`
+    - `a priority list that no longer exists gives no priorities`
   - `plan.test.ts`:
     - `planned issues are read in one bulk call` (assert the body keys)
     - `a missing or unassigned issue is not ok` (the fixture leaves the missing issue out of `issues`)
-    - `a priority list that no longer exists gives no priorities`
     - `a status change and the person's own comment are evidence`
     - `other people's comments are not evidence`
     - `comments that may be cut off without evidence are not ok`
