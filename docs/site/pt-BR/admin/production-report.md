@@ -77,7 +77,10 @@ Com os dois ambientes, a mensagem tem primeiro um bloco de homologação ("Em ho
 
 ## Se o DeepSeek falhar
 
-Cada item é escrito separadamente, com 3 tentativas. Depois disso o relatório falha e é tentado de novo. Ele nunca é enviado com títulos originais.
+Cada item é escrito separadamente, com 3 tentativas. Nenhum item é enviado com o título original.
+
+- Se o DeepSeek não consegue escrever um item, porque a resposta não pode ser lida ou porque ele recusa o texto desse item, o relatório sai sem ele, e o item não é tentado de novo. As últimas entregas com falha em **Configuração → Geral** mostram o item, com o código do erro e o pull request.
+- Se o DeepSeek falha de qualquer outro jeito (não responde a tempo, está fora do ar, está sem saldo ou limita as requisições), ou se nenhum item pôde ser escrito, o relatório não é enviado e é tentado de novo. O painel mostra o código do erro e o pull request que ele estava escrevendo.
 
 ## Dica: uma seção "Para o cliente"
 

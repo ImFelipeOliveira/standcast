@@ -77,7 +77,10 @@ With both environments, the message has a staging block first ("In staging"), th
 
 ## If DeepSeek fails
 
-Each item is written on its own, with 3 attempts. After that the report fails and is retried. It is never sent with raw titles.
+Each item is written on its own, with 3 attempts. No item is ever sent with its raw title.
+
+- If DeepSeek cannot write one item, because its reply is unreadable or DeepSeek refuses that item's text, the report goes out without it, and the item is not tried again. The latest failed deliveries in **Settings → General** list the item, with the error code and the pull request.
+- If DeepSeek fails in any other way (it times out, is down, has no balance left, or limits the rate), or no item could be written, the report is not sent and is tried again. The panel shows the error code and the pull request it was writing.
 
 ## Tip: a "For the customer" section
 
