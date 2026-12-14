@@ -10,7 +10,14 @@ export type LoginState = {
 };
 export type SlackState = { kind: 'slack'; installationId: number; sessionHash: string };
 export type LinearState = { kind: 'linear'; installationId: number; sessionHash: string };
-export type StatePayload = LoginState | SlackState | LinearState;
+export type JiraState = { kind: 'jira'; installationId: number; sessionHash: string };
+export type JiraIdentityState = {
+  kind: 'jira_identity';
+  installationId: number;
+  memberId: string;
+  sessionHash: string;
+};
+export type StatePayload = LoginState | SlackState | LinearState | JiraState | JiraIdentityState;
 
 const sign = (secret: string, body: string) =>
   createHmac('sha256', secret).update(body).digest('base64url');
@@ -43,13 +50,36 @@ function isLoginState(value: Record<string, unknown>): value is LoginState {
   );
 }
 
-function isConnectState(value: Record<string, unknown>): value is SlackState | LinearState {
+function isConnectState(
+  value: Record<string, unknown>,
+): value is SlackState | LinearState | JiraState | JiraIdentityState {
   return (
-    (value.kind === 'slack' || value.kind === 'linear') &&
+    (value.kind === 'slack' ||
+      value.kind === 'linear' ||
+      value.kind === 'jira' ||
+      (value.kind === 'jira_identity' && typeof value.memberId === 'string')) &&
     Number.isInteger(value.installationId) &&
     typeof value.installationId === 'number' &&
     typeof value.sessionHash === 'string'
   );
+}
+
+export function peekStateKind(state: string): StatePayload['kind'] | null {
+  const [body] = state.split('.');
+  if (!body) return null;
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    const kind = (parsed as { kind?: unknown } | null)?.kind;
+    return kind === 'login' ||
+      kind === 'slack' ||
+      kind === 'linear' ||
+      kind === 'jira' ||
+      kind === 'jira_identity'
+      ? kind
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function verifyState<K extends StatePayload['kind']>(

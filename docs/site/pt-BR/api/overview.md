@@ -142,6 +142,11 @@ O `code` é o contrato estável: decida pelo `code`, não pela `message`. A `mes
 | `access_denied` | 403 | A pessoa negou a autorização. Nada mudou. |
 | `slack_oauth_failed` | 502 | O Slack recusou a conexão. Tente conectar de novo. |
 | `linear_oauth_failed` | 502 | O Linear recusou a conexão. Tente conectar de novo. |
+| `jira_oauth_failed` | 502 | O Jira recusou a conexão. Tente conectar de novo. |
+| `jira_unavailable` | 404 | Este servidor não tem credenciais do Jira, então o Jira não pode ser conectado. |
+| `jira_no_site` | 409 | A conta da Atlassian não tem um site do Jira Cloud que o Standcast possa ler. |
+| `jira_account_taken` | 409 | A conta do Jira já está vinculada a outra pessoa na organização. |
+| `jira_not_connected` | 409 | Um administrador ainda não conectou o Jira da organização. |
 | `invalid_code` | 422 | O código de vínculo do Google Chat está errado, já foi usado ou tem mais de 24 horas. Remova o app do Standcast do espaço e adicione de novo para receber outro código. |
 | `space_already_linked` | 409 | O espaço do Google Chat está vinculado a outra organização. Um admin dessa organização precisa desvinculá-lo antes. |
 | `too_many_spaces` | 409 | A organização já tem 20 espaços do Google Chat vinculados, o máximo. Desvincule um antes de vincular outro. |

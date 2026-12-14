@@ -2,6 +2,7 @@ import { LLM_PROVIDERS } from '@standcast/core';
 import { API_KEY_SCOPES, listMemberInstallations, WEBHOOK_EVENTS } from '@standcast/db';
 import {
   cancelAway,
+  chooseJiraSite,
   completeGoogleChatSignInLink,
   createInstallationApiKey,
   createMembershipCheck,
@@ -10,6 +11,7 @@ import {
   type Deps,
   DomainError,
   disableWebhookEndpoint,
+  disconnectJira,
   getEditableConfig,
   getOrgBlockers,
   getOrgContext,
@@ -81,6 +83,8 @@ const markAwayBody = z.object({
 const linkSpaceBody = z.object({ code: z.string() });
 
 const chatLinkBody = z.strictObject({ token: z.string().max(200) });
+
+const jiraSiteBody = z.strictObject({ cloudId: z.string().min(1).max(200) });
 
 const llmSettingsBody = z.strictObject({
   provider: z.enum(LLM_PROVIDERS),
@@ -319,6 +323,20 @@ export function appRoutes(deps: Deps, options: { getClientIp: GetClientIp }): Ho
 
   app.delete(`${ORG}/reports/llm`, async (c) => {
     await removeLlmSettings(deps, isMember, c.get('member'), installationIdOf(c));
+    return c.body(null, 204);
+  });
+
+  app.post(`${ORG}/jira/site`, async (c) => {
+    const { cloudId } = await parseBody(c, jiraSiteBody);
+    await chooseJiraSite(deps, isMember, c.get('member'), {
+      installationId: installationIdOf(c),
+      cloudId,
+    });
+    return c.body(null, 204);
+  });
+
+  app.delete(`${ORG}/jira`, async (c) => {
+    await disconnectJira(deps, isMember, c.get('member'), installationIdOf(c));
     return c.body(null, 204);
   });
 
