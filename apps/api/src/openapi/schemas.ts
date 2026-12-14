@@ -389,3 +389,24 @@ export const TodaySchema = z
     teams: z.array(z.string()),
   })
   .openapi('Today', { example: { org: 'acme', date: '2026-10-28', teams: ['Alpha'] } });
+
+export const PEOPLE_EXAMPLE = {
+  org: 'acme',
+  people: [
+    { login: 'alice', name: 'Alice Silva', teams: ['Partner'] },
+    { login: 'bruno-dev', name: null, teams: ['Marketplace', 'Partner'] },
+  ],
+};
+
+export const PeopleSchema = z
+  .object({
+    org: z.string(),
+    people: z.array(
+      z.object({
+        login: z.string(),
+        name: z.string().nullable(),
+        teams: z.array(z.string()),
+      }),
+    ),
+  })
+  .openapi('People', { example: PEOPLE_EXAMPLE });

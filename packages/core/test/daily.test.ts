@@ -30,6 +30,68 @@ describe('DailySubmissionSchema', () => {
     expect(DailySubmissionSchema.safeParse(valid).success).toBe(true);
   });
 
+  test('blocker mentions are trimmed, lowercased and deduplicated', () => {
+    const parsed = DailySubmissionSchema.parse({
+      ...valid,
+      blockers: [{ text: 'b', mentions: ['Alice', 'alice ', 'bruno-dev'] }],
+    });
+    expect(parsed.blockers[0]?.mentions).toEqual(['alice', 'bruno-dev']);
+  });
+
+  test('support items accept mentions', () => {
+    const parsed = DailySubmissionSchema.parse({
+      ...valid,
+      support: [{ text: 's', mentions: ['alice'] }],
+    });
+    expect(parsed.support[0]?.mentions).toEqual(['alice']);
+  });
+
+  test('mentions accept 5 people, repeated logins and a 39-character login', () => {
+    const accepted = [
+      ['a', 'b', 'c', 'd', 'e'],
+      ['a', 'b', 'c', 'd', 'e', 'A', 'b '],
+      ['a'.repeat(39)],
+    ];
+    for (const mentions of accepted) {
+      const parsed = DailySubmissionSchema.parse({ ...valid, blockers: [{ text: 'b', mentions }] });
+      expect(parsed.blockers[0]?.mentions).toEqual([
+        ...new Set(mentions.map((m) => m.trim().toLowerCase())),
+      ]);
+    }
+  });
+
+  test('mentions reject more than 5 people and invalid logins', () => {
+    const invalid = [
+      ['a', 'b', 'c', 'd', 'e', 'f'],
+      ['-alice'],
+      ['a'.repeat(40)],
+      ['ali ce'],
+      ['@alice'],
+    ];
+    for (const mentions of invalid) {
+      const blockers = [{ text: 'b', mentions }];
+      expect(DailySubmissionSchema.safeParse({ ...valid, blockers }).success).toBe(false);
+    }
+  });
+
+  test('an empty mentions list means nobody and is dropped', () => {
+    const parsed = DailySubmissionSchema.parse({
+      ...valid,
+      blockers: [{ text: 'b', mentions: [] }],
+      support: [{ text: 's', mentions: [] }],
+    });
+    expect('mentions' in (parsed.blockers[0] ?? {})).toBe(false);
+    expect('mentions' in (parsed.support[0] ?? {})).toBe(false);
+  });
+
+  test('mentions on today items are dropped', () => {
+    const parsed = DailySubmissionSchema.parse({
+      ...valid,
+      today: [{ text: 't', mentions: ['alice'] }],
+    });
+    expect('mentions' in (parsed.today[0] ?? {})).toBe(false);
+  });
+
   test('schema requires today', () => {
     expect(DailySubmissionSchema.safeParse({ ...valid, today: [] }).success).toBe(false);
   });

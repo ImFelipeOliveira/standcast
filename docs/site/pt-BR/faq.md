@@ -50,7 +50,7 @@ Não. Os impedimentos sugeridos aparecem só para você, no seu rascunho. O gest
 
 ## Quem recebe o meu impedimento?
 
-Cada impedimento novo vai uma vez, por mensagem direta, para os revisores do pull request ligado, ou os CODEOWNERS dele, ou os gestores do time. Veja [Encaminhamento de impedimentos](/pt-BR/how-it-works#encaminhamento-de-impedimentos).
+Cada impedimento novo vai uma vez, por mensagem direta, para as pessoas que você escolheu para ele ou, sem escolha, para os revisores do pull request ligado, ou os CODEOWNERS dele, ou os gestores do time. Veja [Encaminhamento de impedimentos](/pt-BR/how-it-works#encaminhamento-de-impedimentos).
 
 ## Dá para configurar o Standcast sem o repositório `.github-private` ou `.github`?
 

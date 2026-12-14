@@ -8,7 +8,8 @@ export type BlockerRouteReason =
   | 'codeowners'
   | 'card_blocker'
   | 'card_owner'
-  | 'manager';
+  | 'manager'
+  | 'chosen';
 
 const REASON_KEYS: Record<BlockerRouteReason, MessageKey> = {
   pr_reviewers: 'blockerRouted.reason.pr_reviewers',
@@ -16,6 +17,7 @@ const REASON_KEYS: Record<BlockerRouteReason, MessageKey> = {
   card_blocker: 'blockerRouted.reason.card_blocker',
   card_owner: 'blockerRouted.reason.card_owner',
   manager: 'blockerRouted.reason.manager',
+  chosen: 'blockerRouted.reason.chosen',
 };
 
 export function buildBlockerRouted(input: {

@@ -19,7 +19,7 @@ A blocker was reported but there was nobody to send it to at all. This happens, 
 ## Nobody received my blocker
 
 1. **Blockers are routed once.** A blocker with a link is identified by the link: rewording it, or sending the daily again, does not send it again. A blocker without a link is identified by its text. At most 10 different blockers per daily are routed.
-2. **The link decides.** A pull request in your own organization goes to its requested reviewers, then its CODEOWNERS. A link to another organization, a malformed link or a missing pull request goes to the managers. Without a link, it goes to the managers.
+2. **The people you picked decide, then the link.** If you picked people for the blocker, it goes to them. Otherwise, a pull request in your own organization goes to its requested reviewers, then its CODEOWNERS. A link to another organization, a malformed link or a missing pull request goes to the managers. Without a link, it goes to the managers.
 3. **You are never a recipient** of your own blocker.
 4. **People need a chat identity** in Slack or Google Chat, depending on the team. If none of the people found has one, the blocker goes to the managers. A manager without one shows on the setup page as `no_chat_identity` with their login. If there is no manager to send it to at all, the setup page shows `no_route_target`.
 

@@ -19,6 +19,13 @@ describe('buildReminder', () => {
     expect(msg.fallbackText).toContain('/daily');
   });
 
+  test('each sentence of the reminder sits on its own line', () => {
+    for (const language of ['en', 'pt-BR'] as const) {
+      const msg = buildReminder({ team: team(language), date: '2026-10-28', digestAt: '10:00' });
+      expect(msg.fallbackText.split('\n')).toHaveLength(4);
+    }
+  });
+
   test('does not mention managers', () => {
     const msg = buildReminder({ team: team('en'), date: '2026-10-28', digestAt: '10:00' });
     expect(msg.fallbackText.toLowerCase()).not.toContain('manager');

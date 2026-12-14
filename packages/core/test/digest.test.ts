@@ -346,6 +346,31 @@ describe('buildDigest', () => {
 });
 
 describe('buildDailyPost', () => {
+  const ref = { kind: 'pull_request' as const, url: 'https://github.com/acme/api/pull/7' };
+  const mentioned = entry('alice', 'U1', {
+    blockers: [{ text: 'Launch', mentions: ['alice', 'bruno'], ref }],
+  });
+
+  test('blocker mentions render after the text, before the link', () => {
+    const msg = buildDailyPost(
+      mentioned,
+      team('en', ['alice']),
+      date,
+      false,
+      new Map([['alice', 'users/111']]),
+    );
+    const list = msg.blocks.find((b) => b.type === 'list' && blockText(b).includes('Launch'));
+    expect(list?.type === 'list' && list.items[0]).toEqual([
+      'Launch',
+      ' → ',
+      { mention: 'users/111' },
+      ', ',
+      '@bruno',
+      '\n   🔗 ',
+      { link: { text: 'api#7', url: ref.url } },
+    ]);
+  });
+
   test('renders one person as a short message', () => {
     const msg = buildDailyPost(
       entry('alice', 'U1', { blockers: [{ text: 'stuck' }] }),
@@ -392,6 +417,17 @@ describe('buildDailyPost', () => {
 });
 
 describe('buildDigestSummary', () => {
+  test('blockers section shows mentions', () => {
+    const msg = buildDigestSummary({
+      team: team('en', ['alice']),
+      date,
+      entries: [entry('alice', undefined, { support: [{ text: 'Help', mentions: ['alice'] }] })],
+      missing: [],
+      chatIds: new Map([['alice', 'users/111']]),
+    });
+    expect(msg.blocks.map(blockText).join('\n')).toContain('alice: Help → <users/111>');
+  });
+
   test('lists blockers, support and missing without per-person sections', () => {
     const msg = buildDigestSummary({
       team: team('en', ['alice', 'bob']),

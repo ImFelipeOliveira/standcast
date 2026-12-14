@@ -165,6 +165,7 @@ describe('internal openapi document', () => {
       '/v1/manage/teams',
       '/v1/me/links',
       '/v1/meta',
+      '/v1/people',
       '/v1/sessions',
       '/v1/sessions/current',
       '/v1/suggestions/{id}/decision',
@@ -212,7 +213,7 @@ describe('org parameter', () => {
     const doc = (await (
       await app.request('/openapi.internal.json', { headers: { authorization: `Bearer ${token}` } })
     ).json()) as Doc;
-    for (const path of ['/v1/draft', '/v1/today']) {
+    for (const path of ['/v1/draft', '/v1/today', '/v1/people']) {
       const op = doc.paths[path]?.get;
       const org = op?.parameters?.find((p) => p.name === 'org' && p.in === 'query');
       expect(org?.required, path).toBe(true);

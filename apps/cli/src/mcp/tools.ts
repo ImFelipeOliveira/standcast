@@ -6,7 +6,10 @@ import {
   type DailySubmissionInput,
   DailySubmissionSchema,
   hasUnsafeChars,
+  type Item,
   type Language,
+  MENTIONS_MAX,
+  negotiateLanguage,
   stripUnsafeChars,
   t,
 } from '@standcast/core';
@@ -17,10 +20,13 @@ import {
   decideSuggestion,
   getDraft,
   getManage,
+  getPeople,
   getToday,
+  issueText,
   listAway,
   markAway,
   NetworkError,
+  type PeopleList,
   postDaily,
   type Session as SignedInSession,
 } from '../api';
@@ -184,6 +190,11 @@ class ToolError extends Error {
   }
 }
 
+function withIssues(error: ApiError): string {
+  if (!error.issues.length) return error.message;
+  return `${error.message}. ${error.issues.map(issueText).join('; ')}`;
+}
+
 function toolError(error: unknown): CallToolResult {
   const failure = (code: string, message: string): CallToolResult => ({
     isError: true,
@@ -196,7 +207,7 @@ function toolError(error: unknown): CallToolResult {
   if (error instanceof ApiError) {
     return error.status === 401
       ? failure('not_logged_in', error.message)
-      : failure(error.code, error.message);
+      : failure(error.code, withIssues(error));
   }
   if (error instanceof NetworkError) {
     return failure('network_error', `could not reach ${stripUnsafeChars(error.url)}`);
@@ -238,12 +249,15 @@ async function respond(
   }
 }
 
-function itemLine(item: DailySubmission['today'][number]): string {
+function itemLine(item: Item): string {
   const text = stripUnsafeChars(item.text);
-  if (!item.ref) return `- ${text}`;
+  const mentions = item.mentions?.length
+    ? ` → ${item.mentions.map((login) => `@${stripUnsafeChars(login)}`).join(', ')}`
+    : '';
+  if (!item.ref) return `- ${text}${mentions}`;
   const kind = stripUnsafeChars(item.ref.kind);
   const label = item.ref.title ? `${kind}: ${stripUnsafeChars(item.ref.title)}` : kind;
-  return `- ${text} [${label}] (${stripUnsafeChars(item.ref.url)})`;
+  return `- ${text} [${label}] (${stripUnsafeChars(item.ref.url)})${mentions}`;
 }
 
 function itemLines(lang: Language, items: DailySubmission['today']): string {
@@ -282,25 +296,88 @@ function validDaily(daily: DailySubmissionInput): DailySubmission {
   return parsed.data;
 }
 
+const MENTIONED_SECTIONS = ['blockers', 'support'] as const;
+type MentionedSection = (typeof MENTIONED_SECTIONS)[number];
+const FIELD_TEXT_MAX = 80;
+
+const mentionKey = (section: MentionedSection, index: number) => `mentions_${section}_${index}`;
+
+function fieldText(text: string): string {
+  const clean = stripUnsafeChars(text);
+  return clean.length > FIELD_TEXT_MAX ? `${clean.slice(0, FIELD_TEXT_MAX - 1)}…` : clean;
+}
+
+async function mentionablePeople(
+  s: Session,
+  daily: DailySubmission,
+): Promise<PeopleList['people']> {
+  if (daily.blockers.length + daily.support.length === 0) return [];
+  try {
+    return (await getPeople(s.apiUrl, s.token, s.org)).people;
+  } catch {
+    return [];
+  }
+}
+
+function mentionFields(lang: Language, daily: DailySubmission, people: PeopleList['people']) {
+  const options = people.map((person) => ({
+    const: person.login,
+    title: person.name ? `${stripUnsafeChars(person.name)} (${person.login})` : person.login,
+  }));
+  const known = new Set(people.map((person) => person.login));
+  return Object.fromEntries(
+    MENTIONED_SECTIONS.flatMap((section) =>
+      daily[section].map((item, index) => [
+        mentionKey(section, index),
+        {
+          type: 'array' as const,
+          title: t(lang, `cli.confirm.mentions.${section}`, { text: fieldText(item.text) }),
+          description: t(lang, 'cli.confirm.mentions.description'),
+          maxItems: MENTIONS_MAX,
+          items: { anyOf: options },
+          default: (item.mentions ?? []).filter((login) => known.has(login)),
+        },
+      ]),
+    ),
+  );
+}
+
+function withPicked(daily: DailySubmission, content: Record<string, unknown>): DailySubmission {
+  const picked = (section: MentionedSection) =>
+    daily[section].map(({ mentions, ...item }, index) => {
+      const value = content[mentionKey(section, index)];
+      const logins = Array.isArray(value)
+        ? value.filter((login): login is string => typeof login === 'string')
+        : [];
+      return logins.length > 0 ? { ...item, mentions: logins } : item;
+    });
+  return { ...daily, blockers: picked('blockers'), support: picked('support') };
+}
+
 async function confirmSubmission(
   server: McpServer,
   lang: Language,
   s: Session,
   daily: DailySubmission,
   confirmed: true | undefined,
-): Promise<{ confirmation: DailyConfirmation; shownDate?: string }> {
+): Promise<{ confirmation: DailyConfirmation; daily: DailySubmission; shownDate?: string }> {
   if (!server.server.getClientCapabilities()?.elicitation?.form) {
     if (confirmed !== true) throw new ToolError('confirmation_required', CONFIRMATION_RULE);
-    return { confirmation: 'agent' };
+    return { confirmation: 'agent', daily };
   }
-  const today = await getToday(s.apiUrl, s.token, s.org);
+  const [today, people] = await Promise.all([
+    getToday(s.apiUrl, s.token, s.org),
+    mentionablePeople(s, daily),
+  ]);
+  const picking = people.length > 0;
   const answer = await server.server.elicitInput(
     {
       mode: 'form',
-      message: dailySummary(lang, daily, today.date),
+      message: dailySummary(lang, picking ? withPicked(daily, {}) : daily, today.date),
       requestedSchema: {
         type: 'object',
         properties: {
+          ...(picking ? mentionFields(lang, daily, people) : {}),
           confirm: {
             type: 'boolean',
             title: t(lang, 'cli.confirm.title'),
@@ -316,7 +393,11 @@ async function confirmSubmission(
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
     throw new ToolError('not_confirmed', 'the person did not confirm the daily. Nothing was sent.');
   }
-  return { confirmation: 'human', shownDate: today.date };
+  return {
+    confirmation: 'human',
+    daily: picking ? withPicked(daily, answer.content) : daily,
+    shownDate: today.date,
+  };
 }
 
 function dateMismatchNote(shown: string | undefined, posted: unknown): string | undefined {
@@ -513,6 +594,13 @@ export function registerTools(server: McpServer, io: Io): void {
         support: DailySubmissionSchema.shape.support.describe(
           'What the person needs help with from others, without being blocked.',
         ),
+        language: z
+          .string()
+          .max(35)
+          .optional()
+          .describe(
+            'The language the person writes to you in, as a BCP 47 tag such as pt-BR or en. Standcast asks the person in this language.',
+          ),
         confirmed: z
           .literal(true, { error: CONFIRMATION_RULE })
           .optional()
@@ -544,14 +632,18 @@ export function registerTools(server: McpServer, io: Io): void {
           blockers: input.blockers,
           support: input.support,
         });
-        const { confirmation, shownDate } = await confirmSubmission(
+        const {
+          confirmation,
+          shownDate,
+          daily: confirmed,
+        } = await confirmSubmission(
           server,
-          cliLanguage(io.env),
+          input.language ? negotiateLanguage(input.language) : cliLanguage(io.env),
           s,
           daily,
           input.confirmed,
         );
-        const result = (await postDaily(s.apiUrl, s.token, daily, confirmation)) as Record<
+        const result = (await postDaily(s.apiUrl, s.token, confirmed, confirmation)) as Record<
           string,
           unknown
         >;
@@ -690,6 +782,43 @@ export function registerTools(server: McpServer, io: Io): void {
         async () => {
           const s = await session(io, input.org);
           return getManage(s.apiUrl, s.token, 'teams', { org: s.org });
+        },
+        { untrusted: true },
+      ),
+  );
+
+  server.registerTool(
+    'standcast_list_people',
+    {
+      title: 'List the people a daily can mention',
+      description:
+        'Lists the people of the organization that can be mentioned on a blocker or a support request, with their GitHub login, name and teams. Use the login (lowercase) in the mentions of an item. When pickInForm is true, the confirmation form of standcast_submit_daily asks the person who should resolve each blocker and support request: do not ask in the chat.',
+      inputSchema: { org },
+      outputSchema: {
+        org: z.string(),
+        pickInForm: z.boolean(),
+        people: z.array(
+          z.looseObject({
+            login: z.string(),
+            name: z.string().nullable(),
+            teams: z.array(z.string()),
+          }),
+        ),
+        untrusted,
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    (input) =>
+      respond(
+        async () => {
+          const s = await session(io, input.org);
+          const pickInForm = Boolean(server.server.getClientCapabilities()?.elicitation?.form);
+          return { ...(await getPeople(s.apiUrl, s.token, s.org)), pickInForm };
         },
         { untrusted: true },
       ),

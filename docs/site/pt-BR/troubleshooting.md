@@ -19,7 +19,7 @@ Um impedimento foi reportado, mas não havia ninguém para recebê-lo. Isso acon
 ## Ninguém recebeu o meu impedimento
 
 1. **Cada impedimento é encaminhado uma vez.** Um impedimento com link é identificado pelo link: reescrever o texto ou enviar a daily de novo não envia outra vez. Um impedimento sem link é identificado pelo texto. No máximo 10 impedimentos diferentes por daily são encaminhados.
-2. **O link decide.** Um pull request da sua própria organização vai para os revisores solicitados, depois para os CODEOWNERS. Um link de outra organização, um link malformado ou um pull request que não existe vai para os gestores. Sem link, vai para os gestores.
+2. **As pessoas escolhidas decidem, depois o link.** Se você escolheu pessoas para o impedimento, ele vai para elas. Senão, um pull request da sua própria organização vai para os revisores solicitados, depois para os CODEOWNERS. Um link de outra organização, um link malformado ou um pull request que não existe vai para os gestores. Sem link, vai para os gestores.
 3. **Você nunca é destinatário** do seu próprio impedimento.
 4. **As pessoas precisam de identidade no chat**, no Slack ou no Google Chat, conforme o time. Se nenhuma das pessoas encontradas tem, o impedimento vai para os gestores. Um gestor sem identidade aparece na página de setup como `no_chat_identity` com o login dele. Se não há nenhum gestor para receber, a página de setup mostra `no_route_target`.
 

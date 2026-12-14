@@ -54,6 +54,7 @@ export function createTestApp(
       listPullRequestFiles: async () => [],
       listOpenPullRequestSnapshots: async () => [],
       listPendingPullRequests: async () => ({ items: [], truncated: false }),
+      listUserNames: async () => new Map(),
       lookupPlannedPullRequests: async () => new Map(),
       fetchCodeowners: async () => null,
       createCheckRun: async () => {},

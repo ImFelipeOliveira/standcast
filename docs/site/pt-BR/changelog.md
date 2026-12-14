@@ -10,6 +10,22 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+### 0.24.1 — 14/12/2026
+
+- O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LC_ALL` ou `LANG`).
+
+### 0.24.0 — 11/12/2026
+
+- Quando o seu agente suporta formulários (elicitation do MCP), como o Claude Code, você escolhe quem deve resolver cada impedimento ou pedido de apoio numa lista do formulário de confirmação, em vez de responder com números ou logins no chat.
+- O instalador, quando usa wget como alternativa ao curl, agora baixa só por HTTPS se o wget suportar `--https-only`. Em builds do wget sem essa opção, como o BusyBox wget, o download não muda.
+
+### 0.23.0 — 11/12/2026
+
+- O lembrete da daily agora mostra cada frase numa linha, no Slack e no Google Chat.
+- Na sua daily você pode escolher quem deve resolver cada impedimento ou pedido de apoio. O Standcast menciona essas pessoas ao lado do item na publicação do chat, no consolidado e no resumo dele, e envia o impedimento por mensagem direta a quem foi escolhido, em vez de definir os destinatários automaticamente; quando nenhuma dessas pessoas tem conta de chat vinculada, os gestores do time recebem (pedidos de apoio não recebem mensagem direta). Peça a lista de pessoas ao seu agente ou rode `standcast people`. Veja [Encaminhamento de impedimentos](/pt-BR/how-it-works#encaminhamento-de-impedimentos).
+
+### 0.22.1 — 11/12/2026
+
 ### 0.22.0 — 10/12/2026
 
 - Quem entra começa em dois passos: instalar o plugin e rodar `/daily`. Com o Node.js instalado, o plugin do Claude Code inicia o servidor MCP com uma `standcast` instalada de versão pelo menos igual à do plugin, ou com o `npx`, então não há CLI para instalar nem reinício. Sem o Node.js, a `/daily` usa a CLI.

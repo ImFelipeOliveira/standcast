@@ -50,7 +50,7 @@ No. Suggested blockers show only to you, in your draft. Your manager sees a bloc
 
 ## Who receives my blocker?
 
-Each new blocker goes once by direct message to the reviewers of the linked pull request, or its CODEOWNERS, or the team managers. See [Blocker routing](/how-it-works#blocker-routing).
+Each new blocker goes once by direct message to the people you picked for it or, without a pick, to the reviewers of the linked pull request, or its CODEOWNERS, or the team managers. See [Blocker routing](/how-it-works#blocker-routing).
 
 ## Can I configure Standcast without a `.github-private` or `.github` repository?
 

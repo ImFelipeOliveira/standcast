@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   buildBlockerAlert,
+  buildDailyPost,
   buildDigest,
   LINK_CHAT_ACCOUNT_ACTION,
   type Message,
@@ -38,6 +39,26 @@ describe('renderSlack blocker alert', () => {
 });
 
 describe('renderSlack', () => {
+  test('renders item mentions as slack mentions', () => {
+    const msg = buildDailyPost(
+      {
+        login: 'bob',
+        daily: {
+          org: 'acme',
+          yesterday: [],
+          today: [],
+          blockers: [{ text: 'Launch', mentions: ['alice'] }],
+          support: [],
+        },
+      },
+      { name: 'backend', language: 'en', members: ['bob'] } as unknown as TeamConfig,
+      '2026-10-27',
+      false,
+      new Map([['alice', 'U0123ABCD']]),
+    );
+    expect(JSON.stringify(renderSlack(msg).blocks)).toContain('Launch → <@U0123ABCD>');
+  });
+
   test('message actions do not change the slack payload', () => {
     const plain: Message = { fallbackText: 'fb', blocks: [{ type: 'paragraph', content: ['hi'] }] };
     const withLink: Message = {
