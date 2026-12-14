@@ -287,6 +287,7 @@ describe('sendProductionReport', () => {
       call.url.pathname.endsWith('/issue/ENG-42')
         ? {
             body: JSON.stringify({
+              key: 'ENG-42',
               fields: { summary: 'Export to CSV', description: null, labels: [] },
             }),
           }

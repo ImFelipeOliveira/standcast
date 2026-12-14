@@ -183,7 +183,7 @@ members:
   test('card text of another project is not read', async () => {
     const s = await setup(
       'cloud-t7',
-      json({ fields: { summary: 'Export', description: null, labels: [] } }),
+      json({ key: 'ENG-1', fields: { summary: 'Export', description: null, labels: [] } }),
     );
     const tracker = await s.build();
     expect(await tracker.cardText('OPS-1')).toBeNull();
@@ -191,5 +191,15 @@ members:
     expect(s.jira.calls).toHaveLength(0);
     const text = await tracker.cardText('ENG-1', 'acme.atlassian.net');
     expect(text?.title).toBe('Export');
+  });
+
+  test('card text of a moved issue from another project is not returned', async () => {
+    const s = await setup(
+      'cloud-t8',
+      json({ key: 'SEC-3', fields: { summary: 'Rotate keys', description: null, labels: [] } }),
+    );
+    const tracker = await s.build();
+    expect(await tracker.cardText('ENG-42')).toBeNull();
+    expect(s.jira.calls).toHaveLength(1);
   });
 });

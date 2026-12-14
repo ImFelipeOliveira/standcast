@@ -11,10 +11,10 @@ import {
 import { findUserByEmail, LinearAuthError, LinearRateLimitError } from '@standcast/linear';
 import type { Deps, WorkerDeps } from '../../deps';
 import { logError } from '../../log-error';
-import { resolveTeams } from '../../teams';
 import { jiraClientFor } from '../jira/jira-access';
 import { linkJiraByEmail } from '../jira/jira-identity';
 import { LinkStopped } from '../tracker/link-stopped';
+import { configPeople } from '../tracker/tracker-support';
 import { type LinearAccess, linearClientFor } from './linear-access';
 
 export const LINK_TRACKER_IDENTITIES_JOB = 'link-tracker-identities';
@@ -76,21 +76,6 @@ export async function enqueueLinkTrackerIdentity(
         installationId: String(installationId),
       });
     });
-}
-
-export async function configPeople(
-  deps: Pick<Deps, 'github' | 'now'>,
-  installationId: number,
-  owner: string,
-  config: StandcastConfig,
-): Promise<Set<string>> {
-  const teams = await resolveTeams(deps, installationId, owner, config);
-  const people = new Set<string>();
-  for (const team of teams) {
-    for (const login of [...team.memberLogins, ...team.managerLogins])
-      people.add(login.toLowerCase());
-  }
-  return people;
 }
 
 async function linkLinear(

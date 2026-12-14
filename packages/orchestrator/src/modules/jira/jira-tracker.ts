@@ -19,7 +19,6 @@ import {
   lookupPlannedIssues,
 } from '@standcast/jira';
 import { logError } from '../../log-error';
-import { configPeople } from '../linear/tracker-identity';
 import {
   type CardOwners,
   type CardText,
@@ -28,6 +27,7 @@ import {
   type StaleCards,
 } from '../tracker/project-tracker';
 import type { TrackerDeps, TrackerFor } from '../tracker/tracker-for';
+import { TrackerSupport } from '../tracker/tracker-support';
 import { type JiraAccess, jiraClientFor } from './jira-access';
 import { jiraAccountIdFor, loginForJiraAccount } from './jira-identity';
 import { sitePriorities } from './site-priorities';
@@ -35,16 +35,26 @@ import { sitePriorities } from './site-priorities';
 class JiraTracker implements ProjectTracker {
   readonly connected = true;
   readonly provider = 'jira' as const;
-  private people: Promise<Set<string>> | null = null;
+  private readonly support: TrackerSupport;
 
   constructor(
     private readonly deps: TrackerDeps,
     private readonly access: JiraAccess,
     private readonly installationId: number,
-    private readonly owner: string,
+    owner: string,
     private readonly config: StandcastConfig,
     private readonly projectKey: string,
-  ) {}
+  ) {
+    this.support = new TrackerSupport(
+      deps,
+      installationId,
+      owner,
+      config,
+      'jira',
+      (error) => error instanceof JiraAuthError,
+      access.invalidate,
+    );
+  }
 
   async cardOwners(ref: Ref): Promise<CardOwners | null> {
     const key = this.ownKey(ref.url);
@@ -52,7 +62,7 @@ class JiraTracker implements ProjectTracker {
     try {
       const issue = await getIssueOwners(this.access.client, key);
       if (!issue) return null;
-      const people = await this.resolvePeople();
+      const people = await this.support.resolvePeople();
       const loginFor = (accountId: string | null) =>
         accountId
           ? loginForJiraAccount(this.deps, this.installationId, this.config, people, accountId)
@@ -69,7 +79,7 @@ class JiraTracker implements ProjectTracker {
       };
     } catch (error) {
       if (error instanceof JiraAuthError) {
-        await this.invalidateQuietly();
+        await this.support.invalidateQuietly();
         return null;
       }
       logError('jira card lookup failed', error, { installationId: String(this.installationId) });
@@ -83,10 +93,15 @@ class JiraTracker implements ProjectTracker {
       return null;
     }
     try {
-      return await getIssueText(this.access.client, this.access.host, identifier.toUpperCase());
+      const text = await getIssueText(
+        this.access.client,
+        this.access.host,
+        identifier.toUpperCase(),
+      );
+      return text && this.ownsKey(text.identifier) ? text : null;
     } catch (error) {
       if (error instanceof JiraAuthError) {
-        await this.invalidateQuietly();
+        await this.support.invalidateQuietly();
         return null;
       }
       if (error instanceof JiraNotFoundError) return null;
@@ -97,7 +112,7 @@ class JiraTracker implements ProjectTracker {
   async listActivity(login: string, since: Date): Promise<ActivityItem[]> {
     const accountId = await this.accountId(login);
     if (!accountId) return [];
-    return this.guard(() =>
+    return this.support.guard(() =>
       listIssueActivity(this.access.client, {
         ...this.scope(accountId),
         since,
@@ -109,13 +124,13 @@ class JiraTracker implements ProjectTracker {
   async listStaleInProgress(login: string): Promise<StaleCards> {
     const accountId = await this.accountId(login);
     if (!accountId) return { cards: [], truncated: false };
-    return this.guard(() => listStaleInProgress(this.access.client, this.scope(accountId)));
+    return this.support.guard(() => listStaleInProgress(this.access.client, this.scope(accountId)));
   }
 
   async listAssignedOpen(login: string): Promise<Pending> {
     const accountId = await this.accountId(login);
     if (!accountId) return { items: [], truncated: false };
-    return this.guard(async () =>
+    return this.support.guard(async () =>
       listAssignedOpen(this.access.client, {
         ...this.scope(accountId),
         priorities: await sitePriorities(this.access, this.deps.now()),
@@ -132,7 +147,7 @@ class JiraTracker implements ProjectTracker {
     if (!accountId) return new Map();
     const targets = refs.filter((ref) => this.ownKey(ref.url) !== null);
     if (targets.length === 0) return new Map();
-    return this.guard(() =>
+    return this.support.guard(() =>
       lookupPlannedIssues(this.access.client, {
         host: this.access.host,
         accountId,
@@ -159,35 +174,6 @@ class JiraTracker implements ProjectTracker {
 
   private accountId(login: string): Promise<string | null> {
     return jiraAccountIdFor(this.deps, this.installationId, this.config, login);
-  }
-
-  private async guard<T>(call: () => Promise<T>): Promise<T> {
-    try {
-      return await call();
-    } catch (error) {
-      if (error instanceof JiraAuthError) await this.invalidateQuietly();
-      throw error;
-    }
-  }
-
-  private async invalidateQuietly(): Promise<void> {
-    try {
-      await this.access.invalidate();
-    } catch (failure) {
-      logError('jira connection invalidation failed', failure, {
-        installationId: String(this.installationId),
-      });
-    }
-  }
-
-  private resolvePeople(): Promise<Set<string>> {
-    this.people ??= configPeople(this.deps, this.installationId, this.owner, this.config).catch(
-      (error: unknown) => {
-        this.people = null;
-        throw error;
-      },
-    );
-    return this.people;
   }
 }
 

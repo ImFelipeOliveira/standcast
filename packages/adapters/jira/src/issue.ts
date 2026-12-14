@@ -41,9 +41,10 @@ const ownersIssue = z.object({
 const bulkIssue = z.object({ key: z.string(), fields: z.object({ assignee: person }) });
 
 const textIssue = z.object({
+  key: z.string(),
   fields: z.object({
     summary: z.string().nullish(),
-    description: z.unknown(),
+    description: z.unknown().optional(),
     labels: z.array(z.string()).nullish(),
   }),
 });
@@ -137,8 +138,8 @@ export async function getIssueText(
   if (!parsed.success) return null;
   const { fields } = parsed.data;
   return {
-    identifier: key,
-    url: jiraIssueUrl(host, key),
+    identifier: parsed.data.key,
+    url: jiraIssueUrl(host, parsed.data.key),
     title: fields.summary ?? '',
     description: adfToText(fields.description),
     labels: fields.labels ?? [],

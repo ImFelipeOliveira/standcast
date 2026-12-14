@@ -30,8 +30,9 @@ import {
   type ProjectTracker,
   type StaleCards,
 } from '../tracker/project-tracker';
+import { TrackerSupport } from '../tracker/tracker-support';
 import { type LinearAccess, type LinearAccessDeps, linearClientFor } from './linear-access';
-import { configPeople, loginForLinearUser } from './tracker-identity';
+import { loginForLinearUser } from './tracker-identity';
 
 export type LinearTrackerDeps = LinearAccessDeps & Pick<Deps, 'github'>;
 
@@ -40,16 +41,26 @@ const FINAL_GRAPHQL_CODES = new Set(['FORBIDDEN', 'INVALID_INPUT']);
 class LinearTracker implements ProjectTracker {
   readonly connected = true;
   readonly provider = 'linear' as const;
-  private people: Promise<Set<string>> | null = null;
+  private readonly support: TrackerSupport;
 
   constructor(
     private readonly deps: LinearTrackerDeps,
     private readonly access: LinearAccess,
     private readonly installationId: number,
-    private readonly owner: string,
+    owner: string,
     private readonly config: StandcastConfig,
     private readonly teamKey: string,
-  ) {}
+  ) {
+    this.support = new TrackerSupport(
+      deps,
+      installationId,
+      owner,
+      config,
+      'linear',
+      (error) => error instanceof LinearAuthError,
+      access.invalidate,
+    );
+  }
 
   async cardOwners(ref: Ref): Promise<CardOwners | null> {
     const parsed = parseLinearIssueUrl(ref.url);
@@ -61,12 +72,12 @@ class LinearTracker implements ProjectTracker {
       issue = await getIssue(this.access.client, parsed.identifier);
     } catch (error) {
       logError('linear card lookup failed', error, extra);
-      if (error instanceof LinearAuthError) await this.invalidateQuietly();
+      if (error instanceof LinearAuthError) await this.support.invalidateQuietly();
       return null;
     }
     if (!issue) return null;
     try {
-      const people = await this.resolvePeople();
+      const people = await this.support.resolvePeople();
       const loginFor = (user: LinearUser | null) =>
         user
           ? loginForLinearUser(this.deps, this.installationId, this.config, people, user)
@@ -95,7 +106,7 @@ class LinearTracker implements ProjectTracker {
       card = await getIssueText(this.access.client, identifier);
     } catch (error) {
       logError('linear card text failed', error, { installationId: String(this.installationId) });
-      if (error instanceof LinearAuthError) await this.invalidateQuietly();
+      if (error instanceof LinearAuthError) await this.support.invalidateQuietly();
       const final =
         error instanceof LinearAuthError ||
         (error instanceof LinearGraphqlError && FINAL_GRAPHQL_CODES.has(error.code ?? ''));
@@ -116,7 +127,7 @@ class LinearTracker implements ProjectTracker {
   async listActivity(login: string, since: Date): Promise<ActivityItem[]> {
     const userId = await this.linearUserId(login);
     if (!userId) return [];
-    return this.guard(() =>
+    return this.support.guard(() =>
       listCardActivity(this.access.client, { userId, teamKey: this.teamKey, since }),
     );
   }
@@ -124,7 +135,7 @@ class LinearTracker implements ProjectTracker {
   async listStaleInProgress(login: string): Promise<StaleCards> {
     const userId = await this.linearUserId(login);
     if (!userId) return { cards: [], truncated: false };
-    return this.guard(() =>
+    return this.support.guard(() =>
       listStaleInProgress(this.access.client, { userId, teamKey: this.teamKey }),
     );
   }
@@ -132,7 +143,7 @@ class LinearTracker implements ProjectTracker {
   async listAssignedOpen(login: string): Promise<Pending> {
     const userId = await this.linearUserId(login);
     if (!userId) return { items: [], truncated: false };
-    return this.guard(() =>
+    return this.support.guard(() =>
       listAssignedOpen(this.access.client, { userId, teamKey: this.teamKey }),
     );
   }
@@ -149,40 +160,13 @@ class LinearTracker implements ProjectTracker {
       (ref) => parseLinearIssueUrl(ref.url)?.workspace.toLowerCase() === workspace,
     );
     if (targets.length === 0) return new Map();
-    return this.guard(() => lookupPlannedCards(this.access.client, { userId, since, targets }));
+    return this.support.guard(() =>
+      lookupPlannedCards(this.access.client, { userId, since, targets }),
+    );
   }
 
   private linearUserId(login: string): Promise<string | null> {
     return getIdentityByLogin(this.deps.db, this.installationId, 'linear', login);
-  }
-
-  private async guard<T>(call: () => Promise<T>): Promise<T> {
-    try {
-      return await call();
-    } catch (error) {
-      if (error instanceof LinearAuthError) await this.invalidateQuietly();
-      throw error;
-    }
-  }
-
-  private async invalidateQuietly(): Promise<void> {
-    try {
-      await this.access.invalidate();
-    } catch (failure) {
-      logError('linear connection invalidation failed', failure, {
-        installationId: String(this.installationId),
-      });
-    }
-  }
-
-  private resolvePeople(): Promise<Set<string>> {
-    this.people ??= configPeople(this.deps, this.installationId, this.owner, this.config).catch(
-      (error: unknown) => {
-        this.people = null;
-        throw error;
-      },
-    );
-    return this.people;
   }
 }
 

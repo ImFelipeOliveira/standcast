@@ -95,6 +95,28 @@ describe('getIssueOwners', () => {
 });
 
 describe('getIssueText', () => {
+  test('an issue without a description field still returns its title and labels', async () => {
+    const { client } = setup({
+      issue: { key: 'ENG-1', fields: { summary: 'Fix login', labels: ['bug'] } },
+    });
+    expect(await getIssueText(client, 'acme.atlassian.net', 'ENG-1')).toEqual({
+      identifier: 'ENG-1',
+      url: 'https://acme.atlassian.net/browse/ENG-1',
+      title: 'Fix login',
+      description: '',
+      labels: ['bug'],
+    });
+  });
+
+  test('a moved issue reports the key of the issue Jira found', async () => {
+    const { client } = setup({
+      issue: { key: 'SEC-3', fields: { summary: 'Rotate keys', description: null, labels: [] } },
+    });
+    const out = await getIssueText(client, 'acme.atlassian.net', 'ENG-42');
+    expect(out?.identifier).toBe('SEC-3');
+    expect(out?.url).toBe('https://acme.atlassian.net/browse/SEC-3');
+  });
+
   test('issue text turns the description into plain text', async () => {
     const text = (t: string) => ({ type: 'text', text: t });
     const { f, client } = setup({
