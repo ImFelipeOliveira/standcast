@@ -299,6 +299,7 @@ async function describeAll(
         tally.written++;
       } catch (error) {
         if (error instanceof TextModelError && SKIPPED_CODES.includes(error.code)) {
+          items[index] = null;
           tally.skipped.push({ code: error.code, pullRequest, url });
           logError('production report item skipped', error, { team: ctx.team.name, pullRequest });
           const [first] = tally.skipped;

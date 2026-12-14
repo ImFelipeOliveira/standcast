@@ -1136,7 +1136,7 @@ teams:
       { textModel: model.textModel },
     );
     const logged = await errorsLogged(() => sendProductionReport(deps, job));
-    expect((await storedItems()).map((i) => i.title)).toEqual(['export', 'import']);
+    expect((await storedItems()).map((i) => i.title)).toStrictEqual(['export', 'import']);
     expect(posted).toHaveLength(1);
     expect(posted[0]?.msg.fallbackText).toContain('export');
     expect(posted[0]?.msg.fallbackText).toContain('import');
