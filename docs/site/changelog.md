@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+### 0.24.1 — 2026-12-14
+
 - The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LC_ALL` or `LANG`).
 - Yesterday is built from more of your local work: the first 5 and last 7 prompts of each session instead of the first 5, the commands that changed something (push, merge, pull request commands, write API calls) with whether they succeeded, the last reply, and your commits per branch, including branches without a pull request and commits not pushed yet. The skill says something was pushed, merged or deployed only when the draft shows it, and leaves out the prompts you write while preparing a daily.
 - The CLI and the MCP server refuse to send a daily whose text looks like a token or password, an email address, a phone number, a CPF or a CNPJ, and name the item to rewrite.

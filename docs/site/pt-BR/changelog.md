@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+### 0.24.1 — 14/12/2026
+
 - O formulário de confirmação da daily agora pergunta no idioma que você usa com o seu agente, em vez de seguir o idioma do sistema (`LC_ALL` ou `LANG`).
 - O ontem usa mais do seu trabalho local: os 5 primeiros e os 7 últimos prompts de cada sessão, em vez dos 5 primeiros, os comandos que mudaram algo (push, merge, comandos de pull request, chamadas de escrita em APIs) com o resultado de cada um, a última resposta, e os seus commits por branch, incluindo branches sem pull request e commits ainda não enviados. A skill só diz que algo foi enviado, mergeado ou publicado quando o rascunho mostra isso, e deixa de fora os prompts feitos enquanto você prepara a daily.
 - A CLI e o servidor MCP se recusam a enviar uma daily com texto que parece token ou senha, e-mail, telefone, CPF ou CNPJ, e apontam o item a reescrever.
