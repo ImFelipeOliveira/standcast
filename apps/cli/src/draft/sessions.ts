@@ -317,7 +317,7 @@ function commandSteps(command: string): string[] {
     steps.push(...line.split(STEP_SEPARATOR));
     heredocEnd = HEREDOC.exec(line)?.[2] ?? null;
   }
-  return steps;
+  return steps.filter((step) => step.trim());
 }
 
 type FoundAction = { kind: SessionActionKind; what: string; settled: boolean };
