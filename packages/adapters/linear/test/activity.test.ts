@@ -130,6 +130,91 @@ async function activityOf(nodes: unknown[]) {
   return { items, sent: JSON.parse(f.calls[0]?.body ?? '') };
 }
 
+const edits = (count: number, at: string) =>
+  Array.from({ length: count }, () => change(at, null, null));
+
+const page = (nodes: unknown[], after: string | null) => ({
+  nodes,
+  pageInfo: { hasNextPage: after !== null, endCursor: after },
+});
+
+async function pagedActivityOf(nodes: unknown[], older: () => unknown) {
+  const f = fakeFetch((call) => {
+    const after = JSON.parse(call.body).variables.after;
+    const data = after ? { issue: { history: older() } } : { issues: { nodes } };
+    return { body: JSON.stringify({ data }) };
+  });
+  const items = await listCardActivity(createLinearClient('t', f.fetch), {
+    userId: 'u1',
+    teamKey: 'ENG',
+    since,
+  });
+  return { items, sent: f.calls.map((c) => JSON.parse(c.body)) };
+}
+
+test('a move behind a full page of other changes is read from the next history page', async () => {
+  const { items, sent } = await pagedActivityOf(
+    [issue({ history: page(edits(50, '2026-10-30T18:00:00.000Z'), 'p1') })],
+    () =>
+      page(
+        [
+          change('2026-10-30T16:00:00.000Z', null, null),
+          change('2026-10-30T15:00:00.000Z', ['In Progress', 'started'], 'In Review'),
+        ],
+        'p2',
+      ),
+  );
+  expect(items).toEqual([
+    {
+      kind: 'card_moved',
+      title: 'Moved one',
+      url: 'https://linear.app/acme/issue/ENG-9',
+      repo: 'ENG',
+      at: new Date('2026-10-30T15:00:00.000Z'),
+      state: 'In Review',
+      previousState: 'In Progress',
+    },
+  ]);
+  expect(sent).toHaveLength(2);
+  expect(sent[1].variables).toEqual({ id: 'x', after: 'p1' });
+  expect(sent[1].query).toContain('history(first: 50, after: $after)');
+});
+
+test('older history pages stop at three for all cards together', async () => {
+  const noisy = (url: string) =>
+    issue({ url, history: page(edits(50, '2026-10-30T18:00:00.000Z'), 'p') });
+  const { items, sent } = await pagedActivityOf(
+    [noisy('https://linear.app/acme/issue/ENG-9'), noisy('https://linear.app/acme/issue/ENG-10')],
+    () => page(edits(50, '2026-10-30T17:00:00.000Z'), 'p'),
+  );
+  expect(items).toEqual([]);
+  expect(sent).toHaveLength(4);
+});
+
+test('no older history page when the first one reaches before the window or the card is done', async () => {
+  const { items, sent } = await pagedActivityOf(
+    [
+      issue({
+        history: page(
+          [
+            ...edits(49, '2026-10-30T18:00:00.000Z'),
+            change('2026-10-28T10:00:00.000Z', null, null),
+          ],
+          'p',
+        ),
+      }),
+      issue({
+        url: 'https://linear.app/acme/issue/ENG-10',
+        completedAt: '2026-10-30T09:00:00.000Z',
+        history: page(edits(50, '2026-10-30T18:00:00.000Z'), 'p'),
+      }),
+    ],
+    () => page([change('2026-10-29T15:00:00.000Z', ['In Progress', 'started'], 'In Review')], null),
+  );
+  expect(items.map((i) => i.kind)).toEqual(['card_done']);
+  expect(sent).toHaveLength(1);
+});
+
 test('a card that changed state in the window is card_moved with the latest change', async () => {
   const { items, sent } = await activityOf([
     issue({
