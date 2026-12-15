@@ -102,6 +102,21 @@ describe('listActivity', () => {
     await expect(listActivity(octokit, 'acme', 'alice', since)).rejects.toThrow();
   });
 
+  test('a review search with partial errors fails the source', async () => {
+    const { octokit } = octokitWith({
+      ...routes(),
+      'POST /graphql': {
+        body: JSON.stringify({
+          data: { search: { nodes: [reviewedNode([], { reviews: null })] } },
+          errors: [{ path: ['search', 'nodes', 0, 'reviews'], message: 'Something went wrong' }],
+        }),
+      },
+    });
+    await expect(listActivity(octokit, 'acme', 'alice', since)).rejects.toThrow(
+      'GitHub review search returned partial results',
+    );
+  });
+
   test('formats since as ISO date-time and scopes to the org', async () => {
     const { octokit, calls } = octokitWith(routes());
     await listActivity(octokit, 'acme', 'alice', since);
