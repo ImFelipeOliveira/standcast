@@ -77,7 +77,7 @@ Tokens that look like secrets (API keys, GitHub, Slack, Standcast and AWS tokens
 
 To turn it off, sessions and commits alike, set `STANDCAST_SESSIONS=off` in your environment, or ask the agent not to use your sessions.
 
-Before sending a daily, the CLI and the MCP server refuse one whose text looks like a token or password, an email address, a phone number, a CPF or a CNPJ, and name the item, so it can be rewritten without that data. Nothing is sent until it is.
+Before sending a daily, the CLI and the MCP server refuse one whose text or link titles look like a token or password, an email address, a Brazilian phone number, a CPF or a CNPJ, and name the item, so it can be rewritten without that data. Nothing is sent until it is. The check knows common formats only: phone numbers from other countries and unusual formats can pass, so review the daily before you confirm it.
 
 ### Not connected yet <Badge type="info" text="coming" />
 

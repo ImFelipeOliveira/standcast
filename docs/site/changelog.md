@@ -12,7 +12,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 - The draft no longer lists as yesterday's review a pull request you reviewed earlier and someone updated since your last daily. A review counts only when you submitted it in that time, at the time you submitted it.
 - Yesterday is built from more of your local work: the first 5 and last 7 prompts of each session instead of the first 5, the commands that changed something (push, merge, pull request commands, write API calls) with whether they succeeded, the last reply, and your commits per branch, including branches without a pull request and commits not pushed yet. The skill says something was pushed, merged or deployed only when the draft shows it, and leaves out the prompts you write while preparing a daily.
-- The CLI and the MCP server refuse to send a daily whose text looks like a token or password, an email address, a phone number, a CPF or a CNPJ, and name the item to rewrite.
+- The CLI and the MCP server refuse to send a daily whose text or link titles look like a token or password, an email address, a Brazilian phone number, a CPF or a CNPJ, and name the item to rewrite.
 - The draft shows your pull requests that reached the staging or production branch of your team's production report since your last daily (`pr_deployed`), and your Linear cards that changed state in another way than starting or finishing, such as from in progress to in review (`card_moved`).
 
 ### 0.24.1 — 2026-12-14

@@ -77,7 +77,7 @@ Trechos que parecem segredos (API keys, tokens do GitHub, do Slack, do Standcast
 
 Para desligar, tanto as sessões quanto os commits, defina `STANDCAST_SESSIONS=off` no seu ambiente, ou peça ao agente para não usar as suas sessões.
 
-Antes de enviar uma daily, a CLI e o servidor MCP recusam a que tem no texto algo que parece token ou senha, e-mail, telefone, CPF ou CNPJ, e apontam o item, para que ele seja reescrito sem esse dado. Nada é enviado antes disso.
+Antes de enviar uma daily, a CLI e o servidor MCP recusam a que tem, no texto ou no título de um link, algo que parece token ou senha, e-mail, telefone do Brasil, CPF ou CNPJ, e apontam o item, para que ele seja reescrito sem esse dado. Nada é enviado antes disso. A checagem conhece só os formatos comuns: telefones de outros países e formatos incomuns podem passar, então revise a daily antes de confirmar.
 
 ### Ainda não conectados <Badge type="info" text="em breve" />
 
