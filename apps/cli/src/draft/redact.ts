@@ -179,8 +179,9 @@ function redactLabeled(text: string, explicitOnly = false): string {
     const shaped = value.length >= 8 && (/\d/.test(value) || value.length >= MIN_LABELED_VALUE);
     const assignedPassword =
       PASSWORD_LABEL.test(label) && (quote !== undefined || gap.includes('='));
+    const schemeSecret = scheme.length > 0 && !isWordLike(value);
     const kept = explicitOnly
-      ? explicit && (assignedPassword || /[^A-Za-z]/.test(value))
+      ? explicit && (assignedPassword || schemeSecret || /[^A-Za-z]/.test(value))
       : explicit || shaped;
     if (value.length === 0 || !kept) continue;
 

@@ -33,8 +33,20 @@ describe('sensitiveKinds', () => {
     }
   });
 
+  test('finds a credential of letters only after a Basic or Bearer scheme', () => {
+    for (const text of [
+      'Authorization: Basic dXNlcjpwYXNz',
+      'Sent auth Bearer AbCdEfGhIjKlMnOp to the API',
+    ]) {
+      expect(sensitiveKinds(text)).toEqual(['credential']);
+    }
+  });
+
   test('leaves ordinary work text alone', () => {
     for (const text of [
+      'Added the Authorization: Bearer header to the client',
+      'Replaced Authorization: Basic with Bearer tokens',
+      'Sent auth: Bearer JWT to the API',
       'Fixed the password reset flow',
       'Password: added a rate limit to the reset flow',
       'Fixed the password: reset flow',
