@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../src/cli';
 import { credentialsPath, readCredentials, writeCredentials } from '../src/credentials';
@@ -823,6 +824,19 @@ describe('global flags', () => {
     const version = await makeIo();
     expect(await run(['--version'], version.io)).toBe(0);
     expect(version.out.join('').trim()).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  test('--version works from a working directory that was removed', async () => {
+    const removed = await mkdtemp(join(tmpdir(), 'standcast-removed-'));
+    const main = join(import.meta.dir, '..', 'src', 'main.ts');
+    const script = 'cd "$1" && rmdir "$1" && exec "$2" "$3" --version';
+    const result = Bun.spawnSync(['sh', '-c', script, 'sh', removed, process.execPath, main], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    expect(result.stderr.toString()).toBe('');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toMatch(/^\d+\.\d+\.\d+/);
   });
 
   test('unknown command exits 1', async () => {
