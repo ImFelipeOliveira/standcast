@@ -6,7 +6,7 @@ export type LocalCommits = {
   repo: string;
   branch: string;
   count: number;
-  unpushed: number;
+  unpushed: number | null;
   subjects: string[];
   at: string;
 };
@@ -15,7 +15,7 @@ type ReadInput = { cwds: string[]; since: Date; until: Date };
 
 type Commit = { sha: string; at: string; branch: string; subject: string };
 
-type RepoCommit = Commit & { repo: string; pushed: boolean };
+type RepoCommit = Commit & { repo: string; pushed: boolean | null };
 
 const LOG_TIMEOUT_MS = 10_000;
 const MAX_CHECKOUTS = 20;
@@ -54,13 +54,28 @@ function parseCommits(output: string, remotes: string[]): Commit[] {
   });
 }
 
-function goneBranches(output: string | null): Set<string> {
+function goneBranches(output: string): Set<string> {
   return new Set(
-    (output ?? '').split('\n').flatMap((line) => {
+    output.split('\n').flatMap((line) => {
       const [branch, track] = line.split('\t');
       return branch && track === '[gone]' ? [branch] : [];
     }),
   );
+}
+
+function pushedOf(
+  commit: Commit,
+  notOnRemote: Set<string> | null,
+  gone: Set<string> | null,
+): boolean | null {
+  if (!notOnRemote) return null;
+  if (!notOnRemote.has(commit.sha)) return true;
+  return gone ? gone.has(commit.branch) : null;
+}
+
+function either(a: boolean | null, b: boolean | null): boolean | null {
+  if (a || b) return true;
+  return a === null || b === null ? null : false;
 }
 
 function group(commits: RepoCommit[]): LocalCommits[] {
@@ -78,7 +93,9 @@ function group(commits: RepoCommit[]): LocalCommits[] {
       repo: newest.repo,
       branch: redactPath(newest.branch),
       count: list.length,
-      unpushed: list.filter((commit) => !commit.pushed).length,
+      unpushed: list.some((commit) => commit.pushed === null)
+        ? null
+        : list.filter((commit) => commit.pushed === false).length,
       subjects: list.slice(0, MAX_SUBJECTS).map((commit) => clampTitle(redact(commit.subject))),
       at: newest.at,
     };
@@ -128,14 +145,15 @@ async function readCheckout(
       'refs/heads',
     ]),
   ]);
-  if (log === null) return null;
-  const remoteNames = (remotes ?? '').split('\n').filter((name) => name.length > 0);
-  const gone = goneBranches(tracking);
-  const notOnRemote = new Set((local ?? '').split('\n').filter((sha) => sha.length > 0));
+  if (log === null || remotes === null) return null;
+  const remoteNames = remotes.split('\n').filter((name) => name.length > 0);
+  const gone = tracking === null ? null : goneBranches(tracking);
+  const notOnRemote =
+    local === null ? null : new Set(local.split('\n').filter((sha) => sha.length > 0));
   return parseCommits(log, remoteNames).map((commit) => ({
     ...commit,
     repo,
-    pushed: !notOnRemote.has(commit.sha) || gone.has(commit.branch),
+    pushed: pushedOf(commit, notOnRemote, gone),
   }));
 }
 
@@ -151,7 +169,7 @@ export async function readLocalCommits(
   for (const commit of results.flatMap((result) => result ?? [])) {
     const key = `${commit.repo}\n${commit.branch}\n${commit.sha}`;
     const known = unique.get(key);
-    unique.set(key, known ? { ...known, pushed: known.pushed || commit.pushed } : commit);
+    unique.set(key, known ? { ...known, pushed: either(known.pushed, commit.pushed) } : commit);
   }
   return group([...unique.values()]).sort((a, b) => b.at.localeCompare(a.at));
 }

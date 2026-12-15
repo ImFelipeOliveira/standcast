@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readLocalCommits } from '../../src/draft/local-commits';
+import type { GitRunner } from '../../src/draft/repo';
 
 const since = new Date('2026-10-31T00:00:00.000Z');
 const until = new Date('2026-11-01T00:00:00.000Z');
@@ -50,6 +51,31 @@ function cloneInto(origin: string, clone: string): void {
   git(clone, ['config', 'user.email', 'dev@acme.com']);
   git(clone, ['remote', 'set-url', 'origin', 'git@github.com:acme/app.git']);
   git(clone, ['config', 'remote.origin.pushurl', origin]);
+}
+
+type Answers = Record<'log' | 'local' | 'remote' | 'tracking', string | null>;
+
+function fakeGit(checkouts: Record<string, Partial<Answers>>): GitRunner {
+  return async (args) => {
+    const answers: Answers = {
+      log: '',
+      local: '',
+      remote: 'origin\n',
+      tracking: '',
+      ...checkouts[args[1] ?? ''],
+    };
+    if (args.includes('--git-common-dir')) return `${args[1]}\n`;
+    if (args.includes('user.email')) return 'dev@acme.com\n';
+    if (args.includes('get-url')) return 'git@github.com:acme/app.git\n';
+    if (args.includes('--source')) return answers.log;
+    if (args.includes('--not')) return answers.local;
+    if (args.includes('for-each-ref')) return answers.tracking;
+    return answers.remote;
+  };
+}
+
+function entry(sha: string, branch: string, at: string): string {
+  return [sha, at, `refs/heads/${branch}`, `Subject ${sha}`].join('\x1f');
 }
 
 async function repos(): Promise<{ origin: string; clone: string }> {
@@ -170,6 +196,33 @@ describe('readLocalCommits', () => {
         subjects: ['Polish the report', 'Share the report'],
         at: '2026-10-31T11:00:00.000Z',
       },
+    ]);
+  });
+
+  test('reports the push state as unknown when git could not check it', async () => {
+    const log = [
+      entry('a1', 'feat/a', '2026-10-31T10:00:00Z'),
+      entry('b1', 'feat/b', '2026-10-31T09:00:00Z'),
+    ].join('\n');
+    const read = async (checkouts: Record<string, Partial<Answers>>) =>
+      (
+        await readLocalCommits({ cwds: Object.keys(checkouts), since, until }, fakeGit(checkouts))
+      ).map((c) => [c.branch, c.unpushed]);
+
+    expect(await read({ '/work/a': { log, local: null } })).toEqual([
+      ['feat/a', null],
+      ['feat/b', null],
+    ]);
+    expect(await read({ '/work/a': { log, local: 'a1\n', tracking: null } })).toEqual([
+      ['feat/a', null],
+      ['feat/b', 0],
+    ]);
+    expect(await read({ '/work/a': { log, remote: null } })).toEqual([]);
+    expect(
+      await read({ '/work/a': { log, local: null }, '/work/b': { log, local: 'a1\n' } }),
+    ).toEqual([
+      ['feat/a', null],
+      ['feat/b', 0],
     ]);
   });
 
