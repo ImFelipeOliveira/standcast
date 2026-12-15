@@ -599,7 +599,7 @@ describe('readSessions', () => {
     expect(session?.recap).toBe(false);
   });
 
-  test('splits a command only outside quotes and comments', async () => {
+  test('splits a command only outside quotes, substitutions and comments', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));
     const commands = [
@@ -608,6 +608,11 @@ describe('readSessions', () => {
       'git commit -m "fix: a; b" && git push origin feat/login',
       "# it's ready\ngit push origin feat/release",
       "git push origin feat/draft 'unclosed",
+      'echo $(false && git push origin main)',
+      'echo `false && git push origin main`',
+      'cat <(false && git push origin main)',
+      'echo $(date; (false && git push origin main)',
+      'cd /work/app && git push origin $(git branch --show-current)',
     ];
     const lines = [
       line({ type: 'user', message: { role: 'user', content: 'ship it' } }),
@@ -638,6 +643,7 @@ describe('readSessions', () => {
     expect(session?.actions.map((a) => [a.what, a.ok])).toEqual([
       ['git push origin feat/login', true],
       ['git push origin feat/release', true],
+      ['git push origin $(git branch --show-current)', true],
     ]);
   });
 

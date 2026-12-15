@@ -125,8 +125,9 @@ const COMMAND_ACTIONS: [SessionActionKind, (step: string) => boolean][] = [
   ],
 ];
 const SHELL_TOKEN =
-  /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|(?<=^|\s)#.*|&&|\|\||[;\n]|["']|[^\\"'#&|;\n]+|[\s\S]/g;
+  /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|`(?:\\[\s\S]|[^`\\])*`|(?<=^|\s)#.*|[$<>]\(|&&|\|\||[;\n()]|["'`]|[^\\"'`#&|;\n$<>()]+|[\s\S]/g;
 const STEP_SEPARATORS = new Set(['&&', '||', ';', '\n']);
+const SUBSTITUTIONS = new Set(['$(', '<(', '>(']);
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1/;
 const READ_TOOL = /^(?:get|list|search|read|fetch|find|query|describe|check|view)(?:_|[A-Z]|$)/;
 const WRITE_TOOL =
@@ -324,11 +325,15 @@ function commandSteps(command: string): string[] {
     heredocEnd = HEREDOC.exec(line)?.[2] ?? null;
   }
   const steps = [''];
+  let depth = 0;
   for (const [token] of lines.join('\n').matchAll(SHELL_TOKEN)) {
-    if (token === '"' || token === "'") return [];
-    if (STEP_SEPARATORS.has(token)) steps.push('');
+    if (token === '"' || token === "'" || token === '`') return [];
+    if (SUBSTITUTIONS.has(token) || (token === '(' && depth > 0)) depth++;
+    if (token === ')' && depth > 0) depth--;
+    if (depth === 0 && STEP_SEPARATORS.has(token)) steps.push('');
     else steps[steps.length - 1] += token;
   }
+  if (depth > 0) return [];
   return steps.filter((step) => step.trim()).map((step) => step.slice(0, MAX_STEP_CHARS));
 }
 
