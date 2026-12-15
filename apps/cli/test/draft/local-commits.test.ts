@@ -152,6 +152,58 @@ describe('readLocalCommits', () => {
     ]);
   });
 
+  test('reads the commits at both ends of the window and none outside it', async () => {
+    const { clone } = await repos();
+    git(clone, ['checkout', '-q', '-b', 'feat/edges']);
+    commit(clone, 'Just before', '2026-10-30T23:59:59Z');
+    commit(clone, 'At the start', '2026-10-31T00:00:00Z');
+    commit(clone, 'At the end', '2026-11-01T00:00:00Z');
+    commit(clone, 'Just after', '2026-11-01T00:00:01Z');
+
+    const commits = await readLocalCommits({ cwds: [clone], since, until });
+    expect(commits.map((c) => [c.count, c.subjects])).toEqual([
+      [2, ['At the end', 'At the start']],
+    ]);
+  });
+
+  test('keeps the 5 newest subjects of a branch and counts every commit', async () => {
+    const lines = Array.from({ length: 6 }, (_, n) =>
+      entry(`s${n + 1}`, 'feat/many', `2026-10-31T1${n}:00:00Z`),
+    );
+    const read = async (log: string[]) =>
+      (
+        await readLocalCommits(
+          { cwds: ['/work/a'], since, until },
+          fakeGit({ '/work/a': { log: log.join('\n') } }),
+        )
+      ).map((c) => [c.count, c.subjects]);
+
+    expect(await read(lines.slice(0, 5))).toEqual([
+      [5, ['Subject s5', 'Subject s4', 'Subject s3', 'Subject s2', 'Subject s1']],
+    ]);
+    expect(await read(lines)).toEqual([
+      [6, ['Subject s6', 'Subject s5', 'Subject s4', 'Subject s3', 'Subject s2']],
+    ]);
+  });
+
+  test('reads at most 20 distinct checkouts', async () => {
+    const cwds = Array.from({ length: 21 }, (_, n) => `/work/${n + 1}`);
+    const git = fakeGit(
+      Object.fromEntries(
+        cwds.map((cwd, n) => [
+          cwd,
+          { log: entry(`c${n + 1}`, `b${n + 1}`, '2026-10-31T10:00:00Z') },
+        ]),
+      ),
+    );
+    const first20 = Array.from({ length: 20 }, (_, n) => `b${n + 1}`);
+    const branches = async (list: string[]) =>
+      (await readLocalCommits({ cwds: list, since, until }, git)).map((c) => c.branch);
+
+    expect(await branches([cwds[0] as string, ...cwds.slice(0, 20)])).toEqual(first20);
+    expect(await branches(cwds)).toEqual(first20);
+  });
+
   test('reads remote branches under their own name and leaves stashes out', async () => {
     const { origin, clone } = await repos();
     git(origin, ['checkout', '-q', '-b', 'from-laptop']);
