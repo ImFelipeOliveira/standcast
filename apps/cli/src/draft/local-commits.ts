@@ -70,7 +70,7 @@ function pushedOf(
 ): boolean | null {
   if (!notOnRemote) return null;
   if (!notOnRemote.has(commit.sha)) return true;
-  return gone ? gone.has(commit.branch) : null;
+  return gone && !gone.has(commit.branch) ? false : null;
 }
 
 function either(a: boolean | null, b: boolean | null): boolean | null {

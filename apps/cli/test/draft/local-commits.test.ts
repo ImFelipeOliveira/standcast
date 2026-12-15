@@ -103,8 +103,20 @@ describe('readLocalCommits', () => {
     const commits = await readLocalCommits({ cwds: [clone], since, until });
     expect(commits.map((c) => [c.branch, c.count, c.unpushed])).toEqual([
       ['feat/draft', 1, 1],
-      ['feat/export', 1, 0],
+      ['feat/export', 1, null],
     ]);
+  });
+
+  test('a commit made after its remote branch was deleted is not reported as pushed', async () => {
+    const { clone } = await repos();
+    git(clone, ['checkout', '-q', '-b', 'feat/export']);
+    commit(clone, 'Export the report', '2026-10-31T10:00:00Z');
+    git(clone, ['push', '-q', '-u', 'origin', 'feat/export']);
+    git(clone, ['push', '-q', 'origin', '--delete', 'feat/export']);
+    commit(clone, 'Export the totals', '2026-10-31T12:00:00Z');
+
+    const commits = await readLocalCommits({ cwds: [clone], since, until });
+    expect(commits.map((c) => [c.branch, c.count, c.unpushed])).toEqual([['feat/export', 2, null]]);
   });
 
   test('groups the commits of the person per branch, counting the ones not pushed', async () => {
@@ -169,7 +181,7 @@ describe('readLocalCommits', () => {
 
     const commits = await readLocalCommits({ cwds: [clone], since, until });
     expect(commits.map((c) => [c.branch, c.count, c.unpushed])).toEqual([
-      ['origin/topic', 1, 0],
+      ['origin/topic', 1, null],
       ['topic', 1, 0],
       ['main', 1, 0],
     ]);
