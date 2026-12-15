@@ -1,4 +1,4 @@
-import type { DailySubmission } from '@standcast/core';
+import { type DailySubmission, type Language, t } from '@standcast/core';
 import { hasCredential } from './draft/redact';
 
 export type SensitiveKind = 'credential' | 'email' | 'phone' | 'cpf' | 'cnpj';
@@ -15,14 +15,6 @@ const CNPJS = [
 ];
 const CNPJ_FIRST = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
 const CNPJ_SECOND = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-
-const LABELS: Record<SensitiveKind, string> = {
-  credential: 'an access token or password',
-  email: 'an email address',
-  phone: 'a phone number',
-  cpf: 'a CPF',
-  cnpj: 'a CNPJ',
-};
 
 function digitsOf(text: string): number[] {
   return [...text.replace(/\D/g, '')].map(Number);
@@ -93,8 +85,6 @@ export function findSensitive(daily: DailySubmission): SensitiveIssue[] {
   );
 }
 
-export function describeSensitive(issues: SensitiveIssue[]): string[] {
-  return issues.map(
-    (issue) => `${issue.path}: looks like ${LABELS[issue.kind]}; remove it before sending`,
-  );
+export function describeSensitive(lang: Language, issues: SensitiveIssue[]): string[] {
+  return issues.map((issue) => t(lang, `cli.sensitive.${issue.kind}`, { path: issue.path }));
 }

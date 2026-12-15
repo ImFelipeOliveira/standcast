@@ -554,6 +554,18 @@ describe('submit', () => {
     expect(api.seen).toHaveLength(0);
   });
 
+  test('submit names personal data in the language of STANDCAST_LANG', async () => {
+    const api = serve(() => json({ date: '2026-10-28', teams: ['A'], late: false }));
+    const yesterday = [{ text: 'Refunded the customer 529.982.247-25' }];
+    const input = JSON.stringify({ ...DAILY, yesterday });
+    const ctx = await loggedIn(api.url, ORGS, input, { STANDCAST_LANG: 'pt-BR' });
+    expect(await run(['submit'], ctx.io)).toBe(4);
+    expect(ctx.err.join('')).toContain(
+      'A daily é inválida:\n  yesterday.0.text: parece um CPF; remova antes de enviar',
+    );
+    expect(api.seen).toHaveLength(0);
+  });
+
   test('submit reads --file and fills org from --org or the single org', async () => {
     const api = serve(() => json({ date: 'd', teams: [], late: false }));
     const { org: _org, ...noOrg } = DAILY;

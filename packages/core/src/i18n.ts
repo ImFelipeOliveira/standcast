@@ -196,6 +196,12 @@ const ptBR = {
   'cli.noOrgs': 'Nenhuma organização com o Standcast instalado para este usuário.',
   'cli.invalidJson': 'O JSON da daily é inválido.',
   'cli.validationFailed': 'A daily é inválida:',
+  'cli.sensitive.credential':
+    '{path}: parece um token de acesso ou uma senha; remova antes de enviar',
+  'cli.sensitive.email': '{path}: parece um endereço de e-mail; remova antes de enviar',
+  'cli.sensitive.phone': '{path}: parece um número de telefone; remova antes de enviar',
+  'cli.sensitive.cpf': '{path}: parece um CPF; remova antes de enviar',
+  'cli.sensitive.cnpj': '{path}: parece um CNPJ; remova antes de enviar',
   'cli.fileReadFailed': 'Não foi possível ler o arquivo {path}.',
   'cli.insecureUrl': 'URL insegura: {url}. Use https (http só para localhost).',
   'cli.originMismatch':
@@ -518,6 +524,12 @@ const en = {
   'cli.noOrgs': 'No organization with Standcast installed for this user.',
   'cli.invalidJson': 'The daily JSON is invalid.',
   'cli.validationFailed': 'The daily is invalid:',
+  'cli.sensitive.credential':
+    '{path}: looks like an access token or password; remove it before sending',
+  'cli.sensitive.email': '{path}: looks like an email address; remove it before sending',
+  'cli.sensitive.phone': '{path}: looks like a phone number; remove it before sending',
+  'cli.sensitive.cpf': '{path}: looks like a CPF; remove it before sending',
+  'cli.sensitive.cnpj': '{path}: looks like a CNPJ; remove it before sending',
   'cli.fileReadFailed': 'Could not read the file {path}.',
   'cli.insecureUrl': 'Insecure URL: {url}. Use https (http only for localhost).',
   'cli.originMismatch':

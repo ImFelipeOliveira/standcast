@@ -38,7 +38,7 @@ export async function submit(ctx: Ctx): Promise<number> {
       .join('\n');
     throw new ExitError(EXIT.invalid, `${t(ctx.lang, 'cli.validationFailed')}\n${issues}`);
   }
-  const sensitive = describeSensitive(findSensitive(parsed.data));
+  const sensitive = describeSensitive(ctx.lang, findSensitive(parsed.data));
   if (sensitive.length > 0) {
     const issues = sensitive.map((issue) => `  ${issue}`).join('\n');
     throw new ExitError(EXIT.invalid, `${t(ctx.lang, 'cli.validationFailed')}\n${issues}`);

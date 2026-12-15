@@ -295,7 +295,7 @@ function validDaily(daily: DailySubmissionInput): DailySubmission {
           .join('; ');
     throw new ToolError('invalid_input', `the daily is invalid. Nothing was sent. ${issues}`);
   }
-  const sensitive = describeSensitive(findSensitive(parsed.data));
+  const sensitive = describeSensitive('en', findSensitive(parsed.data));
   if (sensitive.length > 0) {
     throw new ToolError(
       'invalid_input',

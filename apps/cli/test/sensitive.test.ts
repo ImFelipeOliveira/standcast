@@ -82,7 +82,7 @@ describe('findSensitive', () => {
       blockers: [],
       support: [{ text: 'Need the key password=hunter2hunter2' }],
     };
-    expect(describeSensitive(findSensitive(daily))).toEqual([
+    expect(describeSensitive('en', findSensitive(daily))).toEqual([
       'yesterday.1.text: looks like an email address; remove it before sending',
       'today.0.text: looks like a CPF; remove it before sending',
       'support.0.text: looks like an access token or password; remove it before sending',
