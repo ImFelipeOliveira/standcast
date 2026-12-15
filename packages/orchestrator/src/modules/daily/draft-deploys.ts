@@ -31,6 +31,7 @@ export async function listDeploys(
     installationId: ctx.installationId,
     authorLogin: ctx.member.login,
     since,
+    branches: [...environments.keys()],
   });
   return rows.flatMap((row): ActivityItem[] => {
     const environment = environments.get(row.branch);

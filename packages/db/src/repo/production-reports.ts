@@ -299,7 +299,7 @@ export const AUTHOR_PULL_REQUESTS_REACHED_LIMIT = 50;
 
 export async function listAuthorPullRequestsReached(
   db: Db,
-  input: { installationId: number; authorLogin: string; since: Date },
+  input: { installationId: number; authorLogin: string; since: Date; branches: string[] },
 ): Promise<ProductionPullRequestRow[]> {
   return db
     .select(pullRequestColumns)
@@ -309,6 +309,7 @@ export async function listAuthorPullRequestsReached(
         eq(productionPullRequests.installationId, input.installationId),
         sql`lower(${productionPullRequests.authorLogin}) = ${input.authorLogin.toLowerCase()}`,
         gte(productionPullRequests.reachedAt, input.since),
+        inArray(productionPullRequests.branch, input.branches),
       ),
     )
     .orderBy(desc(productionPullRequests.reachedAt), asc(productionPullRequests.number))
