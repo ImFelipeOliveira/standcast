@@ -125,9 +125,10 @@ const COMMAND_ACTIONS: [SessionActionKind, (step: string) => boolean][] = [
   ],
 ];
 const SHELL_TOKEN =
-  /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|`(?:\\[\s\S]|[^`\\])*`|(?<=^|\s)#.*|[$<>]\(|&&|\|\||[;\n()]|["'`]|[^\\"'`#&|;\n$<>()]+|[\s\S]/g;
+  /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|`(?:\\[\s\S]|[^`\\])*`|(?<=^|\s)#.*|[$<>]\(|[<>]&|&>>?|&&|\|\||[;\n()]|["'`]|[^\\"'`#&|;\n$<>()]+|[\s\S]/g;
 const STEP_SEPARATORS = new Set(['&&', '||', ';', '\n']);
 const SUBSTITUTIONS = new Set(['$(', '<(', '>(']);
+const UNSETTLING = new Set(['|', '||', '&']);
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1/;
 const READ_TOOL = /^(?:get|list|search|read|fetch|find|query|describe|check|view)(?:_|[A-Z]|$)/;
 const WRITE_TOOL =
@@ -313,7 +314,7 @@ function isDailyCommand(content: unknown): boolean {
   });
 }
 
-function commandSteps(command: string): { steps: string[]; piped: boolean } {
+function commandSteps(command: string): { steps: string[]; settles: boolean } {
   const lines: string[] = [];
   let heredocEnd: string | null = null;
   for (const line of command.split('\n')) {
@@ -326,32 +327,34 @@ function commandSteps(command: string): { steps: string[]; piped: boolean } {
   }
   const steps = [''];
   let depth = 0;
-  let piped = false;
+  let settles = true;
   for (const [token] of lines.join('\n').matchAll(SHELL_TOKEN)) {
-    if (token === '"' || token === "'" || token === '`') return { steps: [], piped };
+    if (token === '"' || token === "'" || token === '`') return { steps: [], settles };
     if (SUBSTITUTIONS.has(token) || (token === '(' && depth > 0)) depth++;
     if (token === ')' && depth > 0) depth--;
-    if (depth === 0 && (token === '|' || token === '||')) piped = true;
+    if (depth === 0 && UNSETTLING.has(token)) settles = false;
     if (depth === 0 && STEP_SEPARATORS.has(token)) steps.push('');
     else steps[steps.length - 1] += token;
   }
-  if (depth > 0) return { steps: [], piped };
+  if (depth > 0) return { steps: [], settles };
   return {
     steps: steps.filter((step) => step.trim()).map((step) => step.slice(0, MAX_STEP_CHARS)),
-    piped,
+    settles,
   };
 }
 
 type FoundAction = { kind: SessionActionKind; what: string; settled: boolean };
 
 function commandAction(command: string): FoundAction | null {
-  const { steps, piped } = commandSteps(command);
+  const { steps, settles } = commandSteps(command);
   for (const [index, step] of steps.entries()) {
     if (NOT_DONE.test(step)) continue;
     for (const [kind, matches] of COMMAND_ACTIONS) {
       if (!matches(step)) continue;
       const settled =
-        index === steps.length - 1 && !piped && (kind !== 'http' || CURL_FAIL.test(unquoted(step)));
+        index === steps.length - 1 &&
+        settles &&
+        (kind !== 'http' || CURL_FAIL.test(unquoted(step)));
       return { kind, what: step.trim(), settled };
     }
   }
@@ -386,8 +389,8 @@ function isSubmitCall(block: Record<string, unknown>): boolean {
   if (name.endsWith(SUBMIT_TOOL)) return true;
   const input = isRecord(block.input) ? block.input : {};
   if (name !== 'Bash' || typeof input.command !== 'string') return false;
-  const { steps, piped } = commandSteps(input.command);
-  return !piped && STANDCAST_SUBMIT.test(steps.at(-1) ?? '');
+  const { steps, settles } = commandSteps(input.command);
+  return settles && STANDCAST_SUBMIT.test(steps.at(-1) ?? '');
 }
 
 function recordCall(acc: Accumulator, block: unknown, timestamp: string): void {

@@ -609,7 +609,7 @@ describe('readSessions', () => {
     expect(session?.recap).toBe(false);
   });
 
-  test('splits a command only outside quotes, substitutions and comments', async () => {
+  test('reads shell syntax before splitting and settling a command', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));
     const commands = [
@@ -625,6 +625,11 @@ describe('readSessions', () => {
       'cd /work/app && git push origin $(git branch --show-current)',
       'git commit -F - <<EOF\n| cache | api |\nEOF\ngit push origin feat/table',
       'gh pr create --title "Cache | API" --body x',
+      'git push origin feat/bg & sleep 1',
+      'git push origin feat/bare &',
+      'git push origin main 2>&1',
+      'cd repo && git push origin main &>/dev/null',
+      'git push origin feat/fd >&2 <&3 &>>push.log',
     ];
     const lines = [
       line({ type: 'user', message: { role: 'user', content: 'ship it' } }),
@@ -658,6 +663,11 @@ describe('readSessions', () => {
       ['git push origin $(git branch --show-current)', true],
       ['git push origin feat/table', true],
       ['gh pr create --title "Cache | API" --body x', true],
+      ['git push origin feat/bg & sleep 1', null],
+      ['git push origin feat/bare &', null],
+      ['git push origin main 2>&1', true],
+      ['git push origin main &>/dev/null', true],
+      ['git push origin feat/fd >&2 <&3 &>>push.log', true],
     ]);
   });
 
@@ -884,7 +894,9 @@ describe('readSessions', () => {
       daily,
       bash('c3', 'standcast submit --file daily.json | tee submit.log'),
       done('c3'),
-      prompt('send it without tee'),
+      bash('c3b', 'standcast submit --file daily.json &'),
+      done('c3b'),
+      prompt('send it in the foreground'),
       bash('c4', snippet('Investigated A | B')),
       done('c4'),
       prompt('Profile the cache'),
