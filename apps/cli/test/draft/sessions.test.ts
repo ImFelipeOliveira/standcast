@@ -758,4 +758,38 @@ describe('readSessions', () => {
     expect(sessions.find((s) => s.id === 's2')?.prompts).toEqual(['prepare my standup']);
     expect(sessions.find((s) => s.id === 's4')?.prompts).toEqual(['add the test']);
   });
+
+  test('only the daily command envelope starts the daily, not text quoting it', async () => {
+    const dir = await tempDir();
+    await mkdir(join(dir, 'proj'));
+    const quoted = 'Why does <command-name>/daily</command-name> hide the next prompt?';
+    const user = (content: unknown, sessionId = 's1') =>
+      line({ sessionId, type: 'user', message: { role: 'user', content } });
+    const lines = [
+      user(quoted),
+      user([
+        {
+          type: 'text',
+          text: '<system-reminder>Ran <command-name>/daily</command-name></system-reminder>',
+        },
+        { type: 'text', text: 'Rename the cache key' },
+      ]),
+      user(
+        '<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>see <command-name>/daily</command-name></command-args>',
+      ),
+      user('Then add a test'),
+      user('Ship the login fix', 's2'),
+      user(
+        '<command-message>standcast:daily</command-message>\n<command-name>/standcast:daily</command-name>\n<command-args></command-args>',
+        's2',
+      ),
+      user('2 and 3', 's2'),
+    ];
+    await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
+    const sessions = await readSessions({ dir, since, until, env: {} });
+    expect(sessions.map((s) => [s.id, s.recap, s.prompts])).toEqual([
+      ['s1', false, [quoted, 'Rename the cache key', 'Then add a test']],
+      ['s2', true, ['Ship the login fix']],
+    ]);
+  });
 });

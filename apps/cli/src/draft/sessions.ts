@@ -129,10 +129,8 @@ const HEREDOC = /<<-?\s*(['"]?)(\w+)\1/;
 const READ_TOOL = /^(?:get|list|search|read|fetch|find|query|describe|check|view)(?:_|[A-Z]|$)/;
 const WRITE_TOOL =
   /^(?:[a-z0-9]+_)?(?:save|create|update|delete|submit|merge|post|send|add|remove|set|push|edit|write|comment|close|move|assign|upload|publish|deploy)(?:_|[A-Z]|$)/;
-const DAILY_COMMANDS = [
-  '<command-name>/daily</command-name>',
-  '<command-name>/standcast:daily</command-name>',
-];
+const COMMAND_NAME = /<command-name>([^<]*)<\/command-name>/;
+const DAILY_COMMANDS = new Set(['/daily', '/standcast:daily']);
 const DAILY_SKILLS = new Set(['daily', 'standcast:daily']);
 const DRAFT_TOOL = '__standcast_get_draft';
 const SUBMIT_TOOL = '__standcast_submit_daily';
@@ -306,7 +304,10 @@ function isDailyCommand(content: unknown): boolean {
       : Array.isArray(content)
         ? content.flatMap((b) => (isRecord(b) && typeof b.text === 'string' ? [b.text] : []))
         : [];
-  return texts.some((text) => DAILY_COMMANDS.some((command) => text.includes(command)));
+  return texts.some((text) => {
+    const clean = withoutReminders(text);
+    return clean.startsWith('<command-') && DAILY_COMMANDS.has(COMMAND_NAME.exec(clean)?.[1] ?? '');
+  });
 }
 
 function commandSteps(command: string): string[] {
@@ -420,9 +421,13 @@ function promptText(content: unknown): string | null {
 }
 
 function cleanBlock(text: string): string | null {
-  const clean = text.replace(REMINDER, '').replace(UNCLOSED_REMINDER, '').trim();
+  const clean = withoutReminders(text);
   if (!clean || SKIPPED_PREFIXES.some((prefix) => clean.startsWith(prefix))) return null;
   return clean;
+}
+
+function withoutReminders(text: string): string {
+  return text.replace(REMINDER, '').replace(UNCLOSED_REMINDER, '').trim();
 }
 
 function editedFile(block: unknown): string | null {
