@@ -588,6 +588,48 @@ describe('readSessions', () => {
     expect(session?.recap).toBe(false);
   });
 
+  test('splits a command only outside quotes and comments', async () => {
+    const dir = await tempDir();
+    await mkdir(join(dir, 'proj'));
+    const commands = [
+      'echo "note; git push origin main"',
+      "printf 'done\ngit push origin main\n'",
+      'git commit -m "fix: a; b" && git push origin feat/login',
+      "# it's ready\ngit push origin feat/release",
+      "git push origin feat/draft 'unclosed",
+    ];
+    const lines = [
+      line({ type: 'user', message: { role: 'user', content: 'ship it' } }),
+      line({
+        type: 'assistant',
+        timestamp: '2026-10-31T08:01:00.000Z',
+        message: {
+          role: 'assistant',
+          content: commands.map((command, i) => ({
+            type: 'tool_use',
+            id: `c${i}`,
+            name: 'Bash',
+            input: { command },
+          })),
+        },
+      }),
+      line({
+        type: 'user',
+        timestamp: '2026-10-31T08:02:00.000Z',
+        message: {
+          role: 'user',
+          content: commands.map((_, i) => ({ type: 'tool_result', tool_use_id: `c${i}` })),
+        },
+      }),
+    ];
+    await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
+    const [session] = await readSessions({ dir, since, until, env: {} });
+    expect(session?.actions.map((a) => [a.what, a.ok])).toEqual([
+      ['git push origin feat/login', true],
+      ['git push origin feat/release', true],
+    ]);
+  });
+
   test('action commands and the last reply are redacted', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));

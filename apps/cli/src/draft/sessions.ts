@@ -120,7 +120,9 @@ const COMMAND_ACTIONS: [SessionActionKind, (step: string) => boolean][] = [
     },
   ],
 ];
-const STEP_SEPARATOR = /&&|\|\||;/;
+const SHELL_TOKEN =
+  /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|(?<=^|\s)#.*|&&|\|\||[;\n]|["']|[^\\"'#&|;\n]+|[\s\S]/g;
+const STEP_SEPARATORS = new Set(['&&', '||', ';', '\n']);
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1/;
 const READ_TOOL = /^(?:get|list|search|read|fetch|find|query|describe|check|view)(?:_|[A-Z]|$)/;
 const WRITE_TOOL =
@@ -306,18 +308,23 @@ function isDailyCommand(content: unknown): boolean {
 }
 
 function commandSteps(command: string): string[] {
-  const steps: string[] = [];
+  const lines: string[] = [];
   let heredocEnd: string | null = null;
-  for (const raw of command.split('\n')) {
-    const line = raw.slice(0, MAX_STEP_CHARS);
+  for (const line of command.split('\n')) {
     if (heredocEnd !== null) {
       if (line.trim() === heredocEnd) heredocEnd = null;
       continue;
     }
-    steps.push(...line.split(STEP_SEPARATOR));
+    lines.push(line);
     heredocEnd = HEREDOC.exec(line)?.[2] ?? null;
   }
-  return steps.filter((step) => step.trim());
+  const steps = [''];
+  for (const [token] of lines.join('\n').matchAll(SHELL_TOKEN)) {
+    if (token === '"' || token === "'") return [];
+    if (STEP_SEPARATORS.has(token)) steps.push('');
+    else steps[steps.length - 1] += token;
+  }
+  return steps.filter((step) => step.trim()).map((step) => step.slice(0, MAX_STEP_CHARS));
 }
 
 type FoundAction = { kind: SessionActionKind; what: string; settled: boolean };
