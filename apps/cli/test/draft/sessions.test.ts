@@ -673,6 +673,36 @@ describe('readSessions', () => {
   test('a session that ran the daily is a recap and leaves out the prompts of the daily', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));
+    const submit = (id: string) =>
+      line({
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id,
+              name: 'mcp__plugin_standcast_standcast__standcast_submit_daily',
+              input: { confirmed: true },
+            },
+          ],
+        },
+      });
+    const submitted = (id: string, error?: string) =>
+      line({
+        type: 'user',
+        message: {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: id,
+              content: error ?? 'submitted',
+              ...(error ? { is_error: true } : {}),
+            },
+          ],
+        },
+      });
     const lines = [
       line({
         type: 'user',
@@ -683,20 +713,11 @@ describe('readSessions', () => {
         },
       }),
       line({ type: 'user', message: { role: 'user', content: '1, 3 and the review' } }),
-      line({
-        type: 'assistant',
-        message: {
-          role: 'assistant',
-          content: [
-            {
-              type: 'tool_use',
-              id: 'sub',
-              name: 'mcp__plugin_standcast_standcast__standcast_submit_daily',
-              input: { confirmed: true },
-            },
-          ],
-        },
-      }),
+      submit('sub1'),
+      submitted('sub1', 'invalid_input: item 2 looks like an email address'),
+      line({ type: 'user', message: { role: 'user', content: 'drop the email from item 2' } }),
+      submit('sub2'),
+      submitted('sub2'),
       line({ type: 'user', message: { role: 'user', content: 'now fix the login bug' } }),
       line({
         sessionId: 's2',

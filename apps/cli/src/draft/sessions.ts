@@ -54,6 +54,7 @@ type Accumulator = {
   files: Set<string>;
   actions: SessionAction[];
   calls: Map<string, SessionAction>;
+  submits: Set<string>;
   lastReply: string | null;
   recap: boolean;
   inDaily: boolean;
@@ -370,7 +371,7 @@ function isDailyCall(block: Record<string, unknown>): boolean {
 function recordCall(acc: Accumulator, block: unknown, timestamp: string): void {
   if (!isRecord(block) || block.type !== 'tool_use') return;
   if (typeof block.name === 'string' && block.name.endsWith(SUBMIT_TOOL)) {
-    acc.inDaily = false;
+    if (typeof block.id === 'string') acc.submits.add(block.id);
     return;
   }
   const daily = isDailyCall(block);
@@ -397,6 +398,7 @@ function recordResults(acc: Accumulator, content: unknown): void {
   for (const block of content) {
     if (!isRecord(block) || block.type !== 'tool_result') continue;
     if (typeof block.tool_use_id !== 'string') continue;
+    if (acc.submits.delete(block.tool_use_id) && block.is_error !== true) acc.inDaily = false;
     const action = acc.calls.get(block.tool_use_id);
     if (!action) continue;
     action.ok = block.is_error !== true;
@@ -490,6 +492,7 @@ function session(sessions: Map<string, Accumulator>, id: string): Accumulator {
       files: new Set(),
       actions: [],
       calls: new Map(),
+      submits: new Set(),
       lastReply: null,
       recap: false,
       inDaily: false,
