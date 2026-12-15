@@ -531,6 +531,9 @@ describe('readSessions', () => {
             call('za', 'mcp__plugin_standcast_standcast__standcast_submit_daily', {}),
             call('zb', 'Bash', { command: 'git push origin feat/stale' }),
             call('zc', 'Bash', { command: 'git push origin feat/cart\n' }),
+            call('zd', 'Bash', { command: 'git merge --no-commit --no-ff feat/login' }),
+            call('ze', 'Bash', { command: 'git merge --squash feat/login' }),
+            call('zf', 'Bash', { command: 'gh pr merge 12 --squash' }),
           ],
         },
       }),
@@ -550,6 +553,9 @@ describe('readSessions', () => {
             result('x'),
             result('zb', true),
             result('zc'),
+            result('zd'),
+            result('ze'),
+            result('zf'),
           ],
         },
       }),
@@ -582,6 +588,7 @@ describe('readSessions', () => {
       ['tool', 'atlassian__createJiraIssue', null],
       ['push', 'git push origin feat/stale', false],
       ['push', 'git push origin feat/cart', true],
+      ['pull_request', 'gh pr merge 12 --squash', true],
     ]);
     expect(session?.actions[0]?.at).toBe('2026-10-31T08:01:00.000Z');
     expect(session?.lastReply).toBe('Pushed. The PR is open and waiting for review.');

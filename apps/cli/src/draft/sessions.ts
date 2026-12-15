@@ -91,6 +91,7 @@ const READ_METHOD = /(?:-X|--method|--request)[\s=]*["']?GET\b|\s-G\b|\s--get\b/
 const GH_FIELDS = /\s(?:-f|-F|--field|--raw-field|--input)\b/;
 const CURL_DATA = /\s(?:-d|--data(?:-\w+)?|--json|-F|--form)\b/;
 const NOT_DONE = /\s--(?:abort|quit|dry-run|auto)\b/;
+const MERGE_NOT_DONE = /\s--(?:no-commit|squash)\b/;
 const GIT_PUSH = new RegExp(String.raw`${GIT}push\b`);
 const GIT_MERGE = new RegExp(String.raw`${GIT}merge(?![-\w])`);
 const GH_PR = new RegExp(
@@ -100,7 +101,7 @@ const GH_API = new RegExp(String.raw`${STEP_PREFIX}gh\s+api\b`);
 const CURL = new RegExp(String.raw`${STEP_PREFIX}curl\b`);
 const COMMAND_ACTIONS: [SessionActionKind, (step: string) => boolean][] = [
   ['push', (step) => GIT_PUSH.test(step)],
-  ['merge', (step) => GIT_MERGE.test(step)],
+  ['merge', (step) => GIT_MERGE.test(step) && !MERGE_NOT_DONE.test(step)],
   ['pull_request', (step) => GH_PR.test(step)],
   [
     'api',
