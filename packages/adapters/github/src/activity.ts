@@ -100,10 +100,11 @@ async function listReviews(
   scope: string,
   since: Date,
 ): Promise<ActivityItem[]> {
-  const { data } = await queryGraphql<ReviewedData>(octokit, REVIEWED_QUERY, {
-    search: `is:pr reviewed-by:${login} -author:${login} ${scope} updated:>=${iso(since)}`,
+  const { data, errors } = await queryGraphql<ReviewedData>(octokit, REVIEWED_QUERY, {
+    search: `is:pr reviewed-by:${login} -author:${login} ${scope} updated:>=${iso(since)} sort:updated-desc`,
     login,
   });
+  if (errors.length > 0) throw new Error('GitHub review search returned partial results');
   if (!data.search) throw new Error('GitHub review search returned no results');
   return (data.search.nodes ?? []).flatMap((node): ActivityItem[] => {
     const repo = node?.repository?.nameWithOwner;

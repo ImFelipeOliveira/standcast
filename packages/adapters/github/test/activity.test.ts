@@ -60,7 +60,7 @@ describe('listActivity', () => {
     await listActivity(octokit, 'acme', 'alice', since);
     const { variables } = graphqlBody(calls);
     expect(variables.search).toBe(
-      'is:pr reviewed-by:alice -author:alice org:acme updated:>=2026-10-27T03:00:00Z',
+      'is:pr reviewed-by:alice -author:alice org:acme updated:>=2026-10-27T03:00:00Z sort:updated-desc',
     );
     expect(variables.login).toBe('alice');
   });
@@ -100,6 +100,21 @@ describe('listActivity', () => {
       'POST /graphql': { body: JSON.stringify({ data: { search: null } }) },
     });
     await expect(listActivity(octokit, 'acme', 'alice', since)).rejects.toThrow();
+  });
+
+  test('a review search with partial errors fails the source', async () => {
+    const { octokit } = octokitWith({
+      ...routes(),
+      'POST /graphql': {
+        body: JSON.stringify({
+          data: { search: { nodes: [reviewedNode([], { reviews: null })] } },
+          errors: [{ path: ['search', 'nodes', 0, 'reviews'], message: 'Something went wrong' }],
+        }),
+      },
+    });
+    await expect(listActivity(octokit, 'acme', 'alice', since)).rejects.toThrow(
+      'GitHub review search returned partial results',
+    );
   });
 
   test('formats since as ISO date-time and scopes to the org', async () => {
