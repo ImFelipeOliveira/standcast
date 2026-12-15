@@ -313,7 +313,7 @@ function isDailyCommand(content: unknown): boolean {
   });
 }
 
-function commandSteps(command: string): string[] {
+function commandSteps(command: string): { steps: string[]; piped: boolean } {
   const lines: string[] = [];
   let heredocEnd: string | null = null;
   for (const line of command.split('\n')) {
@@ -326,29 +326,32 @@ function commandSteps(command: string): string[] {
   }
   const steps = [''];
   let depth = 0;
+  let piped = false;
   for (const [token] of lines.join('\n').matchAll(SHELL_TOKEN)) {
-    if (token === '"' || token === "'" || token === '`') return [];
+    if (token === '"' || token === "'" || token === '`') return { steps: [], piped };
     if (SUBSTITUTIONS.has(token) || (token === '(' && depth > 0)) depth++;
     if (token === ')' && depth > 0) depth--;
+    if (depth === 0 && (token === '|' || token === '||')) piped = true;
     if (depth === 0 && STEP_SEPARATORS.has(token)) steps.push('');
     else steps[steps.length - 1] += token;
   }
-  if (depth > 0) return [];
-  return steps.filter((step) => step.trim()).map((step) => step.slice(0, MAX_STEP_CHARS));
+  if (depth > 0) return { steps: [], piped };
+  return {
+    steps: steps.filter((step) => step.trim()).map((step) => step.slice(0, MAX_STEP_CHARS)),
+    piped,
+  };
 }
 
 type FoundAction = { kind: SessionActionKind; what: string; settled: boolean };
 
 function commandAction(command: string): FoundAction | null {
-  const steps = commandSteps(command);
+  const { steps, piped } = commandSteps(command);
   for (const [index, step] of steps.entries()) {
     if (NOT_DONE.test(step)) continue;
     for (const [kind, matches] of COMMAND_ACTIONS) {
       if (!matches(step)) continue;
       const settled =
-        index === steps.length - 1 &&
-        !command.includes('|') &&
-        (kind !== 'http' || CURL_FAIL.test(unquoted(step)));
+        index === steps.length - 1 && !piped && (kind !== 'http' || CURL_FAIL.test(unquoted(step)));
       return { kind, what: step.trim(), settled };
     }
   }
@@ -383,8 +386,8 @@ function isSubmitCall(block: Record<string, unknown>): boolean {
   if (name.endsWith(SUBMIT_TOOL)) return true;
   const input = isRecord(block.input) ? block.input : {};
   if (name !== 'Bash' || typeof input.command !== 'string') return false;
-  const last = commandSteps(input.command).at(-1) ?? '';
-  return !input.command.includes('|') && STANDCAST_SUBMIT.test(last);
+  const { steps, piped } = commandSteps(input.command);
+  return !piped && STANDCAST_SUBMIT.test(steps.at(-1) ?? '');
 }
 
 function recordCall(acc: Accumulator, block: unknown, timestamp: string): void {

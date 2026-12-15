@@ -623,6 +623,8 @@ describe('readSessions', () => {
       'cat <(false && git push origin main)',
       'echo $(date; (false && git push origin main)',
       'cd /work/app && git push origin $(git branch --show-current)',
+      'git commit -F - <<EOF\n| cache | api |\nEOF\ngit push origin feat/table',
+      'gh pr create --title "Cache | API" --body x',
     ];
     const lines = [
       line({ type: 'user', message: { role: 'user', content: 'ship it' } }),
@@ -654,6 +656,8 @@ describe('readSessions', () => {
       ['git push origin feat/login', true],
       ['git push origin feat/release', true],
       ['git push origin $(git branch --show-current)', true],
+      ['git push origin feat/table', true],
+      ['gh pr create --title "Cache | API" --body x', true],
     ]);
   });
 
@@ -857,26 +861,41 @@ describe('readSessions', () => {
           ],
         },
       });
-    const snippet = [
-      `f="$(mktemp)"; trap 'rm -f "$f"' EXIT; cat > "$f" <<'STANDCAST_JSON'`,
-      '{"org":"acme","yesterday":[{"text":"Shipped the login fix"}],"today":[],"blockers":[],"support":[]}',
-      'STANDCAST_JSON',
-      'standcast submit --file "$f"',
-    ].join('\n');
+    const snippet = (text: string) =>
+      [
+        `f="$(mktemp)"; trap 'rm -f "$f"' EXIT; cat > "$f" <<'STANDCAST_JSON'`,
+        `{"org":"acme","yesterday":[{"text":"${text}"}],"today":[],"blockers":[],"support":[]}`,
+        'STANDCAST_JSON',
+        'standcast submit --file "$f"',
+      ].join('\n');
+    const daily = prompt(
+      '<command-message>daily</command-message>\n<command-name>/daily</command-name>',
+    );
     const lines = [
       prompt('Ship the login fix'),
-      prompt('<command-message>daily</command-message>\n<command-name>/daily</command-name>'),
+      daily,
       prompt('2 and 4'),
       bash('c1', 'standcast submit --file daily.json'),
       done('c1', 'Exit code 4\nyesterday[0] looks like a phone number'),
       prompt('remove the phone number'),
-      bash('c2', snippet),
+      bash('c2', snippet('Shipped the login fix')),
       done('c2'),
       prompt('Investigate cache latency'),
+      daily,
+      bash('c3', 'standcast submit --file daily.json | tee submit.log'),
+      done('c3'),
+      prompt('send it without tee'),
+      bash('c4', snippet('Investigated A | B')),
+      done('c4'),
+      prompt('Profile the cache'),
     ];
     await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
     const [session] = await readSessions({ dir, since, until, env: {} });
     expect(session?.recap).toBe(true);
-    expect(session?.prompts).toEqual(['Ship the login fix', 'Investigate cache latency']);
+    expect(session?.prompts).toEqual([
+      'Ship the login fix',
+      'Investigate cache latency',
+      'Profile the cache',
+    ]);
   });
 });
