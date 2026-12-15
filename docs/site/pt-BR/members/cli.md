@@ -140,8 +140,16 @@ O `--sessions` também lê as suas sessões locais do Claude Code na janela do r
           "startedAt": "2026-10-27T14:05:00.000Z",
           "endedAt": "2026-10-27T17:40:00.000Z",
           "prompts": ["Coloque um rate limit por API key nas rotas públicas"],
-          "files": ["src/rate-limit.ts"]
+          "files": ["src/rate-limit.ts"],
+          "actions": [
+            { "at": "2026-10-27T17:30:00.000Z", "kind": "push", "what": "git push origin feat/rate-limit", "ok": true }
+          ],
+          "lastReply": "Enviei. O pull request está aberto.",
+          "recap": false
         }
+      ],
+      "commits": [
+        { "repo": "acme/api", "branch": "feat/rate-limit", "count": 3, "unpushed": 0, "subjects": ["Coloca o rate limit"], "at": "2026-10-27T17:20:00.000Z" }
       ]
     }
   ]
@@ -149,9 +157,10 @@ O `--sessions` também lê as suas sessões locais do Claude Code na janela do r
 ```
 
 - As sessões vêm de `~/.claude/projects`, ou de `STANDCAST_CLAUDE_DIR`. Uma sessão se junta a um pull request pelo repositório e pela branch, e a um card quando a branch cita o card; senão, ela ganha uma entrada própria, com o nome do projeto.
-- Cada sessão guarda até cinco dos seus prompts, cortados em 300 caracteres, e até 20 caminhos de arquivos editados. Trechos que parecem segredos viram `[redacted]`.
+- Cada sessão guarda os seus 5 primeiros e 7 últimos prompts, cortados em 300 caracteres, até 20 caminhos de arquivos editados, até 20 `actions` (`push`, `merge`, `pull_request`, `api`, `http`, `skill` ou `tool`, com `ok` `true` quando deu certo, `false` quando falhou e `null` quando o resultado dele não é conhecido, porque passou por um pipe, foi seguido de outros comandos ou não teve resposta), a `lastReply` do assistente, cortada em 500 caracteres, e `recap`, `true` quando a sessão rodou uma daily; os prompts feitos enquanto a daily era escrita ficam de fora. Trechos que parecem segredos viram `[redacted]`.
+- `commits` lista os seus commits na janela por repositório e branch, lidos dos repositórios das sessões e da pasta atual, com `unpushed` para os que ainda não foram enviados. Uma branch se junta ao pull request e às sessões dela; sem pull request, ela ganha uma entrada própria, `branch:<repo>#<branch>`.
 - A CLI lê os arquivos na sua máquina. Os dados das sessões nunca vão para a API do Standcast, para logs nem para webhooks: só a daily que você envia sai da sua máquina.
-- `STANDCAST_SESSIONS=off` desliga a leitura: o `work` passa a ser montado só com a sua atividade. Sem `--sessions`, a saída é a mesma de antes.
+- `STANDCAST_SESSIONS=off` desliga a leitura, das sessões e dos commits: o `work` passa a ser montado só com a sua atividade. Sem `--sessions`, a saída é a mesma de antes.
 
 ### `standcast people`
 

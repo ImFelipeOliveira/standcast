@@ -545,6 +545,15 @@ describe('submit', () => {
     expect(api.seen).toHaveLength(1);
   });
 
+  test('submit refuses a daily with personal data and sends nothing', async () => {
+    const api = serve(() => json({ date: '2026-10-28', teams: ['A'], late: false }));
+    const yesterday = [{ text: 'Refunded the customer 529.982.247-25' }];
+    const ctx = await loggedIn(api.url, ORGS, JSON.stringify({ ...DAILY, yesterday }));
+    expect(await run(['submit'], ctx.io)).toBe(4);
+    expect(ctx.err.join('')).toContain('yesterday.0.text: looks like a CPF');
+    expect(api.seen).toHaveLength(0);
+  });
+
   test('submit reads --file and fills org from --org or the single org', async () => {
     const api = serve(() => json({ date: 'd', teams: [], late: false }));
     const { org: _org, ...noOrg } = DAILY;

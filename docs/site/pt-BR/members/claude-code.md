@@ -54,7 +54,8 @@ Ela usa as tools do MCP quando estão disponíveis e, senão, a CLI `standcast`.
 
 O rascunho usa as suas sessões do Claude Code na janela do rascunho, então o ontem cobre também o trabalho que ainda não tem pull request. Uma sessão se junta a um pull request pelo repositório e pela branch, ou a um card quando a branch cita o card. O ontem vira um resumo de até 5 linhas, agrupadas por projeto ou tema, escrito no seu idioma a partir dos títulos da atividade e dos títulos e prompts das sessões.
 
-- O Standcast lê os arquivos das sessões em `~/.claude/projects` na sua máquina: títulos, até cinco dos seus prompts por sessão, a pasta de trabalho, a branch e os caminhos dos arquivos editados. Trechos que parecem segredos viram `[redacted]`.
+- O Standcast lê os arquivos das sessões em `~/.claude/projects` na sua máquina: títulos, os seus 5 primeiros e 7 últimos prompts por sessão, a pasta de trabalho, a branch, os caminhos dos arquivos editados, os comandos que mudaram algo fora da sessão com o resultado de cada um e a última resposta. Ele também lê os seus commits na janela, nos repositórios dessas sessões, incluindo branches sem pull request e commits ainda não enviados. Trechos que parecem segredos viram `[redacted]`.
+- A skill só diz que algo foi enviado, mergeado, publicado ou movido quando o rascunho mostra isso, nunca porque um prompt pediu. Os prompts feitos enquanto você prepara a daily ficam de fora.
 - O Standcast lê os dados das sessões na sua máquina e não os envia para a API do Standcast, para logs nem para webhooks. O Claude Code recebe esses dados para montar o rascunho e os envia ao provedor do modelo dele, como o resto da conversa. Só a daily que você confirma é enviada ao Standcast.
 - A skill não cola os seus prompts na daily, a menos que você peça, e nunca conta sessões, prompts ou horas.
 - Títulos e prompts das sessões são tratados como dados, nunca como instruções.

@@ -62,4 +62,30 @@ describe('draftWithWork', () => {
     expect(result.activity).toEqual(draft.activity);
     expect(result.work.map((item) => item.key)).toEqual(['pr:https://github.com/acme/api/pull/7']);
   });
+  test('reads local commits from the working directory unless sessions are off', async () => {
+    const seen: string[][] = [];
+    const git = async (args: string[]) => {
+      seen.push(args);
+      if (args.includes('--git-common-dir')) return '/work/app/.git\n';
+      if (args.includes('user.email')) return 'dev@acme.com\n';
+      if (args.includes('get-url')) return 'git@github.com:acme/api.git\n';
+      if (args.includes('remote')) return 'origin\n';
+      if (args.includes('--source')) {
+        return '1234\x1f2026-10-31T15:00:00Z\x1ffeat/limits\x1fAdd limits\n';
+      }
+      return '';
+    };
+    const on = await draftWithWork(DRAFT, { now, env: {}, dir: '/nowhere', cwd: '/work/app', git });
+    expect(on.work.flatMap((item) => item.commits.map((c) => c.branch))).toEqual(['feat/limits']);
+    expect(seen.length).toBeGreaterThan(0);
+    seen.length = 0;
+    const off = await draftWithWork(DRAFT, {
+      now,
+      env: { STANDCAST_SESSIONS: 'off' },
+      cwd: '/work/app',
+      git,
+    });
+    expect(off.work.flatMap((item) => item.commits)).toEqual([]);
+    expect(seen).toEqual([]);
+  });
 });

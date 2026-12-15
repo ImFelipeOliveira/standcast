@@ -43,6 +43,9 @@ describe('readSessions', () => {
         endedAt: '2026-10-31T09:10:00.000Z',
         prompts: ['Fix the cart total rounding', 'Now add a test for it'],
         files: ['src/cart.ts'],
+        actions: [],
+        lastReply: 'Looking at it.',
+        recap: false,
       },
     ]);
   });
@@ -86,19 +89,22 @@ describe('readSessions', () => {
         endedAt: '2026-10-31T10:00:07.000Z',
         prompts: ['Rename the endpoint please'],
         files: ['/etc/outside.conf', 'nb/explore.ipynb'],
+        actions: [],
+        lastReply: null,
+        recap: false,
       },
     ]);
   });
 
-  test('caps prompts at 5 and 300 chars, files at 20', async () => {
+  test('keeps the first 5 and the last 7 prompts, 300 chars each, files at 20', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));
     const lines: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 15; i++) {
       lines.push(
         line({
           type: 'user',
-          timestamp: `2026-10-31T08:0${i}:00.000Z`,
+          timestamp: `2026-10-31T08:${String(i).padStart(2, '0')}:00.000Z`,
           message: { role: 'user', content: `prompt ${i} ${'x '.repeat(200)}` },
         }),
       );
@@ -118,17 +124,29 @@ describe('readSessions', () => {
     lines.push(
       line({
         type: 'assistant',
-        timestamp: '2026-10-31T08:09:00.000Z',
+        timestamp: '2026-10-31T08:20:00.000Z',
         message: { role: 'assistant', content: edits },
       }),
     );
     await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
 
     const [session] = await readSessions({ dir, since, until, env: {} });
-    expect(session?.prompts).toHaveLength(5);
+    expect(session?.prompts).toHaveLength(12);
     for (const prompt of session?.prompts ?? []) expect(prompt.length).toBeLessThanOrEqual(300);
-    expect(session?.prompts[0]?.startsWith('prompt 0 ')).toBe(true);
-    expect(session?.prompts[4]?.startsWith('prompt 4 ')).toBe(true);
+    expect(session?.prompts.map((p) => p.split(' ').slice(0, 2).join(' '))).toEqual([
+      'prompt 0',
+      'prompt 1',
+      'prompt 2',
+      'prompt 3',
+      'prompt 4',
+      'prompt 8',
+      'prompt 9',
+      'prompt 10',
+      'prompt 11',
+      'prompt 12',
+      'prompt 13',
+      'prompt 14',
+    ]);
     expect(session?.title.length).toBe(120);
     expect(session?.title.startsWith('prompt 0 ')).toBe(true);
     expect(session?.files).toHaveLength(20);
@@ -214,6 +232,9 @@ describe('readSessions', () => {
         endedAt: '2026-10-31T12:02:00.000Z',
         prompts: ['Write the release notes'],
         files: [],
+        actions: [],
+        lastReply: null,
+        recap: false,
       },
     ]);
 
@@ -455,5 +476,227 @@ describe('readSessions', () => {
         env: { STANDCAST_SESSIONS: 'off' },
       }),
     ).toEqual([]);
+  });
+  test('records actions with their result and the last reply', async () => {
+    const dir = await tempDir();
+    await mkdir(join(dir, 'proj'));
+    const call = (id: string, name: string, input: Record<string, unknown>) => ({
+      type: 'tool_use',
+      id,
+      name,
+      input,
+    });
+    const result = (id: string, isError = false) => ({
+      type: 'tool_result',
+      tool_use_id: id,
+      content: 'done',
+      ...(isError ? { is_error: true } : {}),
+    });
+    const lines = [
+      line({ type: 'user', message: { role: 'user', content: 'ship the login fix' } }),
+      line({
+        type: 'assistant',
+        timestamp: '2026-10-31T08:01:00.000Z',
+        message: {
+          role: 'assistant',
+          content: [
+            call('a', 'Bash', { command: 'cd /work/app && git push origin feat/login' }),
+            call('b', 'Bash', { command: 'git merge dev\ngit merge --abort' }),
+            call('c', 'Bash', { command: 'gh pr create --base dev --title "Login"' }),
+            call('d', 'Bash', {
+              command: 'gh api repos/acme/app/pulls/1 -X PATCH -f state=closed',
+            }),
+            call('e', 'Bash', { command: 'curl -X POST https://api.acme.com/v1/reset' }),
+            call('f', 'Bash', { command: 'git log --oneline' }),
+            call('g', 'Skill', { skill: 'ship' }),
+            call('h', 'mcp__claude_ai_Linear__save_issue', { id: 'ENG-1', state: 'Done' }),
+            call('i', 'mcp__claude_ai_Linear__get_issue', { id: 'ENG-1' }),
+            call('j', 'Bash', { command: 'cat <<EOF\ngit push is mentioned here\nEOF' }),
+            call('k', 'Bash', { command: 'git show origin/dev:src/record-production-push.ts' }),
+            call('l', 'Bash', { command: 'git log --oneline origin/dev..feat/merge-fix' }),
+            call('m', 'Bash', { command: 'git -C /work/app -c user.name=x --no-pager push' }),
+            call('n', 'Bash', { command: 'git push -u origin feat/login 2>&1 | tail -3' }),
+            call('o', 'Bash', { command: 'git push origin feat/login || true' }),
+            call('p', 'Bash', { command: 'git merge --abort' }),
+            call('q', 'Bash', { command: 'gh pr merge 12 --auto --squash' }),
+            call('r', 'Bash', { command: "gh api graphql -f query='mutation { closeIssue }'" }),
+            call('s', 'Bash', { command: "gh api graphql -f query='query { viewer { login } }'" }),
+            call('t', 'Bash', { command: 'gh api repos/acme/app/issues/1/comments -f body=hi' }),
+            call('u', 'Bash', { command: 'gh api repos/acme/app/pulls -X GET -f state=open' }),
+            call('v', 'Bash', { command: `curl -d '{"a":1}' https://api.acme.com/v1/jobs` }),
+            call('w', 'Bash', { command: 'curl -s https://api.acme.com/v1/jobs' }),
+            call('x', 'mcp__slack__slack_send_message', { text: 'hi' }),
+            call('y', 'mcp__atlassian__createJiraIssue', { summary: 'x' }),
+            call('z', 'mcp__blog__get_post', { id: 1 }),
+            call('za', 'mcp__plugin_standcast_standcast__standcast_submit_daily', {}),
+          ],
+        },
+      }),
+      line({
+        type: 'user',
+        timestamp: '2026-10-31T08:02:00.000Z',
+        message: {
+          role: 'user',
+          content: [
+            result('a'),
+            result('b', true),
+            result('c'),
+            result('h'),
+            result('f'),
+            result('n'),
+            result('o'),
+            result('x'),
+          ],
+        },
+      }),
+      line({
+        type: 'assistant',
+        timestamp: '2026-10-31T08:03:00.000Z',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Pushed. The PR is open and waiting for review.' }],
+        },
+      }),
+    ];
+    await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
+    const [session] = await readSessions({ dir, since, until, env: {} });
+    expect(session?.actions.map((a) => [a.kind, a.what, a.ok])).toEqual([
+      ['push', 'git push origin feat/login', true],
+      ['merge', 'git merge dev', null],
+      ['pull_request', 'gh pr create --base dev --title "Login"', true],
+      ['api', 'gh api repos/acme/app/pulls/1 -X PATCH -f state=closed', null],
+      ['http', 'curl -X POST https://api.acme.com/v1/reset', null],
+      ['skill', 'ship', null],
+      ['tool', 'claude_ai_Linear__save_issue', true],
+      ['push', 'git -C /work/app -c user.name=x --no-pager push', null],
+      ['push', 'git push -u origin feat/login 2>&1 | tail -3', null],
+      ['push', 'git push origin feat/login', null],
+      ['api', "gh api graphql -f query='mutation { closeIssue }'", null],
+      ['api', 'gh api repos/acme/app/issues/1/comments -f body=hi', null],
+      ['http', `curl -d '{"a":1}' https://api.acme.com/v1/jobs`, null],
+      ['tool', 'slack__slack_send_message', true],
+      ['tool', 'atlassian__createJiraIssue', null],
+    ]);
+    expect(session?.actions[0]?.at).toBe('2026-10-31T08:01:00.000Z');
+    expect(session?.lastReply).toBe('Pushed. The PR is open and waiting for review.');
+    expect(session?.recap).toBe(false);
+  });
+
+  test('action commands and the last reply are redacted', async () => {
+    const dir = await tempDir();
+    await mkdir(join(dir, 'proj'));
+    const token = `ghp_${'a1B2'.repeat(9)}`;
+    const lines = [
+      line({ type: 'user', message: { role: 'user', content: 'call the api' } }),
+      line({
+        type: 'assistant',
+        timestamp: '2026-10-31T08:01:00.000Z',
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id: 'a',
+              name: 'Bash',
+              input: { command: `curl -X POST -H "Authorization: Bearer ${token}" https://x.io` },
+            },
+            { type: 'text', text: `Used ${token}` },
+          ],
+        },
+      }),
+    ];
+    await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
+    const [session] = await readSessions({ dir, since, until, env: {} });
+    expect(session?.actions[0]?.what).not.toContain(token);
+    expect(session?.lastReply).not.toContain(token);
+  });
+
+  test('a session that ran the daily is a recap and leaves out the prompts of the daily', async () => {
+    const dir = await tempDir();
+    await mkdir(join(dir, 'proj'));
+    const lines = [
+      line({
+        type: 'user',
+        message: {
+          role: 'user',
+          content:
+            '<command-name>/standcast:daily</command-name>\n<command-message>daily</command-message>',
+        },
+      }),
+      line({ type: 'user', message: { role: 'user', content: '1, 3 and the review' } }),
+      line({
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id: 'sub',
+              name: 'mcp__plugin_standcast_standcast__standcast_submit_daily',
+              input: { confirmed: true },
+            },
+          ],
+        },
+      }),
+      line({ type: 'user', message: { role: 'user', content: 'now fix the login bug' } }),
+      line({
+        sessionId: 's2',
+        type: 'user',
+        message: { role: 'user', content: 'prepare my standup' },
+      }),
+      line({
+        sessionId: 's2',
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id: 'x',
+              name: 'mcp__plugin_standcast_standcast__standcast_get_draft',
+              input: {},
+            },
+          ],
+        },
+      }),
+      line({ sessionId: 's3', type: 'user', message: { role: 'user', content: 'fix the bug' } }),
+      line({
+        sessionId: 's4',
+        type: 'user',
+        message: { role: 'user', content: '<command-name>/daily</command-name>' },
+      }),
+      line({
+        sessionId: 's4',
+        type: 'user',
+        message: { role: 'user', content: 'skip it for now' },
+      }),
+      line({
+        sessionId: 's4',
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id: 'e1',
+              name: 'Edit',
+              input: { file_path: '/work/app/src/a.ts', old_string: 'a', new_string: 'b' },
+            },
+          ],
+        },
+      }),
+      line({ sessionId: 's4', type: 'user', message: { role: 'user', content: 'add the test' } }),
+    ];
+    await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
+    const sessions = await readSessions({ dir, since, until, env: {} });
+    expect(sessions.map((s) => [s.id, s.recap])).toEqual([
+      ['s1', true],
+      ['s2', true],
+      ['s3', false],
+      ['s4', true],
+    ]);
+    expect(sessions.find((s) => s.id === 's1')?.prompts).toEqual(['now fix the login bug']);
+    expect(sessions.find((s) => s.id === 's2')?.prompts).toEqual(['prepare my standup']);
+    expect(sessions.find((s) => s.id === 's4')?.prompts).toEqual(['add the test']);
   });
 });
