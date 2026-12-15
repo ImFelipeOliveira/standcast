@@ -60,7 +60,7 @@ describe('listActivity', () => {
     await listActivity(octokit, 'acme', 'alice', since);
     const { variables } = graphqlBody(calls);
     expect(variables.search).toBe(
-      'is:pr reviewed-by:alice -author:alice org:acme updated:>=2026-10-27T03:00:00Z',
+      'is:pr reviewed-by:alice -author:alice org:acme updated:>=2026-10-27T03:00:00Z sort:updated-desc',
     );
     expect(variables.login).toBe('alice');
   });
