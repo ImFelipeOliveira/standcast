@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readLocalCommits } from '../../src/draft/local-commits';
 
 const since = new Date('2026-10-31T00:00:00.000Z');
@@ -44,6 +44,14 @@ function commit(cwd: string, message: string, date?: string, email = 'dev@acme.c
   );
 }
 
+function cloneInto(origin: string, clone: string): void {
+  git(dirname(origin), ['clone', '-q', origin, clone]);
+  git(clone, ['config', 'user.name', 'Dev']);
+  git(clone, ['config', 'user.email', 'dev@acme.com']);
+  git(clone, ['remote', 'set-url', 'origin', 'git@github.com:acme/app.git']);
+  git(clone, ['config', 'remote.origin.pushurl', origin]);
+}
+
 async function repos(): Promise<{ origin: string; clone: string }> {
   const root = await mkdtemp(join(tmpdir(), 'standcast-git-'));
   temps.push(root);
@@ -52,11 +60,7 @@ async function repos(): Promise<{ origin: string; clone: string }> {
   git(root, ['init', '-q', '-b', 'main', origin]);
   git(origin, ['config', 'user.name', 'Dev']);
   commit(origin, 'initial', '2026-10-20T12:00:00Z');
-  git(root, ['clone', '-q', origin, clone]);
-  git(clone, ['config', 'user.name', 'Dev']);
-  git(clone, ['config', 'user.email', 'dev@acme.com']);
-  git(clone, ['remote', 'set-url', 'origin', 'git@github.com:acme/app.git']);
-  git(clone, ['config', 'remote.origin.pushurl', origin]);
+  cloneInto(origin, clone);
   return { origin, clone };
 }
 
@@ -142,6 +146,30 @@ describe('readLocalCommits', () => {
       ['origin/topic', 1, 0],
       ['topic', 1, 0],
       ['main', 1, 0],
+    ]);
+  });
+
+  test('counts a commit once when two clones of the repository have it', async () => {
+    const { origin, clone } = await repos();
+    const other = join(dirname(clone), 'other');
+    cloneInto(origin, other);
+    git(clone, ['checkout', '-q', '-b', 'feat/share']);
+    commit(clone, 'Share the report', '2026-10-31T10:00:00Z');
+    git(clone, ['push', '-q', '-u', 'origin', 'feat/share']);
+    git(other, ['fetch', '-q', origin, '+refs/heads/*:refs/remotes/origin/*']);
+    git(other, ['checkout', '-q', '-b', 'feat/share', 'origin/feat/share']);
+    commit(other, 'Polish the report', '2026-10-31T11:00:00Z');
+
+    const commits = await readLocalCommits({ cwds: [clone, other], since, until });
+    expect(commits).toEqual([
+      {
+        repo: 'acme/app',
+        branch: 'feat/share',
+        count: 2,
+        unpushed: 1,
+        subjects: ['Polish the report', 'Share the report'],
+        at: '2026-10-31T11:00:00.000Z',
+      },
     ]);
   });
 

@@ -15,6 +15,8 @@ type ReadInput = { cwds: string[]; since: Date; until: Date };
 
 type Commit = { sha: string; at: string; branch: string; subject: string };
 
+type RepoCommit = Commit & { repo: string; pushed: boolean };
+
 const LOG_TIMEOUT_MS = 10_000;
 const MAX_CHECKOUTS = 20;
 const MAX_SUBJECTS = 5;
@@ -61,32 +63,33 @@ function goneBranches(output: string | null): Set<string> {
   );
 }
 
-function group(repo: string, commits: Commit[], unpushed: Set<string>): LocalCommits[] {
-  const byBranch = new Map<string, Commit[]>();
+function group(commits: RepoCommit[]): LocalCommits[] {
+  const byBranch = new Map<string, RepoCommit[]>();
   for (const commit of commits) {
-    const list = byBranch.get(commit.branch);
+    const key = `${commit.repo}\n${commit.branch}`;
+    const list = byBranch.get(key);
     if (list) list.push(commit);
-    else byBranch.set(commit.branch, [commit]);
+    else byBranch.set(key, [commit]);
   }
-  return [...byBranch].map(([branch, list]) => ({
-    repo,
-    branch: redactPath(branch),
-    count: list.length,
-    unpushed: list.filter((commit) => unpushed.has(commit.sha)).length,
-    subjects: list.slice(0, MAX_SUBJECTS).map((commit) => clampTitle(redact(commit.subject))),
-    at:
-      list
-        .map((commit) => commit.at)
-        .sort()
-        .at(-1) ?? '',
-  }));
+  return [...byBranch.values()].map((list) => {
+    list.sort((a, b) => b.at.localeCompare(a.at));
+    const newest = list[0] as RepoCommit;
+    return {
+      repo: newest.repo,
+      branch: redactPath(newest.branch),
+      count: list.length,
+      unpushed: list.filter((commit) => !commit.pushed).length,
+      subjects: list.slice(0, MAX_SUBJECTS).map((commit) => clampTitle(redact(commit.subject))),
+      at: newest.at,
+    };
+  });
 }
 
 async function readCheckout(
   cwd: string,
   input: ReadInput,
   run: GitRunner,
-): Promise<{ gitDir: string; commits: LocalCommits[] } | null> {
+): Promise<RepoCommit[] | null> {
   const gitDir = (
     await run(['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'])
   )?.trim();
@@ -127,13 +130,13 @@ async function readCheckout(
   ]);
   if (log === null) return null;
   const remoteNames = (remotes ?? '').split('\n').filter((name) => name.length > 0);
-  const commits = parseCommits(log, remoteNames);
   const gone = goneBranches(tracking);
   const notOnRemote = new Set((local ?? '').split('\n').filter((sha) => sha.length > 0));
-  const unpushed = new Set(
-    commits.filter((c) => notOnRemote.has(c.sha) && !gone.has(c.branch)).map((c) => c.sha),
-  );
-  return { gitDir, commits: group(repo, commits, unpushed) };
+  return parseCommits(log, remoteNames).map((commit) => ({
+    ...commit,
+    repo,
+    pushed: !notOnRemote.has(commit.sha) || gone.has(commit.branch),
+  }));
 }
 
 export async function readLocalCommits(
@@ -144,12 +147,11 @@ export async function readLocalCommits(
   const results = await Promise.all(
     cwds.map((cwd) => readCheckout(cwd, input, run).catch(() => null)),
   );
-  const seen = new Set<string>();
-  const commits: LocalCommits[] = [];
-  for (const result of results) {
-    if (!result || seen.has(result.gitDir)) continue;
-    seen.add(result.gitDir);
-    commits.push(...result.commits);
+  const unique = new Map<string, RepoCommit>();
+  for (const commit of results.flatMap((result) => result ?? [])) {
+    const key = `${commit.repo}\n${commit.branch}\n${commit.sha}`;
+    const known = unique.get(key);
+    unique.set(key, known ? { ...known, pushed: known.pushed || commit.pushed } : commit);
   }
-  return commits.sort((a, b) => b.at.localeCompare(a.at));
+  return group([...unique.values()]).sort((a, b) => b.at.localeCompare(a.at));
 }
