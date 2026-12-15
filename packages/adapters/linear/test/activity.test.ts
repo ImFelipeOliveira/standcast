@@ -138,10 +138,10 @@ const page = (nodes: unknown[], after: string | null) => ({
   pageInfo: { hasNextPage: after !== null, endCursor: after },
 });
 
-async function pagedActivityOf(nodes: unknown[], older: () => unknown) {
+async function pagedActivityOf(nodes: unknown[], older: (after: string) => unknown) {
   const f = fakeFetch((call) => {
     const after = JSON.parse(call.body).variables.after;
-    const data = after ? { issue: { history: older() } } : { issues: { nodes } };
+    const data = after ? { issue: { history: older(after) } } : { issues: { nodes } };
     return { body: JSON.stringify({ data }) };
   });
   const items = await listCardActivity(createLinearClient('t', f.fetch), {
@@ -189,6 +189,30 @@ test('older history pages stop at three for all cards together', async () => {
   );
   expect(items).toEqual([]);
   expect(sent).toHaveLength(4);
+});
+
+test('a move on the third and last older history page is kept', async () => {
+  const older: Record<string, unknown> = {
+    p1: page(edits(50, '2026-10-30T17:00:00.000Z'), 'p2'),
+    p2: page(edits(50, '2026-10-30T16:00:00.000Z'), 'p3'),
+    p3: page([change('2026-10-30T15:00:00.000Z', ['In Progress', 'started'], 'In Review')], 'p4'),
+  };
+  const { items, sent } = await pagedActivityOf(
+    [issue({ history: page(edits(50, '2026-10-30T18:00:00.000Z'), 'p1') })],
+    (after) => older[after],
+  );
+  expect(items).toEqual([
+    {
+      kind: 'card_moved',
+      title: 'Moved one',
+      url: 'https://linear.app/acme/issue/ENG-9',
+      repo: 'ENG',
+      at: new Date('2026-10-30T15:00:00.000Z'),
+      state: 'In Review',
+      previousState: 'In Progress',
+    },
+  ]);
+  expect(sent.map((s) => s.variables.after)).toEqual([undefined, 'p1', 'p2', 'p3']);
 });
 
 test('no older history page when the first one reaches before the window or the card is done', async () => {
