@@ -454,8 +454,7 @@ function summarize(acc: Accumulator): SessionSummary | null {
   const raw = [...acc.head, ...acc.tail];
   if (!acc.inWindow || raw.length === 0) return null;
   const prompts = raw.map((p) => redact(p).slice(0, MAX_PROMPT_CHARS));
-  const rawCwd = mostFrequent(acc.cwds) ?? '';
-  const cwd = redactPath(rawCwd);
+  const cwd = mostFrequent(acc.cwds) ?? '';
   const branch = mostFrequent(acc.branches);
   const lastTitle = acc.titles.at(-1);
   const title = redact(lastTitle ?? raw[0] ?? '').slice(0, MAX_TITLE_CHARS);
@@ -463,11 +462,11 @@ function summarize(acc: Accumulator): SessionSummary | null {
     id: acc.id,
     title,
     cwd,
-    branch: branch && branch !== 'HEAD' ? redactPath(branch) : null,
+    branch: branch && branch !== 'HEAD' ? branch : null,
     startedAt: new Date(acc.start).toISOString(),
     endedAt: new Date(acc.end).toISOString(),
     prompts,
-    files: relativeFiles(acc.files, rawCwd).map(redactPath),
+    files: relativeFiles(acc.files, cwd).map(redactPath),
     actions: acc.actions.map((action) => ({
       ...action,
       what: redact(action.what).slice(0, MAX_ACTION_CHARS),

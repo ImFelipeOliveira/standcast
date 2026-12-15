@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import { type ActivityItem, clampTitle, parseLinearIssueUrl, type Ref } from '@standcast/core';
 import type { LocalCommits } from './local-commits';
+import { redactPath } from './redact';
 import type { SessionSummary } from './sessions';
 
 export type WorkItem = {
@@ -102,7 +103,8 @@ function describe(group: Group): { key: string; title: string } {
   const local = group.commits[0];
   if (local) return { key: `branch:${local.repo}#${local.branch}`, title: local.branch };
   const project = [...group.nodes].find((node) => node.startsWith('project:')) ?? 'project:';
-  return { key: project, title: project.slice('project:'.length) };
+  const name = redactPath(project.slice('project:'.length));
+  return { key: `project:${name}`, title: name };
 }
 
 export function buildWorkItems(input: BuildInput): WorkItem[] {
@@ -202,11 +204,18 @@ export function buildWorkItems(input: BuildInput): WorkItem[] {
     groupOf(activityNodes[index] as string).activity.push(item);
   });
   commits.forEach((local, index) => {
-    groupOf(commitNodes[index] as string).commits.push(local);
+    groupOf(commitNodes[index] as string).commits.push({
+      ...local,
+      branch: redactPath(local.branch),
+    });
   });
   input.sessions.forEach((session, index) => {
     const { repo: _repo, ...summary } = session;
-    groupOf(sessionNodes[index] as string).sessions.push(summary);
+    groupOf(sessionNodes[index] as string).sessions.push({
+      ...summary,
+      cwd: redactPath(summary.cwd),
+      branch: summary.branch === null ? null : redactPath(summary.branch),
+    });
   });
 
   const items = [...groups.values()].map((group) => {

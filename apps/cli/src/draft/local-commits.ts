@@ -1,5 +1,5 @@
 import { clampTitle } from '@standcast/core';
-import { redact, redactPath } from './redact';
+import { redact } from './redact';
 import { type GitRunner, gitRunner, resolveRepo } from './repo';
 
 export type LocalCommits = {
@@ -91,7 +91,7 @@ function group(commits: RepoCommit[]): LocalCommits[] {
     const newest = list[0] as RepoCommit;
     return {
       repo: newest.repo,
-      branch: redactPath(newest.branch),
+      branch: newest.branch,
       count: list.length,
       unpushed: list.some((commit) => commit.pushed === null)
         ? null

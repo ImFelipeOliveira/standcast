@@ -170,7 +170,7 @@ describe('readSessions', () => {
     expect(fallback?.title).toBe('token [redacted] now');
   });
 
-  test('redacts secrets in the working directory, branch and files', async () => {
+  test('keeps the real working directory and branch for Git and redacts the files', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));
     const secret = 'q8Zx3kP0vLmN7wR2tYb9HcJ4sDfGa1eUoI5nQ';
@@ -206,8 +206,8 @@ describe('readSessions', () => {
     ];
     await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
     const [session] = await readSessions({ dir, since, until, env: {} });
-    expect(session?.cwd).toBe('/work/[redacted]');
-    expect(session?.branch).toBe('feat/[redacted]');
+    expect(session?.cwd).toBe(`/work/${secret}`);
+    expect(session?.branch).toBe('feat/ghp_abcdefghijklmnopqrstuvwxyz0123');
     expect(session?.files).toEqual(['src/[redacted]', '/elsewhere/[redacted]']);
   });
 

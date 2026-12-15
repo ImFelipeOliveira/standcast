@@ -50,7 +50,10 @@ export async function draftWithWork<T extends Draft>(
     env: opts.env,
   });
   const sessions = await Promise.all(
-    summaries.map(async (session) => ({ ...session, repo: await resolveRepo(session.cwd) })),
+    summaries.map(async (session) => ({
+      ...session,
+      repo: await resolveRepo(session.cwd, opts.git),
+    })),
   );
   const cwds = [...(opts.cwd ? [opts.cwd] : []), ...summaries.map((session) => session.cwd)];
   const window = { cwds, since: new Date(draft.since), until: opts.now };
