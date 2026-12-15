@@ -11,6 +11,7 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 ### Não lançado
 
 - Relatório de produção: cada item agora é uma linha escrita para vendas (um título curto, um travessão e uma ou duas frases), sem respostas na thread. A chave da DeepSeek agora é obrigatória: sem ela, ou com uma chave rejeitada, o relatório não é enviado e **Configuração → Reports** mostra o motivo. Um item que a DeepSeek não consegue escrever depois de 3 tentativas fica de fora e aparece nas entregas com falha em **Configuração → Geral**. Pull requests de promoção entre branches de ambiente ficam de fora, e pull requests do mesmo card, chamado ou título viram um item só. Veja [Relatório de produção](/pt-BR/admin/production-report).
+- O rascunho não mostra mais como revisão de ontem um pull request que você revisou antes e que alguém atualizou depois da sua última daily. A revisão só conta quando você a enviou nesse período, no horário em que enviou.
 
 ### 0.24.1 — 14/12/2026
 
