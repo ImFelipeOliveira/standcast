@@ -348,11 +348,15 @@ function commandAction(command: string): FoundAction | null {
       const settled =
         index === steps.length - 1 &&
         !command.includes('|') &&
-        (kind !== 'http' || CURL_FAIL.test(step));
+        (kind !== 'http' || CURL_FAIL.test(unquoted(step)));
       return { kind, what: step.trim(), settled };
     }
   }
   return null;
+}
+
+function unquoted(step: string): string {
+  return step.replace(SHELL_TOKEN, (token) => (/^["'`#]/.test(token) ? '' : token));
 }
 
 function actionOf(block: Record<string, unknown>): FoundAction | null {
