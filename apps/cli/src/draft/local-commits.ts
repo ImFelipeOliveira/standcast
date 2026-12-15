@@ -64,7 +64,9 @@ function goneBranches(output: string | null): Set<string> {
 function group(repo: string, commits: Commit[], unpushed: Set<string>): LocalCommits[] {
   const byBranch = new Map<string, Commit[]>();
   for (const commit of commits) {
-    byBranch.set(commit.branch, [...(byBranch.get(commit.branch) ?? []), commit]);
+    const list = byBranch.get(commit.branch);
+    if (list) list.push(commit);
+    else byBranch.set(commit.branch, [commit]);
   }
   return [...byBranch].map(([branch, list]) => ({
     repo,
