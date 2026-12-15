@@ -412,8 +412,19 @@ const reviewPr: PendingItem = {
   checks: 'pending',
 };
 
+const team = (name: string) => `  - name: ${name}
+    timezone: America/Sao_Paulo
+    remind_at: "09:00"
+    digest_at: "10:00"
+    managers: [alice]
+    members: [alice]
+    chat: { provider: slack, channel: "#${name.toLowerCase()}" }`;
+
 describe('getDraft deploys', () => {
-  const enableReport = (enabled = true) =>
+  const enableReport = (
+    enabled = true,
+    over: Partial<Parameters<typeof upsertTeamReport>[1]> = {},
+  ) =>
     upsertTeamReport(
       db,
       {
@@ -427,6 +438,7 @@ describe('getDraft deploys', () => {
         frequency: 'weekly',
         environments: 'both',
         stagingBranch: 'homolog',
+        ...over,
       },
       new Date('2026-10-01T00:00:00Z'),
     );
@@ -474,6 +486,22 @@ describe('getDraft deploys', () => {
         branch: 'homolog',
         environment: 'staging',
       },
+    ]);
+  });
+
+  test('a branch with another environment in another team gives each environment once', async () => {
+    const { deps, isMember, member } = await setup(
+      config('[alice, bob]', `${team('Beta')}\n${team('Gamma')}`),
+    );
+    await enableReport();
+    await enableReport(true, { teamName: 'Beta', environments: 'staging', stagingBranch: 'main' });
+    await enableReport(true, { teamName: 'Gamma' });
+    await seedReached();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    expect(draft.activity.map((a) => [a.title, a.branch, a.environment])).toEqual([
+      ['api#1', 'main', 'production'],
+      ['api#1', 'main', 'staging'],
+      ['api#1', 'homolog', 'staging'],
     ]);
   });
 
