@@ -529,6 +529,7 @@ describe('readSessions', () => {
             call('y', 'mcp__atlassian__createJiraIssue', { summary: 'x' }),
             call('z', 'mcp__blog__get_post', { id: 1 }),
             call('za', 'mcp__plugin_standcast_standcast__standcast_submit_daily', {}),
+            call('zb', 'Bash', { command: 'git push origin feat/stale' }),
           ],
         },
       }),
@@ -546,6 +547,7 @@ describe('readSessions', () => {
             result('n'),
             result('o'),
             result('x'),
+            result('zb', true),
           ],
         },
       }),
@@ -576,6 +578,7 @@ describe('readSessions', () => {
       ['http', `curl -d '{"a":1}' https://api.acme.com/v1/jobs`, null],
       ['tool', 'slack__slack_send_message', true],
       ['tool', 'atlassian__createJiraIssue', null],
+      ['push', 'git push origin feat/stale', false],
     ]);
     expect(session?.actions[0]?.at).toBe('2026-10-31T08:01:00.000Z');
     expect(session?.lastReply).toBe('Pushed. The PR is open and waiting for review.');
