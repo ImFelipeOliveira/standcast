@@ -22,6 +22,19 @@ const DRAFT = {
   suggestions: [],
 };
 
+function fakeGit(source: string, seen: string[][] = []) {
+  return async (args: string[]) => {
+    seen.push(args);
+    if (args.includes('--git-common-dir')) return '/work/app/.git\n';
+    if (args.includes('user.email')) return 'dev@acme.com\n';
+    if (args.includes('get-url')) return 'git@github.com:acme/api.git\n';
+    if (args.includes('remote')) return 'origin\n';
+    if (args.includes('--source'))
+      return `1234\x1f2026-10-31T15:00:00Z\x1f${source}\x1fAdd limits\n`;
+    return '';
+  };
+}
+
 describe('draftWithWork', () => {
   test('adds work items with the sessions in the draft window', async () => {
     const result = await draftWithWork(DRAFT, { now, env: {}, dir: join(fixtures, 'basic') });
@@ -64,17 +77,7 @@ describe('draftWithWork', () => {
   });
   test('reads local commits from the working directory unless sessions are off', async () => {
     const seen: string[][] = [];
-    const git = async (args: string[]) => {
-      seen.push(args);
-      if (args.includes('--git-common-dir')) return '/work/app/.git\n';
-      if (args.includes('user.email')) return 'dev@acme.com\n';
-      if (args.includes('get-url')) return 'git@github.com:acme/api.git\n';
-      if (args.includes('remote')) return 'origin\n';
-      if (args.includes('--source')) {
-        return '1234\x1f2026-10-31T15:00:00Z\x1frefs/heads/feat/limits\x1fAdd limits\n';
-      }
-      return '';
-    };
+    const git = fakeGit('refs/heads/feat/limits', seen);
     const on = await draftWithWork(DRAFT, { now, env: {}, dir: '/nowhere', cwd: '/work/app', git });
     expect(on.work.flatMap((item) => item.commits.map((c) => c.branch))).toEqual(['feat/limits']);
     expect(seen.length).toBeGreaterThan(0);
@@ -87,5 +90,21 @@ describe('draftWithWork', () => {
     });
     expect(off.work.flatMap((item) => item.commits)).toEqual([]);
     expect(seen).toEqual([]);
+  });
+
+  test('masks a secret in the branch of local commits', async () => {
+    const git = fakeGit('refs/heads/feat/ghp_abcdefghijklmnopqrstuvwxyz0123');
+    const result = await draftWithWork(DRAFT, {
+      now,
+      env: {},
+      dir: '/nowhere',
+      cwd: '/work/app',
+      git,
+    });
+    const item = result.work.find((entry) => entry.commits.length > 0);
+    expect(item?.key).toBe('branch:acme/api#feat/[redacted]');
+    expect(item?.title).toBe('feat/[redacted]');
+    expect(item?.commits.map((c) => c.branch)).toEqual(['feat/[redacted]']);
+    expect(JSON.stringify(result)).not.toContain('ghp_');
   });
 });

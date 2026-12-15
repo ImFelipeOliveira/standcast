@@ -1,5 +1,5 @@
 import { clampTitle } from '@standcast/core';
-import { redact } from './redact';
+import { redact, redactPath } from './redact';
 import { type GitRunner, gitRunner, resolveRepo } from './repo';
 
 export type LocalCommits = {
@@ -70,7 +70,7 @@ function group(repo: string, commits: Commit[], unpushed: Set<string>): LocalCom
   }
   return [...byBranch].map(([branch, list]) => ({
     repo,
-    branch,
+    branch: redactPath(branch),
     count: list.length,
     unpushed: list.filter((commit) => unpushed.has(commit.sha)).length,
     subjects: list.slice(0, MAX_SUBJECTS).map((commit) => clampTitle(redact(commit.subject))),
