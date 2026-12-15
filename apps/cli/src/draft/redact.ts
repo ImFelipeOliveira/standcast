@@ -29,7 +29,7 @@ const ASSIGNMENT = /[:=]/;
 const ESCAPED_VALUE_END = /[\s,}\]]/;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/;
 const MIN_LABELED_VALUE = 16;
-const MIN_SCHEME_SECRET = 12;
+const PRINTABLE_ASCII = /^[\x20-\x7E]+$/;
 
 const LONG_RUN = /[A-Za-z0-9+/=_.~-]{32,}/g;
 const URL_PATTERN = /https?:\/\/[^\s"'<>()[\]{}]+/g;
@@ -157,6 +157,13 @@ function closingQuoteAt(
   return -1;
 }
 
+function isSchemeSecret(scheme: string, value: string): boolean {
+  if (/^bearer/i.test(scheme)) return isSecretSegment(value);
+  if (!/^basic/i.test(scheme)) return false;
+  const decoded = Buffer.from(value, 'base64').toString('latin1');
+  return decoded.includes(':') && PRINTABLE_ASCII.test(decoded);
+}
+
 function redactLabeled(text: string, explicitOnly = false): string {
   CREDENTIAL_LABEL.lastIndex = 0;
   let output = '';
@@ -180,10 +187,8 @@ function redactLabeled(text: string, explicitOnly = false): string {
     const shaped = value.length >= 8 && (/\d/.test(value) || value.length >= MIN_LABELED_VALUE);
     const assignedPassword =
       PASSWORD_LABEL.test(label) && (quote !== undefined || gap.includes('='));
-    const schemeSecret =
-      scheme.length > 0 && value.length >= MIN_SCHEME_SECRET && !isWordLike(value);
     const kept = explicitOnly
-      ? explicit && (assignedPassword || schemeSecret || /[^A-Za-z]/.test(value))
+      ? explicit && (assignedPassword || isSchemeSecret(scheme, value) || /[^A-Za-z]/.test(value))
       : explicit || shaped;
     if (value.length === 0 || !kept) continue;
 
