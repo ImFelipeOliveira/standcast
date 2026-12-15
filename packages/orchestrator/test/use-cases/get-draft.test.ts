@@ -154,8 +154,9 @@ describe('getDraft with linear cards', () => {
       ['card_started', 'Card 1'],
       ['pr_opened', 'PR 2'],
     ]);
-    expect(linear.calls.queries[0]?.variables.teamKey).toBe('ENG');
-    expect(linear.calls.queries[0]?.variables.since).toBe('2026-10-27T03:00:00.000Z');
+    const activityQuery = linear.calls.queries.find((q) => q.name === 'CardActivity');
+    expect(activityQuery?.variables.teamKey).toBe('ENG');
+    expect(activityQuery?.variables.since).toBe('2026-10-27T03:00:00.000Z');
   });
 
   test('card titles are clamped', async () => {
