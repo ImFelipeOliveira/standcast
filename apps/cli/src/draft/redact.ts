@@ -166,13 +166,13 @@ function redactLabeled(text: string, explicitOnly = false): string {
     const quote = opener.at(-1);
     const escapedDelimiter = opener.startsWith('\\');
     const closeAt = quote ? closingQuoteAt(text, valueStart, quote, escapedDelimiter) : -1;
-    const scheme = quote ? '' : (text.slice(valueStart).match(AUTH_SCHEME)?.[0] ?? '');
+    const scheme = text.slice(valueStart).match(AUTH_SCHEME)?.[0] ?? '';
     const rawStart = valueStart + scheme.length;
     const raw =
       closeAt >= 0
-        ? text.slice(valueStart, closeAt)
+        ? text.slice(rawStart, closeAt)
         : quote
-          ? text.slice(valueStart)
+          ? text.slice(rawStart)
           : (text.slice(rawStart).match(/^(?:\\["']|[^\s"'])+/)?.[0] ?? '');
     const value = closeAt >= 0 ? raw : raw.replace(TRAILING_PUNCTUATION, '');
     const explicit = scheme.length > 0 || (ASSIGNMENT.test(gap) && STRONG_LABEL.test(label));

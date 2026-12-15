@@ -177,6 +177,12 @@ describe('redact', () => {
     expect(redact('Authorization: Basic dXNlcjpwYXNzd29yZA==')).toBe(
       'Authorization: Basic [redacted]',
     );
+    expect(redact('{"Authorization":"Bearer abc.def.ghi1234"}')).toBe(
+      '{"Authorization":"Bearer [redacted]"}',
+    );
+    expect(redact('\\"Authorization\\": \\"Basic dXNlcjpwYXNz\\"')).toBe(
+      '\\"Authorization\\": \\"Basic [redacted]\\"',
+    );
   });
 
   test('keeps plain words and unlabeled ids after label-like words', () => {

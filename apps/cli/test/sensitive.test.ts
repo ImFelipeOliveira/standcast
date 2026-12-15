@@ -42,8 +42,18 @@ describe('sensitiveKinds', () => {
     }
   });
 
+  test('finds a credential after a scheme inside a quoted value', () => {
+    for (const text of [
+      '{"Authorization":"Basic dXNlcjpwYXNz"}',
+      '{"Authorization": "Bearer abc123def456ghi789"}',
+    ]) {
+      expect(sensitiveKinds(text)).toEqual(['credential']);
+    }
+  });
+
   test('leaves ordinary work text alone', () => {
     for (const text of [
+      'Documented the "Authorization": "Bearer token" header',
       'Added the Authorization: Bearer header to the client',
       'Replaced Authorization: Basic with Bearer tokens',
       'Sent auth: Bearer JWT to the API',
