@@ -71,7 +71,7 @@ When you write your daily with the Claude Code skill, the MCP server or `standca
 - the paths of the files edited in the session, never their contents;
 - the `origin` remote of the working directory, to match the session to a repository.
 
-It also reads your own commits in the window from the repositories of those sessions and of the folder the agent runs in: the branch, the subject, the time and whether the commit was pushed. It matches them by the `user.email` of each repository and never reads their diffs.
+It also reads your own commits in the window from the repositories of those sessions and of the folder the agent runs in: the branch, the subject, the time and whether the commit was pushed, when git can tell. It matches them by the `user.email` of each repository and never reads their diffs.
 
 Tokens that look like secrets (API keys, GitHub, Slack, Standcast and AWS tokens, long random strings) are replaced by `[redacted]` in the titles, prompts, commands, replies, commit subjects, working directory, branch and file paths. Standcast reads this data on your machine: it does not send it to the Standcast API, logs or webhooks, and it stores none of it. The AI client you write the daily with (Claude Code or another MCP client) receives it and may send it to its model provider, under your account and that provider's terms. Only the daily text you confirm is submitted to Standcast.
 

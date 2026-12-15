@@ -71,7 +71,7 @@ Quando você escreve a daily com a skill do Claude Code, o servidor MCP ou o `st
 - os caminhos dos arquivos editados na sessão, nunca o conteúdo deles;
 - o remote `origin` da pasta de trabalho, para ligar a sessão a um repositório.
 
-Ela também lê os seus commits na janela, nos repositórios dessas sessões e da pasta em que o agente roda: a branch, o assunto, o horário e se o commit foi enviado. Ela reconhece os seus commits pelo `user.email` de cada repositório e nunca lê o diff deles.
+Ela também lê os seus commits na janela, nos repositórios dessas sessões e da pasta em que o agente roda: a branch, o assunto, o horário e se o commit foi enviado, quando o git consegue saber. Ela reconhece os seus commits pelo `user.email` de cada repositório e nunca lê o diff deles.
 
 Trechos que parecem segredos (API keys, tokens do GitHub, do Slack, do Standcast e da AWS, sequências aleatórias longas) viram `[redacted]` nos títulos, nos prompts, nos comandos, nas respostas, nos assuntos dos commits, na pasta de trabalho, na branch e nos caminhos dos arquivos. O Standcast lê esses dados na sua máquina: não os envia para a API do Standcast, para logs nem para webhooks, e não guarda nada deles. O cliente de IA com que você escreve a daily (o Claude Code ou outro cliente MCP) recebe esses dados e pode enviá-los ao provedor do modelo dele, com a sua conta e nos termos desse provedor. Só o texto da daily que você confirma é enviado ao Standcast.
 
