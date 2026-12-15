@@ -84,7 +84,6 @@ const MAX_PROMPT_CHARS = 300;
 const MAX_ACTIONS = 20;
 const MAX_ACTION_CHARS = 120;
 const MAX_REPLY_CHARS = 500;
-const MAX_STEP_CHARS = 2000;
 const STEP_PREFIX = String.raw`^\s*(?:\w+=\S*\s+)*`;
 const GIT = String.raw`${STEP_PREFIX}git(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?))*\s+`;
 const WRITE_METHOD = /(?:-X|--method|--request)[\s=]*["']?(?:POST|PATCH|PUT|DELETE)\b/i;
@@ -337,10 +336,7 @@ function commandSteps(command: string): { steps: string[]; settles: boolean } {
     else steps[steps.length - 1] += token;
   }
   if (depth > 0) return { steps: [], settles };
-  return {
-    steps: steps.filter((step) => step.trim()).map((step) => step.slice(0, MAX_STEP_CHARS)),
-    settles,
-  };
+  return { steps: steps.filter((step) => step.trim()), settles };
 }
 
 type FoundAction = { kind: SessionActionKind; what: string; settled: boolean };

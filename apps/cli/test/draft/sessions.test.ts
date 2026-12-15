@@ -612,6 +612,7 @@ describe('readSessions', () => {
   test('reads shell syntax before splitting and settling a command', async () => {
     const dir = await tempDir();
     await mkdir(join(dir, 'proj'));
+    const longPush = `git push -o 'note=${'ship it '.repeat(300)}' origin`;
     const commands = [
       'echo "note; git push origin main"',
       "printf 'done\ngit push origin main\n'",
@@ -630,6 +631,8 @@ describe('readSessions', () => {
       'git push origin main 2>&1',
       'cd repo && git push origin main &>/dev/null',
       'git push origin feat/fd >&2 <&3 &>>push.log',
+      `${longPush} main --dry-run`,
+      `${longPush} feat/long`,
     ];
     const lines = [
       line({ type: 'user', message: { role: 'user', content: 'ship it' } }),
@@ -668,6 +671,7 @@ describe('readSessions', () => {
       ['git push origin main 2>&1', true],
       ['git push origin main &>/dev/null', true],
       ['git push origin feat/fd >&2 <&3 &>>push.log', true],
+      [longPush.slice(0, 120), true],
     ]);
   });
 
