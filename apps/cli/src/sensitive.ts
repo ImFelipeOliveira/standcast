@@ -80,11 +80,16 @@ export function sensitiveKinds(text: string): SensitiveKind[] {
   return kinds;
 }
 
+function issuesAt(path: string, text = ''): SensitiveIssue[] {
+  return sensitiveKinds(text).map((kind) => ({ path, kind }));
+}
+
 export function findSensitive(daily: DailySubmission): SensitiveIssue[] {
   return SECTIONS.flatMap((section) =>
-    daily[section].flatMap((item, index) =>
-      sensitiveKinds(item.text).map((kind) => ({ path: `${section}.${index}.text`, kind })),
-    ),
+    daily[section].flatMap((item, index) => [
+      ...issuesAt(`${section}.${index}.text`, item.text),
+      ...issuesAt(`${section}.${index}.ref.title`, item.ref?.title),
+    ]),
   );
 }
 

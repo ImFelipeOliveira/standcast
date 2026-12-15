@@ -88,4 +88,60 @@ describe('findSensitive', () => {
       'support.0.text: looks like an access token or password; remove it before sending',
     ]);
   });
+
+  test('scans the title of each ref too', () => {
+    const ref = (title: string) => ({
+      kind: 'card' as const,
+      url: 'https://linear.app/acme/issue/ENG-1196',
+      title,
+    });
+    const daily: DailySubmission = {
+      org: 'acme',
+      yesterday: [{ text: 'Fixed the login', ref: ref('Contact alice@acme.com') }],
+      today: [{ text: 'Review the queue', ref: ref('ENG-1196 Password reset flow') }],
+      blockers: [{ text: 'Waiting on the refund', ref: ref('Refund 529.982.247-25') }],
+      support: [{ text: 'Need a hand', ref: ref('fix(cli): bump react@19.0.1 (#285)') }],
+    };
+    expect(findSensitive(daily)).toEqual([
+      { path: 'yesterday.0.ref.title', kind: 'email' },
+      { path: 'blockers.0.ref.title', kind: 'cpf' },
+    ]);
+  });
+
+  test('leaves ordinary ref titles alone', () => {
+    const daily: DailySubmission = {
+      org: 'acme',
+      yesterday: [
+        {
+          text: 'Merged the review window fix',
+          ref: {
+            kind: 'pull_request',
+            url: 'https://github.com/acme/api/pull/285',
+            title: 'fix(github): count a draft review only when submitted in the window (#285)',
+          },
+        },
+        {
+          text: 'Released the API',
+          ref: {
+            kind: 'commit',
+            url: 'https://github.com/acme/api/commit/4f7793aa',
+            title: 'chore(main): release 2.14.0 on 2026-12-15',
+          },
+        },
+      ],
+      today: [
+        {
+          text: 'Finish the password reset flow',
+          ref: {
+            kind: 'issue',
+            url: 'https://github.com/acme/api/issues/8226',
+            title: 'Password: reset link expires after 15 minutes',
+          },
+        },
+      ],
+      blockers: [],
+      support: [],
+    };
+    expect(findSensitive(daily)).toEqual([]);
+  });
 });
