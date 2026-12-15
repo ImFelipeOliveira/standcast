@@ -534,6 +534,7 @@ describe('readSessions', () => {
             call('zd', 'Bash', { command: 'git merge --no-commit --no-ff feat/login' }),
             call('ze', 'Bash', { command: 'git merge --squash feat/login' }),
             call('zf', 'Bash', { command: 'gh pr merge 12 --squash' }),
+            call('zg', 'Bash', { command: 'curl -fsS -X POST https://api.acme.com/v1/deploy' }),
           ],
         },
       }),
@@ -546,6 +547,7 @@ describe('readSessions', () => {
             result('a'),
             result('b', true),
             result('c'),
+            result('e'),
             result('h'),
             result('f'),
             result('n'),
@@ -556,6 +558,7 @@ describe('readSessions', () => {
             result('zd'),
             result('ze'),
             result('zf'),
+            result('zg'),
           ],
         },
       }),
@@ -589,6 +592,7 @@ describe('readSessions', () => {
       ['push', 'git push origin feat/stale', false],
       ['push', 'git push origin feat/cart', true],
       ['pull_request', 'gh pr merge 12 --squash', true],
+      ['http', 'curl -fsS -X POST https://api.acme.com/v1/deploy', true],
     ]);
     expect(session?.actions[0]?.at).toBe('2026-10-31T08:01:00.000Z');
     expect(session?.lastReply).toBe('Pushed. The PR is open and waiting for review.');

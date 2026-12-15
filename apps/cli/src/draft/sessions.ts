@@ -90,6 +90,7 @@ const WRITE_METHOD = /(?:-X|--method|--request)[\s=]*["']?(?:POST|PATCH|PUT|DELE
 const READ_METHOD = /(?:-X|--method|--request)[\s=]*["']?GET\b|\s-G\b|\s--get\b/i;
 const GH_FIELDS = /\s(?:-f|-F|--field|--raw-field|--input)\b/;
 const CURL_DATA = /\s(?:-d|--data(?:-\w+)?|--json|-F|--form)\b/;
+const CURL_FAIL = /\s(?:--fail(?:-with-body)?|-[sSLkvi]*f[sSLkvi]*)(?=\s|$)/;
 const NOT_DONE = /\s--(?:abort|quit|dry-run|auto)\b/;
 const MERGE_NOT_DONE = /\s--(?:no-commit|squash)\b/;
 const GIT_PUSH = new RegExp(String.raw`${GIT}push\b`);
@@ -336,7 +337,10 @@ function commandAction(command: string): FoundAction | null {
     if (NOT_DONE.test(step)) continue;
     for (const [kind, matches] of COMMAND_ACTIONS) {
       if (!matches(step)) continue;
-      const settled = index === steps.length - 1 && !command.includes('|');
+      const settled =
+        index === steps.length - 1 &&
+        !command.includes('|') &&
+        (kind !== 'http' || CURL_FAIL.test(step));
       return { kind, what: step.trim(), settled };
     }
   }
