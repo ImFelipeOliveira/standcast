@@ -199,6 +199,27 @@ test('a completed card stays card_done and a change before the window is ignored
   expect(items.map((i) => i.kind)).toEqual(['card_done']);
 });
 
+test('a change exactly at the window start is card_moved', async () => {
+  const { items } = await activityOf([
+    issue({
+      history: {
+        nodes: [change('2026-10-29T00:00:00.000Z', ['In Progress', 'started'], 'In Review')],
+      },
+    }),
+  ]);
+  expect(items).toEqual([
+    {
+      kind: 'card_moved',
+      title: 'Moved one',
+      url: 'https://linear.app/acme/issue/ENG-9',
+      repo: 'ENG',
+      at: since,
+      state: 'In Review',
+      previousState: 'In Progress',
+    },
+  ]);
+});
+
 test('a card moved out of the backlog has no previous state when Linear sends none', async () => {
   const { items } = await activityOf([
     issue({
