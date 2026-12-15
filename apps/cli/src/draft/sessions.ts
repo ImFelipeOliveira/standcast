@@ -101,6 +101,7 @@ const GH_PR = new RegExp(
 );
 const GH_API = new RegExp(String.raw`${STEP_PREFIX}gh\s+api\b`);
 const CURL = new RegExp(String.raw`${STEP_PREFIX}curl\b`);
+const STANDCAST_SUBMIT = new RegExp(String.raw`${STEP_PREFIX}standcast\s+submit\b`);
 const COMMAND_ACTIONS: [SessionActionKind, (step: string) => boolean][] = [
   ['push', (step) => GIT_PUSH.test(step)],
   ['merge', (step) => GIT_MERGE.test(step) && !MERGE_NOT_DONE.test(step)],
@@ -368,9 +369,18 @@ function isDailyCall(block: Record<string, unknown>): boolean {
   return name === 'Skill' && typeof input.skill === 'string' && DAILY_SKILLS.has(input.skill);
 }
 
+function isSubmitCall(block: Record<string, unknown>): boolean {
+  const name = typeof block.name === 'string' ? block.name : '';
+  if (name.endsWith(SUBMIT_TOOL)) return true;
+  const input = isRecord(block.input) ? block.input : {};
+  if (name !== 'Bash' || typeof input.command !== 'string') return false;
+  const last = commandSteps(input.command).at(-1) ?? '';
+  return !input.command.includes('|') && STANDCAST_SUBMIT.test(last);
+}
+
 function recordCall(acc: Accumulator, block: unknown, timestamp: string): void {
   if (!isRecord(block) || block.type !== 'tool_use') return;
-  if (typeof block.name === 'string' && block.name.endsWith(SUBMIT_TOOL)) {
+  if (isSubmitCall(block)) {
     if (typeof block.id === 'string') acc.submits.add(block.id);
     return;
   }

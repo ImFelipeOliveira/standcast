@@ -813,4 +813,54 @@ describe('readSessions', () => {
       ['s2', true, ['Ship the login fix']],
     ]);
   });
+
+  test('a daily submitted with the CLI ends the daily only when it succeeds', async () => {
+    const dir = await tempDir();
+    await mkdir(join(dir, 'proj'));
+    const prompt = (content: string) => line({ type: 'user', message: { role: 'user', content } });
+    const bash = (id: string, command: string) =>
+      line({
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }],
+        },
+      });
+    const done = (id: string, error?: string) =>
+      line({
+        type: 'user',
+        message: {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: id,
+              content: error ?? 'submitted',
+              ...(error ? { is_error: true } : {}),
+            },
+          ],
+        },
+      });
+    const snippet = [
+      `f="$(mktemp)"; trap 'rm -f "$f"' EXIT; cat > "$f" <<'STANDCAST_JSON'`,
+      '{"org":"acme","yesterday":[{"text":"Shipped the login fix"}],"today":[],"blockers":[],"support":[]}',
+      'STANDCAST_JSON',
+      'standcast submit --file "$f"',
+    ].join('\n');
+    const lines = [
+      prompt('Ship the login fix'),
+      prompt('<command-message>daily</command-message>\n<command-name>/daily</command-name>'),
+      prompt('2 and 4'),
+      bash('c1', 'standcast submit --file daily.json'),
+      done('c1', 'Exit code 4\nyesterday[0] looks like a phone number'),
+      prompt('remove the phone number'),
+      bash('c2', snippet),
+      done('c2'),
+      prompt('Investigate cache latency'),
+    ];
+    await writeFile(join(dir, 'proj', 's1.jsonl'), `${lines.join('\n')}\n`);
+    const [session] = await readSessions({ dir, since, until, env: {} });
+    expect(session?.recap).toBe(true);
+    expect(session?.prompts).toEqual(['Ship the login fix', 'Investigate cache latency']);
+  });
 });
