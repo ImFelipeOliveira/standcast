@@ -10,10 +10,11 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- The draft no longer lists as yesterday's review a pull request you reviewed earlier and someone updated since your last daily. A review counts only when you submitted it in that time, at the time you submitted it.
+
 ### 0.24.1 — 2026-12-14
 
 - The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LC_ALL` or `LANG`).
-- The draft no longer lists as yesterday's review a pull request you reviewed earlier and someone updated since your last daily. A review counts only when you submitted it in that time, at the time you submitted it.
 
 ### 0.24.0 — 2026-12-11
 
