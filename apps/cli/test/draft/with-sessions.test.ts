@@ -173,6 +173,31 @@ describe('draftWithWork', () => {
     expect(text).not.toContain('ghp_');
   });
 
+  test('warns in the draft when git could not read a checkout', async () => {
+    const git = fakeGit(['refs/heads/feat/limits']);
+    const broken = async (args: string[]) => (args.includes('log') ? null : git(args));
+    const draft = { ...DRAFT, warnings: [{ source: 'linear_activity', code: 'timeout' }] };
+    const result = await draftWithWork(draft, {
+      now,
+      env: {},
+      dir: '/nowhere',
+      cwd: '/work/app',
+      git: broken,
+    });
+    expect(result.warnings).toEqual([
+      { source: 'linear_activity', code: 'timeout' },
+      { source: 'local_commits', code: 'unavailable' },
+    ]);
+    const fine = await draftWithWork(DRAFT, {
+      now,
+      env: {},
+      dir: '/nowhere',
+      cwd: '/work/app',
+      git,
+    });
+    expect('warnings' in fine).toBe(false);
+  });
+
   test('masks the folder of a session outside a GitHub checkout in the draft', async () => {
     const dir = await sessionIn(`/work/${SECRET_DIR}`, 'main');
     const result = await draftWithWork(DRAFT, { now, env: {}, dir, git: fakeGit([]) });

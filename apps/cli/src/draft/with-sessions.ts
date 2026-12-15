@@ -14,6 +14,8 @@ type Options = {
   git?: GitRunner;
 };
 
+const LOCAL_COMMITS_UNAVAILABLE = { source: 'local_commits', code: 'unavailable' };
+
 const KINDS = new Set<string>([
   'pr_opened',
   'pr_merged',
@@ -56,10 +58,21 @@ export async function draftWithWork<T extends Draft>(
     })),
   );
   const cwds = [...(opts.cwd ? [opts.cwd] : []), ...summaries.map((session) => session.cwd)];
-  const window = { cwds, since: new Date(draft.since), until: opts.now };
+  let unavailable = false;
+  const window = {
+    cwds,
+    since: new Date(draft.since),
+    until: opts.now,
+    onFailure: () => {
+      unavailable = true;
+    },
+  };
   const commits =
     opts.env.STANDCAST_SESSIONS === 'off'
       ? []
       : await (opts.git ? readLocalCommits(window, opts.git) : readLocalCommits(window));
-  return { ...draft, work: buildWorkItems({ activity, sessions, commits }) };
+  const work = buildWorkItems({ activity, sessions, commits });
+  if (!unavailable) return { ...draft, work };
+  const warnings = Array.isArray(draft.warnings) ? draft.warnings : [];
+  return { ...draft, warnings: [...warnings, LOCAL_COMMITS_UNAVAILABLE], work };
 }

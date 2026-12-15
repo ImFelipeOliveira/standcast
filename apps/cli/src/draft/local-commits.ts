@@ -11,7 +11,7 @@ export type LocalCommits = {
   at: string;
 };
 
-type ReadInput = { cwds: string[]; since: Date; until: Date };
+type ReadInput = { cwds: string[]; since: Date; until: Date; onFailure?: () => void };
 
 type Commit = { sha: string; at: string; branch: string; subject: string };
 
@@ -145,7 +145,7 @@ async function readCheckout(
       'refs/heads',
     ]),
   ]);
-  if (log === null || remotes === null) return null;
+  if (log === null || remotes === null) throw new Error('git could not read the checkout');
   const remoteNames = remotes.split('\n').filter((name) => name.length > 0);
   const gone = tracking === null ? null : goneBranches(tracking);
   const notOnRemote =
@@ -163,7 +163,12 @@ export async function readLocalCommits(
 ): Promise<LocalCommits[]> {
   const cwds = [...new Set(input.cwds.filter((cwd) => cwd.length > 0))].slice(0, MAX_CHECKOUTS);
   const results = await Promise.all(
-    cwds.map((cwd) => readCheckout(cwd, input, run).catch(() => null)),
+    cwds.map((cwd) =>
+      readCheckout(cwd, input, run).catch(() => {
+        input.onFailure?.();
+        return null;
+      }),
+    ),
   );
   const unique = new Map<string, RepoCommit>();
   for (const commit of results.flatMap((result) => result ?? [])) {

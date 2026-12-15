@@ -297,8 +297,39 @@ describe('readLocalCommits', () => {
     git(root, ['init', '-q', '-b', 'main', plain]);
     git(plain, ['config', 'user.email', 'dev@acme.com']);
     commit(plain, 'no remote');
+    let failures = 0;
+    const onFailure = () => {
+      failures += 1;
+    };
     expect(
-      await readLocalCommits({ cwds: [plain, join(root, 'missing'), ''], since, until }),
+      await readLocalCommits({ cwds: [plain, join(root, 'missing'), ''], since, until, onFailure }),
     ).toEqual([]);
+    expect(failures).toBe(0);
+  });
+
+  test('reports a checkout that git could not read and keeps the others', async () => {
+    const log = entry('a1', 'feat/a', '2026-10-31T10:00:00Z');
+    let failures = 0;
+    const onFailure = () => {
+      failures += 1;
+    };
+    const checkouts = {
+      '/work/a': { log: null },
+      '/work/b': { log, remote: null },
+      '/work/c': { log },
+    };
+    const commits = await readLocalCommits(
+      { cwds: Object.keys(checkouts), since, until, onFailure },
+      fakeGit(checkouts),
+    );
+    expect(commits.map((c) => [c.branch, c.count])).toEqual([['feat/a', 1]]);
+    expect(failures).toBe(2);
+    const throwing: GitRunner = async () => {
+      throw new Error('spawn failed');
+    };
+    expect(
+      await readLocalCommits({ cwds: ['/work/a'], since, until, onFailure }, throwing),
+    ).toEqual([]);
+    expect(failures).toBe(3);
   });
 });
