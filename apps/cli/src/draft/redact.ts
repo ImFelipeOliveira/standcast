@@ -15,14 +15,15 @@ const TOKEN_PATTERNS = [
 const URL_CREDENTIALS =
   /\b([A-Za-z][A-Za-z0-9+.-]{0,31}:\/\/)[^\s/@?#"'<>:]{0,256}:[^\s/?#"'<>]{0,512}@/g;
 
-const STRONG_LABELS =
-  'password|passwd|pwd|secret|token|api_key|api-key|apikey|client_secret|access_key';
+const PASSWORD_LABELS = 'password|passwd|pwd';
+const STRONG_LABELS = `${PASSWORD_LABELS}|secret|token|api_key|api-key|apikey|client_secret|access_key`;
 const WEAK_LABELS = 'authorization|auth|bearer|key';
 const CREDENTIAL_LABEL = new RegExp(
   `(?<![A-Za-z0-9])((?:[A-Za-z0-9]+[_-]){0,8}(?:${STRONG_LABELS}|${WEAK_LABELS}))(?![A-Za-z0-9])((?:\\\\?["'])?[ \\t]*[:=][ \\t]*|[ \\t]+)(\\\\?["']|)`,
   'gi',
 );
 const STRONG_LABEL = new RegExp(`(?:^|[_-])(?:${STRONG_LABELS})$`, 'i');
+const PASSWORD_LABEL = new RegExp(`(?:^|[_-])(?:${PASSWORD_LABELS})$`, 'i');
 const AUTH_SCHEME = /^(?:Bearer|Basic)[ \t]+/i;
 const ASSIGNMENT = /[:=]/;
 const ESCAPED_VALUE_END = /[\s,}\]]/;
@@ -176,7 +177,11 @@ function redactLabeled(text: string, explicitOnly = false): string {
     const value = closeAt >= 0 ? raw : raw.replace(TRAILING_PUNCTUATION, '');
     const explicit = scheme.length > 0 || (ASSIGNMENT.test(gap) && STRONG_LABEL.test(label));
     const shaped = value.length >= 8 && (/\d/.test(value) || value.length >= MIN_LABELED_VALUE);
-    const kept = explicitOnly ? explicit && /[^A-Za-z]/.test(value) : explicit || shaped;
+    const assignedPassword =
+      PASSWORD_LABEL.test(label) && (quote !== undefined || gap.includes('='));
+    const kept = explicitOnly
+      ? explicit && (assignedPassword || /[^A-Za-z]/.test(value))
+      : explicit || shaped;
     if (value.length === 0 || !kept) continue;
 
     output += text.slice(cursor, match.index) + prefix + scheme + MARK;

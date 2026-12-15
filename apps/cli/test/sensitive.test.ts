@@ -21,8 +21,25 @@ describe('sensitiveKinds', () => {
     ).toEqual(['credential']);
   });
 
+  test('finds a password of letters only when it is assigned with = or quoted', () => {
+    for (const text of [
+      'password=correcthorse',
+      'Set DB_PASSWORD = correcthorse on staging',
+      'password="correcthorse"',
+      "pwd: 'correcthorse'",
+      '{"password": "correcthorse"}',
+    ]) {
+      expect(sensitiveKinds(text)).toEqual(['credential']);
+    }
+  });
+
   test('leaves ordinary work text alone', () => {
     for (const text of [
+      'Fixed the password reset flow',
+      'Password: added a rate limit to the reset flow',
+      'Fixed the password: reset flow',
+      'Handled the callback with token=expired',
+      'Moved secret="staging" to the new vault',
       'Merged acme/api#8226 and moved PIGZTEC-1196 to review',
       'Order 12912345678 was refunded',
       'Merchant 52998224726 reprocessed',
