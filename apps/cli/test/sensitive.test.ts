@@ -40,7 +40,7 @@ describe('sensitiveKinds', () => {
       'Fixed the password: reset flow',
       'Handled the callback with token=expired',
       'Moved secret="staging" to the new vault',
-      'Merged acme/api#8226 and moved PIGZTEC-1196 to review',
+      'Merged acme/api#8226 and moved ENG-1196 to review',
       'Order 12912345678 was refunded',
       'Merchant 52998224726 reprocessed',
       'Released v2.14.0 at 14:00 UTC, 3 commits',
