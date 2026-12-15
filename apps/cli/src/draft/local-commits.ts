@@ -19,6 +19,8 @@ const LOG_TIMEOUT_MS = 10_000;
 const MAX_CHECKOUTS = 20;
 const MAX_SUBJECTS = 5;
 const FIELD = '\x1f';
+const HEADS = 'refs/heads/';
+const REMOTES = 'refs/remotes/';
 
 const runLog = gitRunner(LOG_TIMEOUT_MS);
 
@@ -33,8 +35,10 @@ function authorAndWindow(email: string, input: ReadInput): string[] {
 }
 
 function branchOf(source: string, remotes: string[]): string {
-  const remote = remotes.find((name) => source.startsWith(`${name}/`));
-  return remote ? source.slice(remote.length + 1) : source;
+  if (source.startsWith(HEADS)) return source.slice(HEADS.length);
+  const name = source.slice(REMOTES.length);
+  const remote = remotes.find((prefix) => name.startsWith(`${prefix}/`));
+  return remote ? name.slice(remote.length + 1) : name;
 }
 
 function parseCommits(output: string, remotes: string[]): Commit[] {
@@ -93,9 +97,9 @@ async function readCheckout(
       '--git-dir',
       gitDir,
       'log',
-      '--branches',
-      '--exclude=refs/remotes/*/HEAD',
-      '--remotes',
+      `--glob=${HEADS}*`,
+      `--exclude=${REMOTES}*/HEAD`,
+      `--glob=${REMOTES}*`,
       '--source',
       ...filters,
       `--format=%H${FIELD}%cI${FIELD}%S${FIELD}%s`,
@@ -115,7 +119,7 @@ async function readCheckout(
       '--git-dir',
       gitDir,
       'for-each-ref',
-      '--format=%(refname:short)%09%(upstream:track)',
+      '--format=%(refname:lstrip=2)%09%(upstream:track)',
       'refs/heads',
     ]),
   ]);

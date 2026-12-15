@@ -71,7 +71,7 @@ describe('draftWithWork', () => {
       if (args.includes('get-url')) return 'git@github.com:acme/api.git\n';
       if (args.includes('remote')) return 'origin\n';
       if (args.includes('--source')) {
-        return '1234\x1f2026-10-31T15:00:00Z\x1ffeat/limits\x1fAdd limits\n';
+        return '1234\x1f2026-10-31T15:00:00Z\x1frefs/heads/feat/limits\x1fAdd limits\n';
       }
       return '';
     };

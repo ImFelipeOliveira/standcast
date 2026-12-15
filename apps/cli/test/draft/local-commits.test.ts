@@ -125,6 +125,26 @@ describe('readLocalCommits', () => {
     expect(commits.map((c) => [c.branch, c.count, c.unpushed])).toEqual([['from-laptop', 1, 0]]);
   });
 
+  test('keeps a local branch named like a remote one apart from the remote branch', async () => {
+    const { origin, clone } = await repos();
+    git(origin, ['checkout', '-q', '-b', 'topic']);
+    commit(origin, 'Pushed from another machine', '2026-10-31T08:00:00Z');
+    git(origin, ['checkout', '-q', 'main']);
+    commit(origin, 'Merged on main', '2026-10-31T07:00:00Z');
+    git(clone, ['checkout', '-q', '-b', 'origin/topic']);
+    commit(clone, 'Local work', '2026-10-31T09:00:00Z');
+    git(clone, ['push', '-q', '-u', 'origin', 'origin/topic']);
+    git(clone, ['push', '-q', 'origin', '--delete', 'origin/topic']);
+    git(clone, ['fetch', '-q', origin, '+refs/heads/*:refs/remotes/origin/*']);
+
+    const commits = await readLocalCommits({ cwds: [clone], since, until });
+    expect(commits.map((c) => [c.branch, c.count, c.unpushed])).toEqual([
+      ['origin/topic', 1, 0],
+      ['topic', 1, 0],
+      ['main', 1, 0],
+    ]);
+  });
+
   test('skips folders that are not a GitHub checkout or have no email', async () => {
     const root = await mkdtemp(join(tmpdir(), 'standcast-git-'));
     temps.push(root);
