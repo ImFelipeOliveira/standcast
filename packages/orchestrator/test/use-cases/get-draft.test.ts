@@ -457,6 +457,7 @@ describe('getDraft deploys', () => {
       reached(1, 'homolog', '2026-10-27T14:00:00Z'),
       reached(1, 'main', '2026-10-27T20:00:00Z', 'Alice'),
       reached(2, 'main', '2026-10-27T02:59:59Z'),
+      reached(5, 'main', '2026-10-27T03:00:00Z'),
       reached(3, 'main', '2026-10-27T15:00:00Z', 'bob'),
       reached(4, 'release', '2026-10-27T15:00:00Z'),
     ]);
@@ -486,6 +487,15 @@ describe('getDraft deploys', () => {
         branch: 'homolog',
         environment: 'staging',
       },
+      {
+        kind: 'pr_deployed',
+        title: 'api#5',
+        url: 'https://github.com/acme/api/pull/5',
+        repo: 'acme/api',
+        at: new Date('2026-10-27T03:00:00Z'),
+        branch: 'main',
+        environment: 'production',
+      },
     ]);
   });
 
@@ -502,6 +512,8 @@ describe('getDraft deploys', () => {
       ['api#1', 'main', 'production'],
       ['api#1', 'main', 'staging'],
       ['api#1', 'homolog', 'staging'],
+      ['api#5', 'main', 'production'],
+      ['api#5', 'main', 'staging'],
     ]);
   });
 
