@@ -51,8 +51,22 @@ describe('sensitiveKinds', () => {
     }
   });
 
+  test('finds a Brazilian landline written with its area code', () => {
+    for (const text of [
+      'Call (95) 3222-1234',
+      'called +55 11 2345-6789',
+      'ligar no (11)23456789',
+    ]) {
+      expect(sensitiveKinds(text)).toEqual(['phone']);
+    }
+  });
+
   test('leaves ordinary work text alone', () => {
     for (const text of [
+      'Moved rows 3222-1234 to the archive',
+      'Sprint (12) closed on 2026-12-15',
+      'Reviewed (42) 2024-12 issues',
+      'Raised the batch (10) from 2000 to 4000',
       'Documented the "Authorization": "Bearer token" header',
       'Added the Authorization: Bearer header to the client',
       'Replaced Authorization: Basic with Bearer tokens',

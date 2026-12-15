@@ -7,7 +7,8 @@ export type SensitiveIssue = { path: string; kind: SensitiveKind };
 
 const SECTIONS = ['yesterday', 'today', 'blockers', 'support'] as const;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])/;
-const PHONE = /(?:\+55\s?\(?\d{2}\)?[\s-]?|\(\d{2}\)\s?|\b\d{2}[\s-])9\d{4}[\s-]?\d{4}\b/;
+const MOBILE = /(?:\+55\s?\(?\d{2}\)?[\s-]?|\(\d{2}\)\s?|\b\d{2}[\s-])9\d{4}[\s-]?\d{4}\b/;
+const LANDLINE = /(?:\+55\s?\(?\d{2}\)?[\s-]?|\(\d{2}\)\s?)[2-5]\d{3}[\s-]?\d{4}\b/;
 const CPFS = [/(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/g, /\bcpf\b\D{0,5}(\d{11})(?!\d)/gi];
 const CNPJS = [
   /(?<![0-9A-Z])[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2}(?!\d)/g,
@@ -68,7 +69,7 @@ export function sensitiveKinds(text: string): SensitiveKind[] {
   if (EMAIL.test(text)) kinds.push('email');
   if (candidates(text, CNPJS).some(isCnpj)) kinds.push('cnpj');
   if (candidates(text, CPFS).some(isCpf)) kinds.push('cpf');
-  if (PHONE.test(text)) kinds.push('phone');
+  if (MOBILE.test(text) || LANDLINE.test(text)) kinds.push('phone');
   return kinds;
 }
 
