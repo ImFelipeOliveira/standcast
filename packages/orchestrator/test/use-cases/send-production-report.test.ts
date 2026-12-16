@@ -466,6 +466,26 @@ describe('sendProductionReport', () => {
     ]);
   });
 
+  test('monthly branches do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'fix: receipt total', { headRef: 'deploy-2026-11' }) },
+      { text: pr(2, 'fix: login retry', { headRef: 'deploy-2026-12' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('a four-digit ticket key that is not a year groups before a month-like suffix', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'eng-1234-12-x' }) },
+      { text: pr(2, 'feat: import', { headRef: 'eng-1234-12-y' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
   test('a ticket key at the end of a branch groups across repositories', async () => {
     const { deps } = await setup([
       { text: pr(1, 'feat: login page', { headRef: 'feature/login-eng-7' }) },
