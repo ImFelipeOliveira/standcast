@@ -2,7 +2,7 @@
 
 The production report tells sales and support what reached production, staging or both, in plain language. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
 
-The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. A key saved within two hours of the report time still sends that day's report. Otherwise the next report covers the window.
+The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. A key saved within two hours of the report time, and before midnight in the team's time zone, still sends that day's report. Otherwise the next report covers the window.
 
 ## What counts as production
 
@@ -58,7 +58,7 @@ A team removed from `standcast.yml` keeps its settings, but its report stops.
 
 The title says "Live in production", "In staging" or "Staging and production", followed by the date. A one-day window shows the date once. When both environments are chosen but only one has items, the title names that environment.
 
-The main message is a list with one line per item: the title, an em dash, a short summary written by the model, and links to the pull requests and the card. There are no thread replies. The text is in the team's language. Items are grouped under **New** and **Fixed**; **Removed** is production only, shown only when something already reported was reverted, and shows the item's title with a link to the revert pull request.
+The main message is a list with one line per item: the title, an em dash and a short summary written by the model (only the title when the model writes no summary), and links to the pull requests and the card. There are no thread replies. The text is in the team's language. Items are grouped under **New** and **Fixed**; **Removed** is production only, shown only when something already reported was reverted, and shows the item's title with a link to the revert pull request.
 
 With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out.
 

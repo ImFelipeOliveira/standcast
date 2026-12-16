@@ -2,7 +2,7 @@
 
 O relatório de produção conta para vendas e suporte o que chegou à produção, à homologação ou a ambas, em linguagem simples. O Standcast publica o relatório num canal do Slack ou num espaço do Google Chat escolhido para cada time, em geral o de vendas ou o de suporte. Ele lista novidades e correções, sem nome de ninguém.
 
-O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek é obrigatória. Sem ela, ou com uma chave rejeitada, o relatório não é enviado e o painel mostra o motivo. Uma chave salva até duas horas depois do horário do relatório ainda envia o relatório do dia. Senão, o próximo relatório cobre a janela.
+O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek é obrigatória. Sem ela, ou com uma chave rejeitada, o relatório não é enviado e o painel mostra o motivo. Uma chave salva até duas horas depois do horário do relatório, e antes da meia-noite no fuso do time, ainda envia o relatório do dia. Senão, o próximo relatório cobre a janela.
 
 ## O que conta como produção
 
@@ -58,7 +58,7 @@ Um time removido do `standcast.yml` mantém as configurações, mas o relatório
 
 O título diz "Em produção", "Em homologação" ou "Homologação e produção", seguido da data. Uma janela de um dia mostra a data uma vez só. Quando os dois ambientes estão escolhidos mas só um tem itens, o título nomeia esse ambiente.
 
-A mensagem principal é uma lista com uma linha por item: o título, um travessão, um resumo curto escrito pelo modelo e links para os pull requests e o card. Não há respostas na thread. O texto sai no idioma do time. Os itens ficam em **Novidades** e **Correções**; **Retirado do ar** é só de produção, aparece só quando algo já reportado foi revertido e mostra o título do item com um link para o pull request do revert.
+A mensagem principal é uma lista com uma linha por item: o título, um travessão e um resumo curto escrito pelo modelo (só o título quando o modelo não escreve resumo), e links para os pull requests e o card. Não há respostas na thread. O texto sai no idioma do time. Os itens ficam em **Novidades** e **Correções**; **Retirado do ar** é só de produção, aparece só quando algo já reportado foi revertido e mostra o título do item com um link para o pull request do revert.
 
 Com os dois ambientes, a mensagem tem primeiro um bloco de homologação ("Em homologação"), depois um divisor e um bloco de produção ("Em produção"). Cada bloco tem suas próprias seções de Novidades, Correções e Retirado do ar. Um bloco sem itens fica de fora.
 
