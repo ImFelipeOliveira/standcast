@@ -1099,6 +1099,7 @@ describe('mcp server', () => {
       expect(unseen.isError).toBe(true);
       expect(text(unseen)).toContain('confirmation_form_not_shown');
       expect(text(unseen)).toContain('Nothing was sent');
+      expect(text(unseen)).toContain('if they saw the form and declined, do not send it');
       expect(api.seen.filter((s) => s.method === 'POST')).toEqual([]);
       const people = await client.callTool({ name: 'standcast_list_people', arguments: {} });
       expect(people.structuredContent).toMatchObject({ pickInForm: false });
