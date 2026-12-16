@@ -43,6 +43,12 @@ describe('sensitiveKinds', () => {
     }
   });
 
+  test('a letters-only Bearer token counts from 20 letters that look random', () => {
+    expect(sensitiveKinds('Authorization: Bearer AbCdEfGhIjKlMnOpQrSt')).toEqual(['credential']);
+    expect(sensitiveKinds('Authorization: Bearer AbCdEfGhIjKlMnOpQrS')).toEqual([]);
+    expect(sensitiveKinds('Authorization: Bearer aAaAaAaAaAaAaAaAaAaA')).toEqual([]);
+  });
+
   test('finds a credential after a scheme inside a quoted value', () => {
     for (const text of [
       '{"Authorization":"Basic dXNlcjpwYXNz"}',
