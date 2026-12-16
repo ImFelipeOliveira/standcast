@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -7,7 +7,7 @@ import { ElicitRequestSchema, type ElicitResult } from '@modelcontextprotocol/sd
 import { writeCredentials } from '../src/credentials';
 import type { Io } from '../src/io';
 import { createMcpServer } from '../src/mcp/server';
-import { dailySummary } from '../src/mcp/tools';
+import { dailySummary, FASTEST_FORM_ANSWER_MS } from '../src/mcp/tools';
 import { makeIo } from './support';
 
 type Seen = {
@@ -1059,15 +1059,64 @@ describe('mcp server', () => {
       { action: 'cancel' },
       { action: 'accept', content: { confirm: false } },
     ];
+    try {
+      for (const answer of answers) {
+        const { client, api } = await loggedIn(ORGS, () => {
+          setSystemTime(new Date(Date.now() + FASTEST_FORM_ANSWER_MS));
+          return answer;
+        });
+        const result = await client.callTool({
+          name: 'standcast_submit_daily',
+          arguments: { ...DAILY, confirmed: true },
+        });
+        expect(result.isError).toBe(true);
+        expect(text(result)).toContain('not_confirmed');
+        expect(api.seen.filter((s) => s.method === 'POST')).toEqual([]);
+        const people = await client.callTool({ name: 'standcast_list_people', arguments: {} });
+        expect(people.structuredContent).toMatchObject({ pickInForm: true });
+      }
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  test('a form answered faster than a person could was not shown: nothing is sent, and the chat confirms from then on', async () => {
+    const answers: ElicitResult[] = [
+      { action: 'decline' },
+      { action: 'cancel' },
+      { action: 'accept', content: { confirm: false } },
+    ];
     for (const answer of answers) {
-      const { client, api } = await loggedIn(ORGS, () => answer);
-      const result = await client.callTool({
+      let asked = 0;
+      const { client, api } = await loggedIn(ORGS, () => {
+        asked++;
+        return answer;
+      });
+      const unseen = await client.callTool({
         name: 'standcast_submit_daily',
         arguments: { ...DAILY, confirmed: true },
       });
-      expect(result.isError).toBe(true);
-      expect(text(result)).toContain('not_confirmed');
+      expect(unseen.isError).toBe(true);
+      expect(text(unseen)).toContain('confirmation_form_not_shown');
+      expect(text(unseen)).toContain('Nothing was sent');
       expect(api.seen.filter((s) => s.method === 'POST')).toEqual([]);
+      const people = await client.callTool({ name: 'standcast_list_people', arguments: {} });
+      expect(people.structuredContent).toMatchObject({ pickInForm: false });
+      const unconfirmed = await client.callTool({
+        name: 'standcast_submit_daily',
+        arguments: DAILY,
+      });
+      expect(text(unconfirmed)).toContain('confirmation_required');
+      const sent = await client.callTool({
+        name: 'standcast_submit_daily',
+        arguments: { ...DAILY, confirmed: true },
+      });
+      expect(sent.isError).toBeFalsy();
+      expect(sent.structuredContent).toMatchObject({ confirmation: 'agent' });
+      expect(asked).toBe(1);
+      const posts = api.seen.filter((s) => s.method === 'POST');
+      expect(posts).toHaveLength(1);
+      expect(posts[0]?.confirmation).toBe('agent');
     }
   });
 

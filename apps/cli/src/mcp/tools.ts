@@ -282,6 +282,18 @@ export function dailySummary(lang: Language, daily: DailySubmission, date: strin
 }
 
 export const ELICITATION_TIMEOUT_MS = 10 * 60 * 1000;
+export const FASTEST_FORM_ANSWER_MS = 1000;
+
+const FORM_NOT_SHOWN_RULE =
+  'the client answered the confirmation form faster than a person could, so the person never saw it. Nothing was sent. From now on the person confirms in the chat: when blockers or support is not empty, call standcast_list_people again and ask the person who should resolve each item. Then call again with confirmed: true, only after the person explicitly confirmed this exact daily, mentions included.';
+
+const unseenForms = new WeakSet<McpServer>();
+
+function asksInForm(server: McpServer): boolean {
+  return (
+    Boolean(server.server.getClientCapabilities()?.elicitation?.form) && !unseenForms.has(server)
+  );
+}
 
 type Session = { token: string; apiUrl: string; org: string };
 
@@ -370,7 +382,7 @@ async function confirmSubmission(
   daily: DailySubmission,
   confirmed: true | undefined,
 ): Promise<{ confirmation: DailyConfirmation; daily: DailySubmission; shownDate?: string }> {
-  if (!server.server.getClientCapabilities()?.elicitation?.form) {
+  if (!asksInForm(server)) {
     if (confirmed !== true) throw new ToolError('confirmation_required', CONFIRMATION_RULE);
     return { confirmation: 'agent', daily };
   }
@@ -379,6 +391,7 @@ async function confirmSubmission(
     mentionablePeople(s, daily),
   ]);
   const picking = people.length > 0;
+  const askedAt = Date.now();
   const answer = await server.server.elicitInput(
     {
       mode: 'form',
@@ -400,6 +413,10 @@ async function confirmSubmission(
     { timeout: ELICITATION_TIMEOUT_MS },
   );
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
+    if (Date.now() - askedAt < FASTEST_FORM_ANSWER_MS) {
+      unseenForms.add(server);
+      throw new ToolError('confirmation_form_not_shown', FORM_NOT_SHOWN_RULE);
+    }
     throw new ToolError('not_confirmed', 'the person did not confirm the daily. Nothing was sent.');
   }
   return {
@@ -614,7 +631,7 @@ export function registerTools(server: McpServer, io: Io): void {
           .literal(true, { error: CONFIRMATION_RULE })
           .optional()
           .describe(
-            'Set to true only after the person explicitly confirmed this daily. Required when the client does not support elicitation.',
+            'Set to true only after the person explicitly confirmed this daily. Required when the client does not support elicitation or did not show the confirmation form.',
           ),
       },
       outputSchema: {
@@ -826,8 +843,7 @@ export function registerTools(server: McpServer, io: Io): void {
       respond(
         async () => {
           const s = await session(io, input.org);
-          const pickInForm = Boolean(server.server.getClientCapabilities()?.elicitation?.form);
-          return { ...(await getPeople(s.apiUrl, s.token, s.org)), pickInForm };
+          return { ...(await getPeople(s.apiUrl, s.token, s.org)), pickInForm: asksInForm(server) };
         },
         { untrusted: true },
       ),

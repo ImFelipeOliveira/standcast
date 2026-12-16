@@ -75,6 +75,7 @@ MCP errors:
 - Authentication error: `not_logged_in` (not signed in, the session expired or was revoked, or the saved session belongs to another API, which signing in again against the URL in use fixes) or `no_organization`. From `standcast_get_draft`: follow step 0 above. From any other tool, such as `standcast_submit_daily`: do sub-steps 1 to 3 of step 0, then, on `signed_in`, retry the failed call once with the same arguments, without calling `standcast_get_draft` and without asking for a new confirmation, since the daily did not change.
 - Validation error: show the issues (a mention of someone outside the org's teams, or of the person themselves, is rejected: ask again who should resolve the item), fix the affected items together with the person without changing their meaning, then show the daily again and get a fresh confirmation before retrying.
 - Ambiguous org: ask which org they mean, then retry with `org`.
+- `confirmation_form_not_shown`: the client never showed the confirmation form, and nothing was sent. When `blockers` or `support` is not empty, go back to step 9 (`pickInForm` is now `false`) and step 10. Then call `standcast_submit_daily` again with `confirmed: true` only after the person explicitly confirmed this exact daily, mentions included.
 - A tool is missing or the server did not start (for example, no Node.js, or the first download failed): fall back to the CLI flow below.
 
 ## Flow with the CLI (fallback)
