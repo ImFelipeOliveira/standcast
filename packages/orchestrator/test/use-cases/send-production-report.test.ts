@@ -446,6 +446,26 @@ describe('sendProductionReport', () => {
     expect(await storedItems()).toHaveLength(2);
   });
 
+  test('dated branches with a prefix that is not a ticket word do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'fix: receipt total', { headRef: 'deploy-2026-12-10' }) },
+      { text: pr(2, 'fix: login retry', { headRef: 'deploy-2026-12-14' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('a ticket key before a suffix that starts with a digit groups without a card', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: two-factor sign-in', { headRef: 'feature/eng-7-2fa' }) },
+      { text: pr(2, 'feat: login screen', { headRef: 'feature/eng-7-login' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
   test('a ticket key at the end of a branch groups across repositories', async () => {
     const { deps } = await setup([
       { text: pr(1, 'feat: login page', { headRef: 'feature/login-eng-7' }) },

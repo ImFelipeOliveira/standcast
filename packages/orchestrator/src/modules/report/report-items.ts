@@ -4,7 +4,7 @@ import type { CardText } from '../linear/project-tracker';
 
 const INTERNAL = /^(chore|ci|build|test|docs|style|refactor)(\([^)]*\))?!?:/i;
 const CARD_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b/g;
-const TICKET_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b(?!-\d)/g;
+const TICKET_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(?!\d{4}-\d{2}-\d{2}(?!\d))(\d{1,7})\b/g;
 const NOT_TICKET_PREFIXES = [
   'patch',
   'utf',
