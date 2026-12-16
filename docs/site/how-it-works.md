@@ -13,9 +13,10 @@ Alice runs `/daily` in Claude Code. The skill asks Standcast for a draft. Standc
 
 - pull requests she opened;
 - pull requests she merged;
-- pull requests she reviewed (not her own);
+- pull requests she reviewed (not her own), when she submitted the review in that time;
 - commits she authored, grouped by repository;
-- her own Linear cards, when the organization connected Linear: `card_started` when a card moved to in progress and `card_done` when it was completed.
+- her pull requests that reached the staging or production branch of her team's [production report](/admin/production-report), when the report is on: `pr_deployed`, with the `branch` and the `environment`;
+- her own Linear cards, when the organization connected Linear: `card_started` when a card moved to in progress, `card_done` when it was completed and `card_moved` when it changed state in another way, such as from in progress to in review, with the new `state` and the `previousState`.
 
 The window starts when she sent her last daily, if that was on or after the previous workday. Otherwise it starts at midnight of the previous workday. On Monday, the previous workday is Friday, so the weekend is covered. The cards use the same window. The draft has up to 50 items in total, newest first. If Linear fails, the draft still comes back with the GitHub activity.
 

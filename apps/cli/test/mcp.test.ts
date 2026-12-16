@@ -656,6 +656,23 @@ describe('mcp server', () => {
     expect(JSON.parse(api.seen[0]?.body ?? '{}')).toEqual({ org: 'acme', ...DAILY, support: [] });
   });
 
+  test('submit refuses a daily with personal data before asking or sending', async () => {
+    const asked: string[] = [];
+    const { client, api } = await loggedIn(ORGS, (message) => {
+      asked.push(message);
+      return { action: 'accept', content: { confirm: true } };
+    });
+    const result = await client.callTool({
+      name: 'standcast_submit_daily',
+      arguments: { ...DAILY, today: [{ text: 'Call the customer at (95) 99123-4567' }] },
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('invalid_input');
+    expect(text(result)).toContain('today.0.text: looks like a phone number');
+    expect(asked).toEqual([]);
+    expect(api.seen).toEqual([]);
+  });
+
   test('with elicitation, the person sees exactly what is posted and accepts', async () => {
     const asked: string[] = [];
     const { client, api } = await loggedIn(

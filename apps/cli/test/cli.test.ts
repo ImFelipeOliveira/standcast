@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../src/cli';
 import { credentialsPath, readCredentials, writeCredentials } from '../src/credentials';
@@ -545,6 +546,27 @@ describe('submit', () => {
     expect(api.seen).toHaveLength(1);
   });
 
+  test('submit refuses a daily with personal data and sends nothing', async () => {
+    const api = serve(() => json({ date: '2026-10-28', teams: ['A'], late: false }));
+    const yesterday = [{ text: 'Refunded the customer 529.982.247-25' }];
+    const ctx = await loggedIn(api.url, ORGS, JSON.stringify({ ...DAILY, yesterday }));
+    expect(await run(['submit'], ctx.io)).toBe(4);
+    expect(ctx.err.join('')).toContain('yesterday.0.text: looks like a CPF');
+    expect(api.seen).toHaveLength(0);
+  });
+
+  test('submit names personal data in the language of STANDCAST_LANG', async () => {
+    const api = serve(() => json({ date: '2026-10-28', teams: ['A'], late: false }));
+    const yesterday = [{ text: 'Refunded the customer 529.982.247-25' }];
+    const input = JSON.stringify({ ...DAILY, yesterday });
+    const ctx = await loggedIn(api.url, ORGS, input, { STANDCAST_LANG: 'pt-BR' });
+    expect(await run(['submit'], ctx.io)).toBe(4);
+    expect(ctx.err.join('')).toContain(
+      'A daily é inválida:\n  yesterday.0.text: parece um CPF; remova antes de enviar',
+    );
+    expect(api.seen).toHaveLength(0);
+  });
+
   test('submit reads --file and fills org from --org or the single org', async () => {
     const api = serve(() => json({ date: 'd', teams: [], late: false }));
     const { org: _org, ...noOrg } = DAILY;
@@ -802,6 +824,19 @@ describe('global flags', () => {
     const version = await makeIo();
     expect(await run(['--version'], version.io)).toBe(0);
     expect(version.out.join('').trim()).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  test('--version works from a working directory that was removed', async () => {
+    const removed = await mkdtemp(join(tmpdir(), 'standcast-removed-'));
+    const main = join(import.meta.dir, '..', 'src', 'main.ts');
+    const script = 'cd "$1" && rmdir "$1" && exec "$2" "$3" --version';
+    const result = Bun.spawnSync(['sh', '-c', script, 'sh', removed, process.execPath, main], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    expect(result.stderr.toString()).toBe('');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toMatch(/^\d+\.\d+\.\d+/);
   });
 
   test('unknown command exits 1', async () => {

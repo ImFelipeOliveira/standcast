@@ -3,6 +3,22 @@ import { homedir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { redact, redactPath } from './redact';
 
+export type SessionActionKind =
+  | 'push'
+  | 'merge'
+  | 'pull_request'
+  | 'api'
+  | 'http'
+  | 'skill'
+  | 'tool';
+
+export type SessionAction = {
+  at: string;
+  kind: SessionActionKind;
+  what: string;
+  ok: boolean | null;
+};
+
 export type SessionSummary = {
   id: string;
   title: string;
@@ -12,6 +28,9 @@ export type SessionSummary = {
   endedAt: string;
   prompts: string[];
   files: string[];
+  actions: SessionAction[];
+  lastReply: string | null;
+  recap: boolean;
 };
 
 type ReadSessionsInput = {
@@ -30,8 +49,15 @@ type Accumulator = {
   branches: Map<string, number>;
   start: number;
   end: number;
-  prompts: string[];
+  head: string[];
+  tail: string[];
   files: Set<string>;
+  actions: SessionAction[];
+  calls: Map<string, SessionAction>;
+  submits: Set<string>;
+  lastReply: string | null;
+  recap: boolean;
+  inDaily: boolean;
   inWindow: boolean;
 };
 
@@ -51,8 +77,66 @@ const SKIPPED_PREFIXES = [
   'This session is being continued',
   '[Request interrupted',
 ];
-const MAX_PROMPTS = 5;
+const MAX_HEAD_PROMPTS = 5;
+const MAX_TAIL_PROMPTS = 7;
+const MAX_RAW_CHARS = 4000;
 const MAX_PROMPT_CHARS = 300;
+const MAX_ACTIONS = 20;
+const MAX_ACTION_CHARS = 120;
+const MAX_REPLY_CHARS = 500;
+const STEP_PREFIX = String.raw`^\s*(?:\w+=\S*\s+)*`;
+const GIT = String.raw`${STEP_PREFIX}git(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?))*\s+`;
+const WRITE_METHOD = /(?:-X|--method|--request)[\s=]*["']?(?:POST|PATCH|PUT|DELETE)\b/i;
+const READ_METHOD = /(?:-X|--method|--request)[\s=]*["']?GET\b|\s-G\b|\s--get\b/i;
+const GH_FIELDS = /\s(?:-f|-F|--field|--raw-field|--input)\b/;
+const CURL_DATA = /\s(?:-d|--data(?:-\w+)?|--json|-F|--form)\b/;
+const CURL_FAIL = /\s(?:--fail(?:-with-body)?|-[sSLkvi]*f[sSLkvi]*)(?=\s|$)/;
+const NOT_DONE = /\s--(?:abort|quit|dry-run|auto)\b/;
+const MERGE_NOT_DONE = /\s--(?:no-commit|squash)\b/;
+const GIT_PUSH = new RegExp(String.raw`${GIT}push\b`);
+const GIT_MERGE = new RegExp(String.raw`${GIT}merge(?![-\w])`);
+const GH_PR = new RegExp(
+  String.raw`${STEP_PREFIX}gh\s+pr\s+(?:create|merge|ready|close|reopen|review|comment|edit)\b`,
+);
+const GH_API = new RegExp(String.raw`${STEP_PREFIX}gh\s+api\b`);
+const CURL = new RegExp(String.raw`${STEP_PREFIX}curl\b`);
+const STANDCAST_SUBMIT = new RegExp(String.raw`${STEP_PREFIX}standcast\s+submit\b`);
+const COMMAND_ACTIONS: [SessionActionKind, (step: string) => boolean][] = [
+  ['push', (step) => GIT_PUSH.test(step)],
+  ['merge', (step) => GIT_MERGE.test(step) && !MERGE_NOT_DONE.test(step)],
+  ['pull_request', (step) => GH_PR.test(step)],
+  [
+    'api',
+    (step) => {
+      if (!GH_API.test(step)) return false;
+      if (/\sgraphql\b/.test(step)) return /\bmutation\b/.test(step);
+      if (WRITE_METHOD.test(step)) return true;
+      return !READ_METHOD.test(step) && GH_FIELDS.test(step);
+    },
+  ],
+  [
+    'http',
+    (step) => {
+      if (!CURL.test(step)) return false;
+      if (WRITE_METHOD.test(step)) return true;
+      return !READ_METHOD.test(step) && CURL_DATA.test(step);
+    },
+  ],
+];
+const SHELL_TOKEN =
+  /\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|`(?:\\[\s\S]|[^`\\])*`|(?<=^|\s)#.*|[$<>]\(|[<>]&|&>>?|&&|\|\||[;\n()]|["'`]|[^\\"'`#&|;\n$<>()]+|[\s\S]/g;
+const STEP_SEPARATORS = new Set(['&&', '||', ';', '\n']);
+const SUBSTITUTIONS = new Set(['$(', '<(', '>(']);
+const UNSETTLING = new Set(['|', '||', '&']);
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1/;
+const READ_TOOL = /^(?:get|list|search|read|fetch|find|query|describe|check|view)(?:_|[A-Z]|$)/;
+const WRITE_TOOL =
+  /^(?:[a-z0-9]+_)?(?:save|create|update|delete|submit|merge|post|send|add|remove|set|push|edit|write|comment|close|move|assign|upload|publish|deploy)(?:_|[A-Z]|$)/;
+const COMMAND_NAME = /<command-name>([^<]*)<\/command-name>/;
+const DAILY_COMMANDS = new Set(['/daily', '/standcast:daily']);
+const DAILY_SKILLS = new Set(['daily', 'standcast:daily']);
+const DRAFT_TOOL = '__standcast_get_draft';
+const SUBMIT_TOOL = '__standcast_submit_daily';
 const MAX_TITLE_CHARS = 120;
 const MAX_FILES = 20;
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -180,17 +264,166 @@ function handleLine(
   const message = isRecord(line.message) ? line.message : null;
   if (!message) return;
   if (type === 'user') {
+    recordResults(acc, message.content);
+    if (isDailyCommand(message.content)) {
+      acc.recap = true;
+      acc.inDaily = true;
+    }
     if (line.isMeta === true || line.isCompactSummary === true) return;
-    if (line.isVisibleInTranscriptOnly === true || acc.prompts.length >= MAX_PROMPTS) return;
+    if (line.isVisibleInTranscriptOnly === true || acc.inDaily) return;
     const prompt = promptText(message.content);
-    if (prompt) acc.prompts.push(prompt);
+    if (prompt) addPrompt(acc, prompt.slice(0, MAX_RAW_CHARS));
     return;
   }
   if (Array.isArray(message.content)) {
     for (const block of message.content) {
       const file = editedFile(block);
-      if (file) acc.files.add(file);
+      if (file) {
+        acc.files.add(file);
+        acc.inDaily = false;
+      }
+      recordCall(acc, block, line.timestamp);
+      if (isRecord(block) && block.type === 'text' && typeof block.text === 'string') {
+        const text = block.text.trim();
+        if (text) acc.lastReply = text.slice(0, MAX_RAW_CHARS);
+      }
     }
+  }
+}
+
+function addPrompt(acc: Accumulator, prompt: string): void {
+  if (acc.head.length < MAX_HEAD_PROMPTS) {
+    acc.head.push(prompt);
+    return;
+  }
+  acc.tail.push(prompt);
+  if (acc.tail.length > MAX_TAIL_PROMPTS) acc.tail.shift();
+}
+
+function isDailyCommand(content: unknown): boolean {
+  const texts =
+    typeof content === 'string'
+      ? [content]
+      : Array.isArray(content)
+        ? content.flatMap((b) => (isRecord(b) && typeof b.text === 'string' ? [b.text] : []))
+        : [];
+  return texts.some((text) => {
+    const clean = withoutReminders(text);
+    return clean.startsWith('<command-') && DAILY_COMMANDS.has(COMMAND_NAME.exec(clean)?.[1] ?? '');
+  });
+}
+
+function commandSteps(command: string): { steps: string[]; settles: boolean } {
+  const lines: string[] = [];
+  let heredocEnd: string | null = null;
+  for (const line of command.split('\n')) {
+    if (heredocEnd !== null) {
+      if (line.trim() === heredocEnd) heredocEnd = null;
+      continue;
+    }
+    lines.push(line);
+    heredocEnd = HEREDOC.exec(line)?.[2] ?? null;
+  }
+  const steps = [''];
+  let depth = 0;
+  let settles = true;
+  for (const [token] of lines.join('\n').matchAll(SHELL_TOKEN)) {
+    if (token === '"' || token === "'" || token === '`') return { steps: [], settles };
+    if (SUBSTITUTIONS.has(token) || (token === '(' && depth > 0)) depth++;
+    if (token === ')' && depth > 0) depth--;
+    if (depth === 0 && UNSETTLING.has(token)) settles = false;
+    if (depth === 0 && STEP_SEPARATORS.has(token)) steps.push('');
+    else steps[steps.length - 1] += token;
+  }
+  if (depth > 0) return { steps: [], settles };
+  return { steps: steps.filter((step) => step.trim()), settles };
+}
+
+type FoundAction = { kind: SessionActionKind; what: string; settled: boolean };
+
+function commandAction(command: string): FoundAction | null {
+  const { steps, settles } = commandSteps(command);
+  for (const [index, step] of steps.entries()) {
+    if (NOT_DONE.test(step)) continue;
+    for (const [kind, matches] of COMMAND_ACTIONS) {
+      if (!matches(step)) continue;
+      const settled =
+        index === steps.length - 1 &&
+        settles &&
+        (kind !== 'http' || CURL_FAIL.test(unquoted(step)));
+      return { kind, what: step.trim(), settled };
+    }
+  }
+  return null;
+}
+
+function unquoted(step: string): string {
+  return step.replace(SHELL_TOKEN, (token) => (/^["'`#]/.test(token) ? '' : token));
+}
+
+function actionOf(block: Record<string, unknown>): FoundAction | null {
+  const name = typeof block.name === 'string' ? block.name : '';
+  const input = isRecord(block.input) ? block.input : {};
+  if (name === 'Bash' && typeof input.command === 'string') return commandAction(input.command);
+  if (name === 'Skill' && typeof input.skill === 'string')
+    return { kind: 'skill', what: input.skill, settled: true };
+  if (!name.startsWith('mcp__')) return null;
+  const tool = name.slice(name.lastIndexOf('__') + 2);
+  if (READ_TOOL.test(tool) || !WRITE_TOOL.test(tool)) return null;
+  return { kind: 'tool', what: name.slice('mcp__'.length), settled: true };
+}
+
+function isDailyCall(block: Record<string, unknown>): boolean {
+  const name = typeof block.name === 'string' ? block.name : '';
+  if (name.endsWith(DRAFT_TOOL)) return true;
+  const input = isRecord(block.input) ? block.input : {};
+  return name === 'Skill' && typeof input.skill === 'string' && DAILY_SKILLS.has(input.skill);
+}
+
+function isSubmitCall(block: Record<string, unknown>): boolean {
+  const name = typeof block.name === 'string' ? block.name : '';
+  if (name.endsWith(SUBMIT_TOOL)) return true;
+  const input = isRecord(block.input) ? block.input : {};
+  if (name !== 'Bash' || typeof input.command !== 'string') return false;
+  const { steps, settles } = commandSteps(input.command);
+  return settles && STANDCAST_SUBMIT.test(steps.at(-1) ?? '');
+}
+
+function recordCall(acc: Accumulator, block: unknown, timestamp: string): void {
+  if (!isRecord(block) || block.type !== 'tool_use') return;
+  if (isSubmitCall(block)) {
+    if (typeof block.id === 'string') acc.submits.add(block.id);
+    return;
+  }
+  const daily = isDailyCall(block);
+  if (daily) {
+    acc.recap = true;
+    acc.inDaily = true;
+  }
+  const found = actionOf(block);
+  if (!found) return;
+  if (!daily) acc.inDaily = false;
+  const action: SessionAction = {
+    at: new Date(Date.parse(timestamp)).toISOString(),
+    kind: found.kind,
+    what: found.what.slice(0, MAX_RAW_CHARS),
+    ok: null,
+  };
+  acc.actions.push(action);
+  if (acc.actions.length > MAX_ACTIONS) acc.actions.shift();
+  if (found.settled && typeof block.id === 'string') acc.calls.set(block.id, action);
+}
+
+function recordResults(acc: Accumulator, content: unknown): void {
+  if (!Array.isArray(content)) return;
+  for (const block of content) {
+    if (!isRecord(block) || block.type !== 'tool_result') continue;
+    if (typeof block.tool_use_id !== 'string') continue;
+    if (acc.submits.delete(block.tool_use_id) && block.is_error !== true) acc.inDaily = false;
+    const action = acc.calls.get(block.tool_use_id);
+    if (!action) continue;
+    action.ok = block.is_error !== true;
+    acc.calls.delete(block.tool_use_id);
   }
 }
 
@@ -211,9 +444,13 @@ function promptText(content: unknown): string | null {
 }
 
 function cleanBlock(text: string): string | null {
-  const clean = text.replace(REMINDER, '').replace(UNCLOSED_REMINDER, '').trim();
+  const clean = withoutReminders(text);
   if (!clean || SKIPPED_PREFIXES.some((prefix) => clean.startsWith(prefix))) return null;
   return clean;
+}
+
+function withoutReminders(text: string): string {
+  return text.replace(REMINDER, '').replace(UNCLOSED_REMINDER, '').trim();
 }
 
 function editedFile(block: unknown): string | null {
@@ -225,22 +462,28 @@ function editedFile(block: unknown): string | null {
 }
 
 function summarize(acc: Accumulator): SessionSummary | null {
-  if (!acc.inWindow || acc.prompts.length === 0) return null;
-  const prompts = acc.prompts.map((p) => redact(p).slice(0, MAX_PROMPT_CHARS));
-  const rawCwd = mostFrequent(acc.cwds) ?? '';
-  const cwd = redactPath(rawCwd);
+  const raw = [...acc.head, ...acc.tail];
+  if (!acc.inWindow || raw.length === 0) return null;
+  const prompts = raw.map((p) => redact(p).slice(0, MAX_PROMPT_CHARS));
+  const cwd = mostFrequent(acc.cwds) ?? '';
   const branch = mostFrequent(acc.branches);
   const lastTitle = acc.titles.at(-1);
-  const title = redact(lastTitle ?? acc.prompts[0] ?? '').slice(0, MAX_TITLE_CHARS);
+  const title = redact(lastTitle ?? raw[0] ?? '').slice(0, MAX_TITLE_CHARS);
   return {
     id: acc.id,
     title,
     cwd,
-    branch: branch && branch !== 'HEAD' ? redactPath(branch) : null,
+    branch: branch && branch !== 'HEAD' ? branch : null,
     startedAt: new Date(acc.start).toISOString(),
     endedAt: new Date(acc.end).toISOString(),
     prompts,
-    files: relativeFiles(acc.files, rawCwd).map(redactPath),
+    files: relativeFiles(acc.files, cwd).map(redactPath),
+    actions: acc.actions.map((action) => ({
+      ...action,
+      what: redact(action.what).slice(0, MAX_ACTION_CHARS),
+    })),
+    lastReply: acc.lastReply ? redact(acc.lastReply).slice(0, MAX_REPLY_CHARS) : null,
+    recap: acc.recap,
   };
 }
 
@@ -264,8 +507,15 @@ function session(sessions: Map<string, Accumulator>, id: string): Accumulator {
       branches: new Map(),
       start: Number.POSITIVE_INFINITY,
       end: Number.NEGATIVE_INFINITY,
-      prompts: [],
+      head: [],
+      tail: [],
       files: new Set(),
+      actions: [],
+      calls: new Map(),
+      submits: new Set(),
+      lastReply: null,
+      recap: false,
+      inDaily: false,
       inWindow: false,
     };
     sessions.set(id, acc);

@@ -92,13 +92,25 @@ export const SessionSchema = z
 
 export const ActivityItemSchema = z
   .object({
-    kind: z.enum(['pr_opened', 'pr_merged', 'review', 'commits', 'card_started', 'card_done']),
+    kind: z.enum([
+      'pr_opened',
+      'pr_merged',
+      'pr_deployed',
+      'review',
+      'commits',
+      'card_started',
+      'card_moved',
+      'card_done',
+    ]),
     title: z.string(),
     url: z.string(),
     repo: z.string(),
     at: z.string().openapi({ format: 'date-time' }),
     count: z.number().int().optional(),
     branch: z.string().optional(),
+    environment: z.enum(['staging', 'production']).optional(),
+    state: z.string().optional(),
+    previousState: z.string().optional(),
   })
   .openapi('ActivityItem', {
     example: {

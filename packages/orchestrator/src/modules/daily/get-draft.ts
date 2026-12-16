@@ -13,6 +13,7 @@ import { logError } from '../../log-error';
 import { type MembershipCheck, type OrgContext, resolveOrgContext } from '../access/org-context';
 import { nullTracker, type ProjectTracker } from '../linear/project-tracker';
 import { getMyLinks, type MyLinks } from '../people/get-my-links';
+import { listDeploys } from './draft-deploys';
 import { loadPending } from './draft-pending';
 import { loadPlan } from './draft-plan';
 import { type DraftWarn, type DraftWarning, fromSource, sortWarnings } from './draft-warnings';
@@ -53,15 +54,16 @@ export async function getDraft(
     return null;
   });
   const tracker = myLinks.then(() => trackerOf(deps, ctx, warn));
-  const [github, cards, suggestions, plan, pending, links] = await Promise.all([
+  const [github, deploys, cards, suggestions, plan, pending, links] = await Promise.all([
     listGithubActivity(deps, ctx, since, warn),
+    listDeploys(deps, ctx, since),
     tracker.then((t) => listCards(ctx, t, since, warn)),
     listPendingSuggestions(deps.db, ctx.installationId, ctx.member.id),
     tracker.then((t) => loadPlan(deps, ctx, t, warn)),
     tracker.then((t) => loadPending(deps, ctx, t, warn)),
     myLinks,
   ]);
-  const activity = [...github, ...cards]
+  const activity = [...github, ...deploys, ...cards]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, MAX_ACTIVITY);
   return {

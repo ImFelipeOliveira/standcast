@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  AUTHOR_PULL_REQUESTS_REACHED_LIMIT,
   deleteProductionDataBefore,
   getLlmApiKey,
   getLlmSettings,
   getProductionReport,
   getTeamReport,
+  listAuthorPullRequestsReached,
   listProductionBranches,
   listProductionPullRequests,
   listProductionReportsSince,
@@ -291,6 +293,23 @@ describe('production report repo', () => {
       [3, T1],
       [2, T1],
     ]);
+  });
+
+  test('listAuthorPullRequestsReached keeps only the given branches before the limit', async () => {
+    await seed();
+    await recordProductionPullRequests(db, INST, [
+      pr(1, T0),
+      ...Array.from({ length: AUTHOR_PULL_REQUESTS_REACHED_LIMIT }, (_, i) =>
+        pr(100 + i, new Date(T0.getTime() + (i + 1) * 60_000), 'release'),
+      ),
+    ]);
+    const rows = await listAuthorPullRequestsReached(db, {
+      installationId: INST,
+      authorLogin: 'dev',
+      since: T0,
+      branches: ['main'],
+    });
+    expect(rows.map((r) => [r.number, r.branch])).toEqual([[1, 'main']]);
   });
 
   test('saveProductionReport never overwrites an existing report', async () => {
