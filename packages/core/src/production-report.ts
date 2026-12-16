@@ -34,6 +34,10 @@ export function reportBranches(report: {
 
 export const REPORT_MESSAGE_BUDGET = 2800;
 
+const escapedLength = (blocks: Block[]): number =>
+  toPlainText(blocks).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .length;
+
 const KINDS: ReportItemKind[] = ['new', 'fixed', 'removed'];
 
 const linkInlines = (links: ReportLink[]): Inline[] =>
@@ -98,13 +102,13 @@ export function buildProductionReport(input: {
   ];
 
   const fits = (heading: string, sections: Section[]): boolean =>
-    toPlainText(render(heading, sections)).length <= REPORT_MESSAGE_BUDGET;
+    escapedLength(render(heading, sections)) <= REPORT_MESSAGE_BUDGET;
 
   const fitted = (heading: string, base: Omit<Section, 'lines'>, item: ReportItem): Inline[] => {
     const alone = (l: Inline[]): Section[] => [{ ...base, lines: [l] }];
     if (fits(heading, alone(line(item)))) return line(item);
     const text = lineText(item);
-    const over = toPlainText(render(heading, alone([text]))).length - REPORT_MESSAGE_BUDGET;
+    const over = escapedLength(render(heading, alone([text]))) - REPORT_MESSAGE_BUDGET;
     return over > 0 ? [`${text.slice(0, Math.max(0, text.length - over - 1))}…`] : [text];
   };
 
