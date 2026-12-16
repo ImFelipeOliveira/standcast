@@ -14,6 +14,7 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 - O ontem usa mais do seu trabalho local: os 5 primeiros e os 7 últimos prompts de cada sessão, em vez dos 5 primeiros, os comandos que mudaram algo (push, merge, comandos de pull request, chamadas de escrita em APIs) com o resultado de cada um, a última resposta, e os seus commits por branch, incluindo branches sem pull request e commits ainda não enviados. A skill só diz que algo foi enviado, mergeado ou publicado quando o rascunho mostra isso, e deixa de fora os prompts feitos enquanto você prepara a daily.
 - A CLI e o servidor MCP se recusam a enviar uma daily com texto ou título de link que parece token ou senha, e-mail, telefone do Brasil, CPF ou CNPJ, e apontam o item a reescrever.
 - O rascunho mostra os seus pull requests que chegaram na branch de staging ou de produção do relatório de produção do time desde a sua última daily (`pr_deployed`), e os seus cards do Linear que mudaram de status de outro jeito que não começar ou terminar, como de em andamento para em revisão (`card_moved`).
+- Em clientes que dizem suportar formulários mas nunca os mostram, como o app desktop do Claude, enviar a daily não falha mais sempre com `not_confirmed`. Quando o formulário de confirmação volta sem confirmação mais rápido do que uma pessoa responderia, nada é enviado, e o agente confirma a daily com você no chat até o fim da sessão.
 
 ### 0.24.1 — 14/12/2026
 
