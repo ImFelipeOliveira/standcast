@@ -63,7 +63,7 @@ The main message is a list with one line per item: the title, an em dash and a s
 With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out.
 
 - Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same window and repository. Branch names do not matter.
-- Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title.
+- Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title. A year and month in a branch name, as in `deploy-2026-12` or `deploy-2026-12-10`, is not a ticket key.
 - A revert of something already reported goes under **Removed**.
 - A feature and its revert in the same report both disappear.
 - A revert in staging drops the reverted item when both are in the same window. It is never listed under **Removed**.

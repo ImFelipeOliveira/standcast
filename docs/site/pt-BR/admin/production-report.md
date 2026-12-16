@@ -63,7 +63,7 @@ A mensagem principal é uma lista com uma linha por item: o título, um travess�
 Com os dois ambientes, a mensagem tem primeiro um bloco de homologação ("Em homologação"), depois um divisor e um bloco de produção ("Em produção"). Cada bloco tem suas próprias seções de Novidades, Correções e Retirado do ar. Um bloco sem itens fica de fora.
 
 - Pull requests de promoção, em que a branch de um ambiente é mesclada no próximo (por exemplo `dev` na `main`), ficam de fora. Eles são detectados pela estrutura: um pull request cuja branch de origem é a base de outro pull request na mesma janela e no mesmo repositório. O nome da branch não importa.
-- Pull requests viram um item só pelo card do Linear primeiro, depois pela chave do chamado na branch ou no título, depois pelo mesmo título.
+- Pull requests viram um item só pelo card do Linear primeiro, depois pela chave do chamado na branch ou no título, depois pelo mesmo título. Ano e mês no nome da branch, como em `deploy-2026-12` ou `deploy-2026-12-10`, não são chave de chamado.
 - O revert de algo já reportado vai em **Retirado do ar**.
 - Uma funcionalidade e o revert dela no mesmo relatório somem os dois.
 - Um revert em homologação tira o item revertido quando os dois estão na mesma janela. Ele nunca aparece em **Retirado do ar**.
