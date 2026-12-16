@@ -60,7 +60,7 @@ The reply parser accepts unknown keys. The title is capped at 120 characters and
 
 ### Message
 
-Each list line is `title — summary (links)`. A `removed` item stays `title (links)`. Sections, environment blocks, and splitting at `REPORT_MESSAGE_BUDGET` do not change.
+Each list line is `title — summary (links)`. A `removed` item stays `title (links)`. Sections and environment blocks do not change. Splitting at `REPORT_MESSAGE_BUDGET` measures the text as the chats escape it (`&` as 5 characters, `<` and `>` as 4), so Slack never clips a line; a line over the budget still drops its links and cuts its text.
 
 The thread replies go away: the `post-report-item` job, its worker registration, and `buildProductionReportItem`. `buildProductionReport` returns only the messages. The `production_report_item` delivery kind stays in the database for old rows.
 
