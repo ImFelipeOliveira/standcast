@@ -486,6 +486,17 @@ describe('sendProductionReport', () => {
     ]);
   });
 
+  test('a ticket numbered like a year groups before a suffix that starts with a digit', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: two factor', { headRef: 'feature/eng-2026-2fa' }) },
+      { text: pr(2, 'feat: login screen', { headRef: 'feature/eng-2026-login' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
   test('a ticket key at the end of a branch groups across repositories', async () => {
     const { deps } = await setup([
       { text: pr(1, 'feat: login page', { headRef: 'feature/login-eng-7' }) },
