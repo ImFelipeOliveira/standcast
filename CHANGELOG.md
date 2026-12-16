@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.25.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.24.1...standcast-v0.25.0) (2026-12-16)
+
+
+### Features
+
+* **draft:** show card state changes and pull requests that reached staging or production ([#286](https://github.com/ImFelipeOliveira/standcast/issues/286)) ([eea0730](https://github.com/ImFelipeOliveira/standcast/commit/eea073033c1e42703f1a58ebc2dd58576ccd2170))
+* make the production report readable by sales ([#289](https://github.com/ImFelipeOliveira/standcast/issues/289)) ([fafbc5e](https://github.com/ImFelipeOliveira/standcast/commit/fafbc5eaf1f0bd81c2fc70aa4e61638043f17dd6))
+
+
+### Bug Fixes
+
+* **github:** count a draft review only when submitted in the window ([#285](https://github.com/ImFelipeOliveira/standcast/issues/285)) ([fb2861d](https://github.com/ImFelipeOliveira/standcast/commit/fb2861daf009c5f5132ab01465e708bfc779514e))
+
 ## [0.24.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.24.0...standcast-v0.24.1) (2026-12-14)
 
 

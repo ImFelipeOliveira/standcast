@@ -27,6 +27,8 @@ export type PullRequestText = {
   body: string;
   labels: string[];
   headRef: string;
+  baseRef: string;
+  fromFork: boolean;
 };
 
 export async function compareCommitShas(
@@ -174,7 +176,8 @@ export async function getPullRequestText(
       title: string;
       body?: string | null;
       labels?: { name: string }[];
-      head: { ref: string };
+      head: { ref: string; repo: { full_name: string } | null };
+      base: { ref: string; repo: { full_name: string } };
     };
     return {
       number,
@@ -183,6 +186,8 @@ export async function getPullRequestText(
       body: data.body ?? '',
       labels: (data.labels ?? []).map((label) => label.name),
       headRef: data.head.ref,
+      baseRef: data.base.ref,
+      fromFork: data.head.repo?.full_name !== data.base.repo.full_name,
     };
   } catch (error) {
     if (httpStatus(error) === 404) return null;

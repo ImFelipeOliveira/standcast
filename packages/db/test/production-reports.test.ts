@@ -7,6 +7,7 @@ import {
   getProductionReport,
   getTeamReport,
   listAuthorPullRequestsReached,
+  listFailedTeamDeliveries,
   listProductionBranches,
   listProductionPullRequests,
   listProductionReportsSince,
@@ -335,6 +336,20 @@ describe('production report repo', () => {
     expect(
       await listProductionReportsSince(db, INST, 'Sales', new Date('2099-01-01T00:00:00Z')),
     ).toHaveLength(0);
+  });
+
+  test('saveProductionReport writes skipped item rows only with the report it inserts', async () => {
+    await seed();
+    const report = { teamName: 'Sales', date: '2026-11-06', windowStart: T0, windowEnd: T1 };
+    const skipped = (n: number) => ({
+      subject: `https://github.com/acme/app/pull/${n}`,
+      error: `report_item_skipped: bad_response app#${n}`,
+    });
+    await saveProductionReport(db, INST, { ...report, items: [] }, [skipped(1)]);
+    await saveProductionReport(db, INST, { ...report, items: [] }, [skipped(2)]);
+    expect((await listFailedTeamDeliveries(db, INST, 10)).map((f) => [f.kind, f.error])).toEqual([
+      ['production_report_item', 'report_item_skipped: bad_response app#1'],
+    ]);
   });
 
   test('deleteProductionDataBefore removes old rows only', async () => {

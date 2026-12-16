@@ -10,11 +10,15 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Em clientes que dizem suportar formulários mas nunca os mostram, como o app desktop do Claude, enviar a daily não falha mais sempre com `not_confirmed`. Quando o formulário de confirmação volta sem confirmação mais rápido do que uma pessoa responderia, nada é enviado, e o agente confirma a daily com você no chat até o fim da sessão.
+
+### 0.25.0 — 16/12/2026
+
+- Relatório de produção: cada item agora é uma linha escrita para vendas (um título curto e, quando a DeepSeek escreve um resumo, um travessão e uma ou duas frases; itens retirados do ar mostram só o título), sem respostas na thread. A chave da DeepSeek agora é obrigatória: sem ela, ou com uma chave rejeitada, o relatório não é enviado e **Configuração → Reports** mostra o motivo. Um item cuja resposta da DeepSeek é ilegível ou recusada depois de 3 tentativas fica de fora e aparece nas entregas com falha em **Configuração → Geral**, desde que outros itens tenham sido escritos; outros erros da DeepSeek, como timeouts, param o relatório, que é tentado de novo. Um pull request de promoção (por exemplo `dev` na `main`) fica de fora quando a branch de origem dele é a base de outro pull request na mesma janela e no mesmo repositório e ele não vem de um fork, e pull requests do mesmo card, chamado ou título viram um item só. Veja [Relatório de produção](/pt-BR/admin/production-report).
 - O rascunho não mostra mais como revisão de ontem um pull request que você revisou antes e que alguém atualizou depois da sua última daily. A revisão só conta quando você a enviou nesse período, no horário em que enviou.
 - O ontem usa mais do seu trabalho local: os 5 primeiros e os 7 últimos prompts de cada sessão, em vez dos 5 primeiros, os comandos que mudaram algo (push, merge, comandos de pull request, chamadas de escrita em APIs) com o resultado de cada um, a última resposta, e os seus commits por branch, incluindo branches sem pull request e commits ainda não enviados. A skill só diz que algo foi enviado, mergeado ou publicado quando o rascunho mostra isso, e deixa de fora os prompts feitos enquanto você prepara a daily.
 - A CLI e o servidor MCP se recusam a enviar uma daily com texto ou título de link que parece token ou senha, e-mail, telefone do Brasil, CPF ou CNPJ, e apontam o item a reescrever.
 - O rascunho mostra os seus pull requests que chegaram na branch de staging ou de produção do relatório de produção do time desde a sua última daily (`pr_deployed`), e os seus cards do Linear que mudaram de status de outro jeito que não começar ou terminar, como de em andamento para em revisão (`card_moved`).
-- Em clientes que dizem suportar formulários mas nunca os mostram, como o app desktop do Claude, enviar a daily não falha mais sempre com `not_confirmed`. Quando o formulário de confirmação volta sem confirmação mais rápido do que uma pessoa responderia, nada é enviado, e o agente confirma a daily com você no chat até o fim da sessão.
 
 ### 0.24.1 — 14/12/2026
 

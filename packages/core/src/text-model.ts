@@ -13,6 +13,7 @@ export type TextModelErrorCode =
   | 'request_failed'
   | 'http_error'
   | 'rejected_key'
+  | 'rejected_input'
   | 'bad_response';
 
 export class TextModelError extends Error {

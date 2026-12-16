@@ -313,7 +313,7 @@ export const ptBR = {
   'setup.failed.kind.daily': 'Daily',
   'setup.failed.kind.production_report': 'Report de produção',
   'setup.failed.kind.production_report_post': 'Mensagem do report de produção',
-  'setup.failed.kind.production_report_item': 'Detalhes de item do report de produção',
+  'setup.failed.kind.production_report_item': 'Item do report de produção',
   'setup.failed.kind.reminder': 'Lembrete',
   'setup.failed.kind.blocker_route': 'Encaminhamento de impedimento',
   'setup.failure.not_in_channel':
@@ -338,6 +338,12 @@ export const ptBR = {
   'setup.failure.worker_died': 'O envio parou no meio e não terminou.',
   'setup.failure.space_not_linked':
     'O espaço do Google Chat não está vinculado a esta organização.',
+  'setup.failure.report_llm_unavailable':
+    'O report não foi enviado porque não há uma chave válida da DeepSeek. Salve uma na aba Reports.',
+  'setup.failure.report_llm_failed':
+    'A DeepSeek não conseguiu escrever um dos itens, então o report não foi enviado. Ele é tentado de novo. Confira sua conta da DeepSeek ou o pull request indicado aqui.',
+  'setup.failure.report_item_skipped':
+    'A DeepSeek não conseguiu escrever este item depois de 3 tentativas, então ele ficou fora do report. Confira o pull request indicado aqui.',
   'setup.failure.no_dm_space':
     'A pessoa ainda não mandou mensagem para o app do Standcast no Google Chat.',
   'setup.apiKeys.title': 'API keys',
@@ -644,15 +650,16 @@ export const ptBR = {
   'settings.tab.reports': 'Reports',
   'report.llm.title': 'DeepSeek',
   'report.llm.notice':
-    'Com a chave configurada, títulos e descrições de PRs e o texto dos cards do Linear são enviados à DeepSeek para escrever o report.',
+    'Os reports precisam desta chave: títulos e descrições de PRs e o texto dos cards do Linear são enviados à DeepSeek para escrever cada item.',
+  'report.llm.missing': 'Sem uma chave da DeepSeek, os reports não são enviados.',
   'report.llm.model': 'Modelo',
   'report.llm.key': 'Chave da API',
-  'report.llm.rejected': 'Chave rejeitada pela DeepSeek',
+  'report.llm.rejected':
+    'Chave rejeitada pela DeepSeek. Os reports não são enviados até você trocá-la.',
   'report.llm.save': 'Salvar',
   'report.llm.remove': 'Remover chave',
   'report.llm.removeTitle': 'Remover a chave da DeepSeek?',
-  'report.llm.removeBody':
-    'Os reports usam os títulos dos pull requests até uma nova chave ser salva.',
+  'report.llm.removeBody': 'Os reports deixam de ser enviados até uma nova chave ser salva.',
   'report.team.title': 'Report do time {team}',
   'report.team.enabled': 'Enviar o report',
   'report.team.channelSlack': 'Canal do Slack',

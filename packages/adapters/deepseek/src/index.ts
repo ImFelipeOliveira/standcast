@@ -44,6 +44,10 @@ export function createDeepSeekModel(
         await response.body?.cancel().catch(() => {});
         throw new TextModelError('rejected_key', 'text model rejected the key (401)');
       }
+      if (response.status === 400) {
+        await response.body?.cancel().catch(() => {});
+        throw new TextModelError('rejected_input', 'text model rejected the request (400)');
+      }
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
         throw new TextModelError('http_error', `text model returned status ${response.status}`);

@@ -10,6 +10,7 @@ import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from 'drizzle-orm'
 import type { Db } from '../client';
 import { decryptSecret, encryptSecret } from '../crypto';
 import { llmSettings, productionPullRequests, productionReports, teamReports } from '../schema';
+import { markDeliveryFailed } from './deliveries';
 import { PRUNE_BATCH } from './prune-batch';
 
 export type LlmSettingsRow = {
@@ -376,11 +377,24 @@ export async function saveProductionReport(
   db: Db,
   installationId: number,
   report: ProductionReportRow,
+  skipped: { subject: string; error: string }[] = [],
 ): Promise<ProductionReportRow> {
-  await db
-    .insert(productionReports)
-    .values({ ...report, installationId })
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(productionReports)
+      .values({ ...report, installationId })
+      .onConflictDoNothing()
+      .returning({ id: productionReports.id });
+    if (inserted.length === 0) return;
+    const { teamName, date } = report;
+    for (const { subject, error } of skipped) {
+      await markDeliveryFailed(
+        tx,
+        { installationId, teamName, date, kind: 'production_report_item', subject },
+        error,
+      );
+    }
+  });
   const row = await getProductionReport(db, installationId, report.teamName, report.date);
   if (!row) throw new Error('saveProductionReport found no row');
   return row;

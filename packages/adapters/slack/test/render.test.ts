@@ -3,6 +3,7 @@ import {
   buildBlockerAlert,
   buildDailyPost,
   buildDigest,
+  buildProductionReport,
   LINK_CHAT_ACCOUNT_ACTION,
   type Message,
   type TeamConfig,
@@ -119,6 +120,33 @@ describe('renderSlack', () => {
       expect(text).toContain(`${login} does t`);
     }
     expect(text).toContain('@gabi');
+  });
+
+  test('a production report line too long once escaped drops its links instead of being clipped', () => {
+    const links = Array.from({ length: 33 }, (_, i) => ({
+      label: `api#${i + 1}`,
+      url: `https://github.com/acme/api/pull/${i + 1}`,
+    }));
+    const texts = buildProductionReport({
+      lang: 'en',
+      team: 'acme',
+      from: '2026-11-17',
+      to: '2026-11-21',
+      environments: 'production',
+      items: [
+        {
+          kind: 'new',
+          title: 'Export',
+          summary: '&'.repeat(300),
+          liveSince: '2026-11-18T13:00:00Z',
+          links,
+        },
+      ],
+    }).flatMap((msg) =>
+      renderSlack(msg).blocks.map((b) => (b as { text: { text: string } }).text.text),
+    );
+    for (const text of texts) expect(text.endsWith('…')).toBe(false);
+    expect(texts).toContain(`• Export — ${'&amp;'.repeat(300)}`);
   });
 
   test('text blocks start a new section before passing 3000 chars', () => {
