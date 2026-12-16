@@ -285,7 +285,7 @@ export const ELICITATION_TIMEOUT_MS = 10 * 60 * 1000;
 export const FASTEST_FORM_ANSWER_MS = 1000;
 
 const FORM_NOT_SHOWN_RULE =
-  'the client answered the confirmation form faster than a person could, so the person probably never saw it. Nothing was sent. Tell the person and ask whether they still want to send this daily: if they saw the form and declined, do not send it. From now on the person confirms in the chat: when blockers or support is not empty, call standcast_list_people again and ask the person who should resolve each item. Then call again with confirmed: true, only after the person explicitly confirmed this exact daily, mentions included.';
+  'the client answered the confirmation form faster than a person could, so the person probably never saw it. Nothing was sent. Tell the person and ask whether they still want to send this daily: if they saw the form and declined, do not send it. From now on the person confirms in the chat: when blockers or support is not empty, call standcast_list_people again and ask the person who should resolve each item. Then show the final daily again and call again with confirmed: true only after the person confirmed it again in the chat, mentions included. An earlier confirmation does not count.';
 
 const unseenForms = new WeakSet<McpServer>();
 
