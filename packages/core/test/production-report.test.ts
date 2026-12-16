@@ -11,6 +11,9 @@ import {
 const lines = (chunks: { blocks: Block[] }[]): Inline[][] =>
   chunks.flatMap((c) => c.blocks.flatMap((b) => (b.type === 'list' ? b.items : [])));
 
+const titles = (chunks: { blocks: Block[] }[]): string[] =>
+  lines(chunks).map((l) => String(l[0]).replace(/ \($/, ''));
+
 describe('buildProductionReport', () => {
   const item = (kind: ReportItemKind, title: string): ReportItem => ({
     kind,
@@ -69,7 +72,7 @@ describe('buildProductionReport', () => {
     expect(chunks.length).toBeGreaterThan(1);
     for (const c of chunks)
       expect(c.fallbackText.length).toBeLessThanOrEqual(REPORT_MESSAGE_BUDGET);
-    expect(lines(chunks)).toHaveLength(120);
+    expect(titles(chunks).sort()).toEqual(items.map((i) => i.title).sort());
     expect(toPlainText(chunks[1]?.blocks ?? [])).toContain('(continued)');
   });
 
@@ -101,7 +104,7 @@ describe('buildProductionReport', () => {
     const cut = chunks.find((c) => c.fallbackText.includes('x…'))?.fallbackText ?? '';
     expect(cut).not.toContain('api#412');
     expect(cut).toContain('x…');
-    expect(lines(chunks)).toHaveLength(3);
+    expect(titles(chunks)).toEqual([expect.stringMatching(/^x+…$/), 'Before', 'After']);
   });
 });
 
@@ -226,7 +229,7 @@ describe('buildProductionReport environments', () => {
     const second = toPlainText(chunks[1]?.blocks ?? []);
     expect(second).toContain('(continued)');
     expect(second).toContain('In staging');
-    expect(lines(chunks)).toHaveLength(items.length);
+    expect(titles(chunks).sort()).toEqual(items.map((i) => i.title).sort());
   });
 });
 
