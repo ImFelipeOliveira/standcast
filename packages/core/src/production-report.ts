@@ -1,6 +1,5 @@
-import { localDate } from './calendar';
 import type { Language } from './config';
-import { formatDate, type MessageKey, t } from './i18n';
+import { formatDate, t } from './i18n';
 import { type Block, type Inline, type Message, toPlainText } from './message';
 
 export type ReportItemKind = 'new' | 'fixed' | 'removed';
@@ -13,13 +12,7 @@ export type ReportItem = {
   title: string;
   liveSince: string;
   links: ReportLink[];
-  whatChanges?: string;
-  whoFor?: string;
-  whereToFind?: string;
-  problem?: string;
-  whoWasAffected?: string;
-  customerAction?: string;
-  ticket?: string;
+  summary?: string;
 };
 
 export type ReportEnvironment = 'staging' | 'production';
@@ -41,13 +34,11 @@ export function reportBranches(report: {
 
 export const REPORT_MESSAGE_BUDGET = 2800;
 
-const KINDS: ReportItemKind[] = ['new', 'fixed', 'removed'];
+const escapedLength = (blocks: Block[]): number =>
+  toPlainText(blocks).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .length;
 
-const FIELDS = {
-  new: ['whatChanges', 'whoFor', 'whereToFind', 'ticket'],
-  fixed: ['problem', 'whoWasAffected', 'customerAction', 'ticket'],
-  removed: [],
-} as const satisfies Record<ReportItemKind, readonly (keyof ReportItem)[]>;
+const KINDS: ReportItemKind[] = ['new', 'fixed', 'removed'];
 
 const linkInlines = (links: ReportLink[]): Inline[] =>
   links.flatMap((l, i): Inline[] => [
@@ -55,16 +46,19 @@ const linkInlines = (links: ReportLink[]): Inline[] =>
     { link: { text: l.label, url: l.url } },
   ]);
 
+const lineText = (item: ReportItem): string =>
+  item.summary && item.kind !== 'removed' ? `${item.title} — ${item.summary}` : item.title;
+
 function line(item: ReportItem): Inline[] {
-  if (item.links.length === 0) return [item.title];
-  return [`${item.title} (`, ...linkInlines(item.links), ')'];
+  const text = lineText(item);
+  if (item.links.length === 0) return [text];
+  return [`${text} (`, ...linkInlines(item.links), ')'];
 }
 
 type Section = {
   environment: ReportEnvironment;
   kind: ReportItemKind;
   lines: Inline[][];
-  indexes: number[];
 };
 
 const ENVIRONMENTS: ReportEnvironment[] = ['staging', 'production'];
@@ -76,7 +70,7 @@ export function buildProductionReport(input: {
   to: string;
   items: ReportItem[];
   environments: ReportEnvironments;
-}): { message: Message; items: number[] }[] {
+}): Message[] {
   const { lang, team } = input;
   const env = t(lang, `report.env.${input.environments}`);
   const first =
@@ -108,43 +102,36 @@ export function buildProductionReport(input: {
   ];
 
   const fits = (heading: string, sections: Section[]): boolean =>
-    toPlainText(render(heading, sections)).length <= REPORT_MESSAGE_BUDGET;
+    escapedLength(render(heading, sections)) <= REPORT_MESSAGE_BUDGET;
 
   const fitted = (heading: string, base: Omit<Section, 'lines'>, item: ReportItem): Inline[] => {
     const alone = (l: Inline[]): Section[] => [{ ...base, lines: [l] }];
     if (fits(heading, alone(line(item)))) return line(item);
-    const over = toPlainText(render(heading, alone([item.title]))).length - REPORT_MESSAGE_BUDGET;
-    return over > 0
-      ? [`${item.title.slice(0, Math.max(0, item.title.length - over - 1))}…`]
-      : [item.title];
+    const text = lineText(item);
+    const over = escapedLength(render(heading, alone([text]))) - REPORT_MESSAGE_BUDGET;
+    return over > 0 ? [`${text.slice(0, Math.max(0, text.length - over - 1))}…`] : [text];
   };
 
-  const chunks: { message: Message; items: number[] }[] = [];
+  const chunks: Message[] = [];
   let sections: Section[] = [];
   const flush = () => {
     if (sections.length === 0) return;
     const blocks = render(chunks.length === 0 ? first : continued, sections);
-    chunks.push({
-      message: { fallbackText: toPlainText(blocks), blocks },
-      items: sections.flatMap((s) => s.indexes),
-    });
+    chunks.push({ fallbackText: toPlainText(blocks), blocks });
     sections = [];
   };
 
   for (const environment of ENVIRONMENTS) {
     for (const kind of KINDS) {
-      input.items.forEach((item, index) => {
+      input.items.forEach((item) => {
         if (item.kind !== kind || (item.environment ?? 'production') !== environment) return;
         const heading = chunks.length === 0 ? first : continued;
         const add = (): Section[] => {
           const last = sections[sections.length - 1];
           if (last?.kind === kind && last.environment === environment) {
-            return [
-              ...sections.slice(0, -1),
-              { ...last, lines: [...last.lines, line(item)], indexes: [...last.indexes, index] },
-            ];
+            return [...sections.slice(0, -1), { ...last, lines: [...last.lines, line(item)] }];
           }
-          return [...sections, { environment, kind, lines: [line(item)], indexes: [index] }];
+          return [...sections, { environment, kind, lines: [line(item)] }];
         };
         const next = add();
         if (!fits(heading, next)) {
@@ -154,8 +141,7 @@ export function buildProductionReport(input: {
             {
               environment,
               kind,
-              lines: [fitted(own, { environment, kind, indexes: [] }, item)],
-              indexes: [index],
+              lines: [fitted(own, { environment, kind }, item)],
             },
           ];
           return;
@@ -166,44 +152,4 @@ export function buildProductionReport(input: {
   }
   flush();
   return chunks;
-}
-
-export function buildProductionReportItem(input: {
-  lang: Language;
-  timezone: string;
-  item: ReportItem;
-}): Message {
-  const { lang, item } = input;
-  const label = (key: MessageKey) => t(lang, key);
-  const blocks: Block[] = [
-    { type: 'heading', text: `${label(`report.item.${item.kind}`)} · ${item.title}` },
-  ];
-  for (const field of FIELDS[item.kind]) {
-    const value = item[field];
-    if (value) {
-      blocks.push({
-        type: 'paragraph',
-        content: [`${label(`report.field.${field}`)}: ${value}`],
-      });
-    }
-  }
-  const since =
-    item.kind === 'removed'
-      ? 'report.field.removedSince'
-      : item.environment === 'staging'
-        ? 'report.field.stagingSince'
-        : 'report.field.liveSince';
-  blocks.push({
-    type: 'paragraph',
-    content: [
-      `${label(since)}: ${formatDate(lang, localDate(new Date(item.liveSince), input.timezone))}`,
-    ],
-  });
-  if (item.links.length > 0) {
-    blocks.push({
-      type: 'paragraph',
-      content: [`${label('report.field.links')}: `, ...linkInlines(item.links)],
-    });
-  }
-  return { fallbackText: toPlainText(blocks), blocks };
 }

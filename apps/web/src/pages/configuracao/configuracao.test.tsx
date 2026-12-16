@@ -602,6 +602,56 @@ describe('configuração', () => {
     expect(english).toContain('Production report message');
   });
 
+  test('a report that DeepSeek could not write shows why, with the error code and the pull request', () => {
+    const status = baseStatus({
+      teamFailures: [
+        {
+          kind: 'production_report',
+          team: 'plataforma',
+          date: '2026-11-27',
+          at: new Date('2026-11-27T12:00:00Z'),
+          error: 'report_llm_failed: timeout api#12',
+        },
+      ],
+    });
+    const html = renderPage(status);
+    expect(html).toContain(
+      'A DeepSeek não conseguiu escrever um dos itens, então o report não foi enviado. Ele é tentado de novo. Confira sua conta da DeepSeek ou o pull request indicado aqui.',
+    );
+    expect(html).toContain('<code class="font-mono text-[12px]">timeout api#12</code>');
+    applyLang('en');
+    expect(renderPage(status)).toContain(
+      'DeepSeek could not write one of the items, so the report was not sent. It is tried again. Check your DeepSeek account, or the pull request named here.',
+    );
+  });
+
+  test('an item DeepSeek could not write shows as a left-out production report item, with the error code and the pull request', () => {
+    const status = baseStatus({
+      teamFailures: [
+        {
+          kind: 'production_report_item',
+          team: 'plataforma',
+          date: '2026-11-27',
+          at: new Date('2026-11-27T12:00:00Z'),
+          error: 'report_item_skipped: bad_response api#2',
+        },
+      ],
+    });
+    const html = renderPage(status);
+    expect(html).toContain('Item do report de produção');
+    expect(html).toContain(
+      'A DeepSeek não conseguiu escrever este item depois de 3 tentativas, então ele ficou fora do report. Confira o pull request indicado aqui.',
+    );
+    expect(html).toContain('<code class="font-mono text-[12px]">bad_response api#2</code>');
+    applyLang('en');
+    const english = renderPage(status);
+    expect(english).toContain('Production report item');
+    expect(english).not.toContain('Production report item details');
+    expect(english).toContain(
+      'DeepSeek could not write this item after 3 tries, so it was left out of the report. Check the pull request named here.',
+    );
+  });
+
   test('no failures shows the empty state', () => {
     const html = renderPage(baseStatus());
     expect(html).toContain('Nenhuma entrega com falha.');
