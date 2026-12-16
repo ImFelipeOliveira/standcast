@@ -1214,9 +1214,18 @@ teams:
     }, 'rejected_input'));
 
   test('a timeout on one item fails the report even after another item was left out', async () => {
+    let exportTries = 0;
+    let exportLeftOut = () => {};
+    const exportDone = new Promise<void>((resolve) => {
+      exportLeftOut = resolve;
+    });
     const model = rewriter(async (user) => {
-      if (user.includes('export')) return UNREADABLE;
-      await Bun.sleep(1);
+      if (user.includes('export')) {
+        exportTries++;
+        if (exportTries === 3) exportLeftOut();
+        return UNREADABLE;
+      }
+      await exportDone;
       throw new TextModelError('timeout', 'slow');
     });
     const { deps, posted } = await setup(
