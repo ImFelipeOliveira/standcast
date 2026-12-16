@@ -2,7 +2,7 @@
 
 O relatório de produção conta para vendas e suporte o que chegou à produção, à homologação ou a ambas, em linguagem simples. O Standcast publica o relatório num canal do Slack ou num espaço do Google Chat escolhido para cada time, em geral o de vendas ou o de suporte. Ele lista novidades e correções, sem nome de ninguém.
 
-O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek é obrigatória. Sem ela, ou com uma chave rejeitada, o relatório não é enviado e o painel mostra o motivo. Uma chave salva até duas horas depois do horário do relatório, e antes da meia-noite no fuso do time, ainda envia o relatório do dia. Senão, o próximo relatório cobre a janela.
+O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek é obrigatória. Sem ela, ou com uma chave rejeitada, o relatório não é enviado e o painel mostra o motivo. O Standcast confere a cada minuto: se a primeira conferência depois que a chave é salva acontece até duas horas depois do horário do relatório e antes da meia-noite no fuso do time, ela envia o relatório do dia. Senão, o próximo relatório cobre a janela.
 
 ## O que conta como produção
 

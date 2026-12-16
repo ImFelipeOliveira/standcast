@@ -2,7 +2,7 @@
 
 The production report tells sales and support what reached production, staging or both, in plain language. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
 
-The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. A key saved within two hours of the report time, and before midnight in the team's time zone, still sends that day's report. Otherwise the next report covers the window.
+The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. Standcast checks every minute: if the first check after a key is saved comes within two hours of the report time and before midnight in the team's time zone, it sends that day's report. Otherwise the next report covers the window.
 
 ## What counts as production
 
