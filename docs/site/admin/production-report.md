@@ -2,11 +2,11 @@
 
 The production report tells sales and support what reached production, staging or both, in plain language. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
 
-The text is rewritten by DeepSeek for people who do not read code. You need a DeepSeek key for that. Without one, the report still goes out with the raw pull request titles.
+The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. Standcast checks every minute: if the first check after a key is saved comes within two hours of the report time and before midnight in the team's time zone, it sends that day's report. Otherwise the next report covers the window.
 
 ## What counts as production
 
-Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time is the **Live since** date in the report.
+Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time decides which report a pull request goes in and the order of the items. The report does not show it.
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
 - The production branch is always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging. When another team's report already records that branch, its pushes in this report's window are included.
@@ -26,7 +26,7 @@ An organization admin does this once for the organization. In the [web app](/adm
 2. Paste it in the key field and choose the model. The default is `deepseek-chat`.
 3. Save.
 
-The key is write only. The panel shows its last four characters. If DeepSeek rejects the key with a 401, the panel flags it and reports use the raw titles until you replace it. Only a 401 marks the key as rejected; other DeepSeek errors only send the affected items raw.
+The key is write only. The panel shows its last four characters. If DeepSeek rejects the key with a 401, the panel flags it and the report is not sent until you replace it. The window stays open, so nothing is lost.
 
 When a key is set, Standcast sends DeepSeek the title and description of each pull request, and the title and description of its linked Linear card. Raw pull request bodies and card descriptions are never stored. The rewritten items are stored for 90 days.
 
@@ -58,34 +58,29 @@ A team removed from `standcast.yml` keeps its settings, but its report stops.
 
 The title says "Live in production", "In staging" or "Staging and production", followed by the date. A one-day window shows the date once. When both environments are chosen but only one has items, the title names that environment.
 
-The main message is a short list, one line per item, with links to the pull request and the card. Each item also gets a reply in the thread with details. The text is in the team's language.
+The main message is a list with one line per item: the title, an em dash and a short summary written by the model (only the title when the model writes no summary), and links to the pull requests and the card. There are no thread replies. The text is in the team's language. Items are grouped under **New** and **Fixed**; **Removed** is production only, shown only when something already reported was reverted, and shows the item's title with a link to the revert pull request.
 
-| Section | Contents |
-| --- | --- |
-| New | What changes, who it is for, where to find it, and a ticket link. |
-| Fixed | The problem, who was affected, what the customer needs to do, and a ticket link. |
-| Removed | Production only. Shown only when something already reported was reverted. Lists the item, its **Removed since** date and the revert pull request. |
+With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out.
 
-With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out. In the thread reply, a staging item says "In staging since".
-
-Every item has a title, the **Live since** date (**In staging since** for staging items) and its links. A detail is left out when the pull request and the card do not say it.
-
-- Pull requests that link the same Linear card are one item.
+- Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same window and repository. Branch names do not matter, and a pull request from a fork is never treated as a promotion.
+- Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title. A year and month in a branch name, as in `deploy-2026-12` or `deploy-2026-12-10`, is not a ticket key.
 - A revert of something already reported goes under **Removed**.
 - A feature and its revert in the same report both disappear.
 - A revert in staging drops the reverted item when both are in the same window. It is never listed under **Removed**.
-- A **Ticket** link is kept only when it is an http(s) URL that appears in the pull request or card text and is not already one of the item's links. It is kept intact, so a long ticket id is not cut.
 - A long report continues in more messages.
 
 ## What is left out
 
 - Internal changes: titles that start with `chore`, `ci`, `build`, `test`, `docs`, `style` or `refactor`, pull requests by bots, and items the model classifies as internal.
-- Customer identifiers. The model is told not to include customer names, people's names, usernames or account IDs. Standcast also removes emails, runs of 8 or more digits with separators (phones, account numbers; ISO dates are kept) and @mentions from the text. Ticket links are kept intact instead: a ticket link is left out when it has an email, a user name or password, or contact data in its query or fragment.
+- Customer identifiers. The model is told not to include customer names, people's names, usernames or account IDs. Standcast also removes emails, runs of 8 or more digits with separators (phones, account numbers; ISO dates are kept) and @mentions from the text.
 - Any person's name or login, and any count per person.
 
 ## If DeepSeek fails
 
-Each item is rewritten on its own. If one answer fails, or no key is set, that item goes out with the raw pull request title, with no details. It is **Fixed** when a title starts with `fix`, `fixes`, `fixed`, `hotfix` or `bugfix`, or when the pull request or the card has the `bug` label, and **New** otherwise. The report is never blocked.
+Each item is written on its own, with 3 attempts. No item is ever sent with its raw title.
+
+- If DeepSeek cannot write one item, because its reply is unreadable or DeepSeek refuses that item's text, the report goes out without it. The latest failed deliveries in **Settings → General** list the item, with the error code and the pull request.
+- If DeepSeek fails in any other way (it times out, is down, has no balance left, or limits the rate), or no item could be written, the report is not sent and is tried again. The panel shows the error code and the pull request it was writing.
 
 ## Tip: a "For the customer" section
 

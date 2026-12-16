@@ -6,10 +6,11 @@ import {
   reportBranches,
   type Weekday,
 } from '@standcast/core';
-import { and, asc, eq, gt, gte, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { decryptSecret, encryptSecret } from '../crypto';
 import { llmSettings, productionPullRequests, productionReports, teamReports } from '../schema';
+import { markDeliveryFailed } from './deliveries';
 import { PRUNE_BATCH } from './prune-batch';
 
 export type LlmSettingsRow = {
@@ -295,6 +296,27 @@ export async function listProductionPullRequests(
     .orderBy(asc(productionPullRequests.reachedAt), asc(productionPullRequests.number));
 }
 
+export const AUTHOR_PULL_REQUESTS_REACHED_LIMIT = 50;
+
+export async function listAuthorPullRequestsReached(
+  db: Db,
+  input: { installationId: number; authorLogin: string; since: Date; branches: string[] },
+): Promise<ProductionPullRequestRow[]> {
+  return db
+    .select(pullRequestColumns)
+    .from(productionPullRequests)
+    .where(
+      and(
+        eq(productionPullRequests.installationId, input.installationId),
+        sql`lower(${productionPullRequests.authorLogin}) = ${input.authorLogin.toLowerCase()}`,
+        gte(productionPullRequests.reachedAt, input.since),
+        inArray(productionPullRequests.branch, input.branches),
+      ),
+    )
+    .orderBy(desc(productionPullRequests.reachedAt), asc(productionPullRequests.number))
+    .limit(AUTHOR_PULL_REQUESTS_REACHED_LIMIT);
+}
+
 export async function pullRequestsOnBranch(
   db: Db,
   input: { installationId: number; branch: string; upTo: Date; numbers: number[] },
@@ -355,11 +377,24 @@ export async function saveProductionReport(
   db: Db,
   installationId: number,
   report: ProductionReportRow,
+  skipped: { subject: string; error: string }[] = [],
 ): Promise<ProductionReportRow> {
-  await db
-    .insert(productionReports)
-    .values({ ...report, installationId })
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(productionReports)
+      .values({ ...report, installationId })
+      .onConflictDoNothing()
+      .returning({ id: productionReports.id });
+    if (inserted.length === 0) return;
+    const { teamName, date } = report;
+    for (const { subject, error } of skipped) {
+      await markDeliveryFailed(
+        tx,
+        { installationId, teamName, date, kind: 'production_report_item', subject },
+        error,
+      );
+    }
+  });
   const row = await getProductionReport(db, installationId, report.teamName, report.date);
   if (!row) throw new Error('saveProductionReport found no row');
   return row;

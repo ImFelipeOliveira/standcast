@@ -35,7 +35,6 @@ import {
   LOAD_CONFIG_JOB,
   NOTIFY_BETA_REQUEST_JOB,
   POST_DAILY_JOB,
-  POST_REPORT_ITEM_JOB,
   PRUNE_DATA_JOB,
   RECORD_PRODUCTION_PUSH_JOB,
   RESOLVE_CHECK_SUITE_JOB,
@@ -58,7 +57,6 @@ import { linkTrackerIdentityJob } from './jobs/link-tracker-identity';
 import { loadConfigJob } from './jobs/load-config';
 import { notifyBetaRequestJob } from './jobs/notify-beta-request';
 import { postDailyJob } from './jobs/post-daily';
-import { postReportItemJob } from './jobs/post-report-item';
 import { pruneDataJob } from './jobs/prune-data';
 import { recordProductionPushJob } from './jobs/record-production-push';
 import { resolveCheckSuiteJob } from './jobs/resolve-check-suite';
@@ -156,7 +154,6 @@ await queue.work('send-digest', sendDigestJob(deps), keyed);
 await queue.work(SEND_BLOCKER_ALERTS_JOB, sendBlockerAlertsJob(deps), keyed);
 await queue.work(RECORD_PRODUCTION_PUSH_JOB, recordProductionPushJob(deps), keyed);
 await queue.work(SEND_PRODUCTION_REPORT_JOB, sendProductionReportJob(deps), keyed);
-await queue.work(POST_REPORT_ITEM_JOB, postReportItemJob(deps), keyed);
 await queue.work(POST_DAILY_JOB, postDailyJob(deps), plain);
 await queue.work('send-reminder', sendReminderJob(deps), keyed);
 await queue.work(SEND_AWAY_NOTICE_JOB, sendAwayNoticeJob(deps), keyed);

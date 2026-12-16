@@ -71,7 +71,7 @@ Mostra o rascunho da sua daily na organização:
 - `date`: a data a que esta daily vai pertencer.
 - `since`: o início da janela de atividade.
 - `teams`: os seus times nesta organização.
-- `activity`: até 50 itens, do mais recente para o mais antigo. `kind` é `pr_opened`, `pr_merged`, `review`, `commits`, `card_started` ou `card_done`. Os commits vêm agrupados por repositório, com `count`. Nos cards, `repo` é a chave do time no Linear e `url` é o link do card, que você pode usar como link de um impedimento.
+- `activity`: até 50 itens, do mais recente para o mais antigo. `kind` é `pr_opened`, `pr_merged`, `pr_deployed`, `review`, `commits`, `card_started`, `card_moved` ou `card_done`. Os commits vêm agrupados por repositório, com `count`. `pr_deployed` é um pull request seu chegando na branch de staging ou de produção do relatório de produção do seu time, com `branch` e `environment` (`staging` ou `production`). `card_moved` é um card seu mudando de status, com `state` e, quando o Linear informa, `previousState`. Nos cards, `repo` é a chave do time no Linear e `url` é o link do card, que você pode usar como link de um impedimento.
 - `suggestions`: possíveis impedimentos que o Standcast percebeu por você, cada um `{ id, kind, ref, since }`. `kind` é `pr_no_review` (pull request seu sem revisão), `ci_failing` (checks falhando nele há 24 horas) ou `card_stale` (um card seu no Linear em andamento há `card_stale_days`). Só você vê. Veja [`standcast suggestion`](#standcast-suggestion).
 
 #### Planejado contra feito e pendências
@@ -112,7 +112,7 @@ O rascunho também traz `plan`, `pending` e `warnings`, calculados quando você 
 
 - `plan`: os itens de "hoje" da sua daily anterior, quando ela tem no máximo 7 dias; senão `null`. `status` é `moved`, `not_moved` ou `unknown`, e `evidence` diz o que foi encontrado (`commit`, `review`, `merged`, `closed`, `state_changed` ou `comment`). Conta como andou: seus próprios commits e reviews no pull request, o pull request mergeado ou fechado, uma mudança de estado do card ou um comentário seu no card, desde o início do dia da sua daily anterior.
 - `pending`: o que está esperando por você. `kind` é `own_pr` (um pull request que você abriu), `review_requested` (o seu review foi pedido diretamente, não por um time) ou `card` (atribuído a você, em andamento, ou não iniciado com `priority` urgente ou alta). Os pull requests trazem `draft`, `reviewDecision` e `checks`. `truncated` é `true` quando a lista pode estar incompleta.
-- `warnings`: as fontes que não responderam, cada uma `{ source, code }`. O resto do rascunho ainda vem.
+- `warnings`: as fontes que não responderam, cada uma `{ source, code }`. O resto do rascunho ainda vem. Com `--sessions`, `local_commits` quer dizer que o git não conseguiu ler um dos seus repositórios; os commits dos outros ainda vêm.
 - Só você vê. Nada disso é guardado, vai para o consolidado ou aparece para gestores ou na API da organização.
 
 #### Com as suas sessões de IA
@@ -140,8 +140,16 @@ O `--sessions` também lê as suas sessões locais do Claude Code na janela do r
           "startedAt": "2026-10-27T14:05:00.000Z",
           "endedAt": "2026-10-27T17:40:00.000Z",
           "prompts": ["Coloque um rate limit por API key nas rotas públicas"],
-          "files": ["src/rate-limit.ts"]
+          "files": ["src/rate-limit.ts"],
+          "actions": [
+            { "at": "2026-10-27T17:30:00.000Z", "kind": "push", "what": "git push origin feat/rate-limit", "ok": true }
+          ],
+          "lastReply": "Enviei. O pull request está aberto.",
+          "recap": false
         }
+      ],
+      "commits": [
+        { "repo": "acme/api", "branch": "feat/rate-limit", "count": 3, "unpushed": 0, "subjects": ["Coloca o rate limit"], "at": "2026-10-27T17:20:00.000Z" }
       ]
     }
   ]
@@ -149,9 +157,10 @@ O `--sessions` também lê as suas sessões locais do Claude Code na janela do r
 ```
 
 - As sessões vêm de `~/.claude/projects`, ou de `STANDCAST_CLAUDE_DIR`. Uma sessão se junta a um pull request pelo repositório e pela branch, e a um card quando a branch cita o card; senão, ela ganha uma entrada própria, com o nome do projeto.
-- Cada sessão guarda até cinco dos seus prompts, cortados em 300 caracteres, e até 20 caminhos de arquivos editados. Trechos que parecem segredos viram `[redacted]`.
+- Cada sessão guarda os seus 5 primeiros e 7 últimos prompts, cortados em 300 caracteres, até 20 caminhos de arquivos editados, até 20 `actions` (`push`, `merge`, `pull_request`, `api`, `http`, `skill` ou `tool`, com `ok` `true` quando deu certo, `false` quando falhou e `null` quando o resultado dele não é conhecido, porque passou por um pipe, foi seguido de outros comandos, não teve resposta ou é um `curl` de escrita sem `--fail`), a `lastReply` do assistente, cortada em 500 caracteres, e `recap`, `true` quando a sessão rodou uma daily; os prompts feitos enquanto a daily era escrita ficam de fora até ela ser enviada, ou até a sessão editar um arquivo ou rodar uma dessas ações, o que conta como voltar ao trabalho. Trechos que parecem segredos viram `[redacted]`.
+- `commits` lista os seus commits na janela por repositório e branch, lidos dos repositórios das sessões e da pasta atual, com `unpushed` para os que esta máquina não viu em nenhum remote (eles podem ter sido enviados de outra máquina), ou `null` quando isso não é conhecido, por exemplo depois que a branch remota foi apagada. Uma branch se junta ao pull request e às sessões dela; sem pull request, ela ganha uma entrada própria, `branch:<repo>#<branch>`.
 - A CLI lê os arquivos na sua máquina. Os dados das sessões nunca vão para a API do Standcast, para logs nem para webhooks: só a daily que você envia sai da sua máquina.
-- `STANDCAST_SESSIONS=off` desliga a leitura: o `work` passa a ser montado só com a sua atividade. Sem `--sessions`, a saída é a mesma de antes.
+- `STANDCAST_SESSIONS=off` desliga a leitura, das sessões e dos commits: o `work` passa a ser montado só com a sua atividade. Sem `--sessions`, a saída é a mesma de antes.
 
 ### `standcast people`
 

@@ -1,24 +1,31 @@
-import {
-  githubRefLabel,
-  parseLinearIssueUrl,
-  type ReportItem,
-  type ReportItemKind,
-  type ReportLink,
-} from '@standcast/core';
+import { githubRefLabel, parseLinearIssueUrl, type ReportLink } from '@standcast/core';
 import type { PullRequestText } from '@standcast/github';
 import type { CardText } from '../linear/project-tracker';
 
 const INTERNAL = /^(chore|ci|build|test|docs|style|refactor)(\([^)]*\))?!?:/i;
 const CARD_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})\b/g;
+const TICKET_KEY = /\b([A-Za-z][A-Za-z0-9]{0,9})-(?!(?:19|20)\d{2}-\d{1,2}\b)(\d{1,7})\b/g;
+const NOT_TICKET_PREFIXES = [
+  'patch',
+  'utf',
+  'iso',
+  'sha',
+  'fix',
+  'hotfix',
+  'bugfix',
+  'release',
+  'sprint',
+  'issue',
+  'pr',
+];
 const LINEAR_URL = /https?:\/\/linear\.app\/\S+/g;
 const REVERT = /^Reverts\s+([\w.-]+)\/([\w.-]+)#(\d+)/m;
 const EMAIL = /[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{1,63}/g;
 const MENTION = /(^|[\s(,"'[])@[A-Za-z0-9][A-Za-z0-9-]*/g;
 const DIGIT_RUN = /\d{4}-\d{2}-\d{2}(?!\d)|\+?\(?\d(?:(?!\d{4}-\d{2}-\d{2})[\d\s.\-()])*/g;
 const MIN_CONTACT_DIGITS = 8;
-const CONVENTIONAL_PREFIX =
+export const CONVENTIONAL_PREFIX =
   /^(feat|fix|chore|ci|build|test|docs|style|refactor|perf|revert|hotfix|bugfix)(\([^)]*\))?!?:\s*/i;
-const FIX_TITLE = /^\s*(fix|fixes|fixed|hotfix|bugfix)(?=[(!:\s])/i;
 
 export type ItemPullRequest = PullRequestText & { repository: string; reachedAt: Date };
 
@@ -62,8 +69,6 @@ export function revertTarget(body: string): { owner: string; repo: string; numbe
   return m ? { owner: m[1] as string, repo: m[2] as string, number: Number(m[3]) } : null;
 }
 
-export const hasEmail = (text: string): boolean => text.search(EMAIL) !== -1;
-
 export function stripContacts(text: string): string {
   return text
     .replace(EMAIL, '')
@@ -86,19 +91,20 @@ export function itemLinks({ pullRequests, card }: ItemSource): ReportLink[] {
   return card ? [...links, { label: card.identifier, url: card.url }] : links;
 }
 
-export function rawItem(source: ItemSource): ReportItem {
-  const { pullRequests, card } = source;
-  const first = pullRequests[0];
-  const isBug = (label: string) => label.toLowerCase() === 'bug';
-  const fixed =
-    pullRequests.some((pr) => FIX_TITLE.test(pr.title) || pr.labels.some(isBug)) ||
-    (card?.labels.some(isBug) ?? false);
-  const kind: ReportItemKind = fixed ? 'fixed' : 'new';
-  const oldest = Math.min(...pullRequests.map((pr) => pr.reachedAt.getTime()));
-  const stripped = first.title.replace(CONVENTIONAL_PREFIX, '') || first.title;
-  const title =
-    stripContacts(stripped) ||
-    stripContacts(card?.title ?? '') ||
-    (githubRefLabel(first.url) ?? first.url);
-  return { kind, title, liveSince: new Date(oldest).toISOString(), links: itemLinks(source) };
+export function liveSince({ pullRequests }: ItemSource): string {
+  return new Date(Math.min(...pullRequests.map((pr) => pr.reachedAt.getTime()))).toISOString();
+}
+
+export function promotionHeads(pulls: { repository: string; baseRef: string }[]): Set<string> {
+  return new Set(pulls.map((pr) => `${pr.repository}\0${pr.baseRef}`));
+}
+
+export function groupKey(pr: ItemPullRequest, card: CardText | null): string {
+  if (card) return `card:${card.identifier}`;
+  const ticket = [pr.headRef, pr.title]
+    .flatMap((text) => [...text.matchAll(TICKET_KEY)])
+    .find((m) => !NOT_TICKET_PREFIXES.includes((m[1] as string).toLowerCase()));
+  if (ticket) return `ticket:${ticket[0].toUpperCase()}`;
+  const title = pr.title.toLowerCase().replace(CONVENTIONAL_PREFIX, '').replace(/\s+/g, ' ').trim();
+  return title ? `title:${title}` : `url:${pr.url}`;
 }

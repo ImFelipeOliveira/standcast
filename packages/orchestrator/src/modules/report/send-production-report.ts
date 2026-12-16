@@ -4,7 +4,6 @@ import {
   githubRefLabel,
   isDue,
   isWorkday,
-  type Language,
   localDate,
   type MessageRef,
   type ReportEnvironment,
@@ -12,6 +11,8 @@ import {
   reportBranches,
   type StandcastConfig,
   type TeamConfig,
+  TextModelError,
+  type TextModelErrorCode,
   weekdayOf,
 } from '@standcast/core';
 import {
@@ -21,6 +22,7 @@ import {
   failDelivery,
   getDelivery,
   getInstallation,
+  getLlmSettings,
   getProductionReport,
   getTeamReport,
   listProductionPullRequests,
@@ -35,6 +37,7 @@ import {
   setTeamReportCutoff,
   type TeamReportRow,
 } from '@standcast/db';
+import type { PullRequestText } from '@standcast/github';
 import type { WorkerDeps } from '../../deps';
 import { logError } from '../../log-error';
 import { resolveTeamMembership } from '../../teams';
@@ -42,24 +45,40 @@ import { isChannelLinked } from '../chat/chat';
 import { describeDeliveryError, spaceNotLinked } from '../delivery/delivery-error';
 import type { CardText } from '../linear/project-tracker';
 import { describeItem } from './describe-item';
-import { POST_REPORT_ITEM_JOB, type PostReportItemJob } from './post-report-item';
 import {
   cardIdentifiers,
+  groupKey,
   type ItemPullRequest,
   type ItemSource,
   isInternal,
-  rawItem,
+  promotionHeads,
   revertTarget,
 } from './report-items';
 
 export const SEND_PRODUCTION_REPORT_JOB = 'send-production-report';
-export const REPLY_SPACING_MS = 1500;
 export const DESCRIBE_CONCURRENCY = 4;
 export const REPORT_LOOKBACK_DAYS = 90;
 export const WINDOW_SETTLE_MS = 60_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KIND_ORDER = { new: 0, fixed: 1, removed: 2 };
+
+export class ReportModelUnavailable extends Error {
+  constructor() {
+    super('report_llm_unavailable');
+    this.name = 'ReportModelUnavailable';
+  }
+}
+
+export class ReportItemFailed extends Error {
+  constructor(
+    public code: TextModelErrorCode,
+    public pullRequest: string,
+  ) {
+    super(`report_llm_failed: ${code} ${pullRequest}`);
+    this.name = 'ReportItemFailed';
+  }
+}
 
 export type SendProductionReportJob = { installationId: number; teamName: string; date: string };
 
@@ -93,6 +112,10 @@ export async function enqueueProductionReportsIfDue(
     const row = await getDelivery(deps.db, reportKey(job));
     if (row?.status === 'sent') continue;
     if (row?.status === 'failed' && row.attempts >= MAX_DELIVERY_ATTEMPTS) continue;
+    if (row?.status === 'failed' && row.error?.startsWith('report_llm_unavailable')) {
+      const llm = await getLlmSettings(deps.db, installation.id);
+      if (!llm || llm.rejectedAt) continue;
+    }
     await deps.queue.enqueue(SEND_PRODUCTION_REPORT_JOB, job, {
       singletonKey: `production-report:${installation.id}:${team.name}:${date}`,
     });
@@ -152,6 +175,7 @@ async function windowPullRequests(
   const found: WindowPullRequests = { team: [], outsideReverts: [] };
   if (rows.length === 0) return found;
   const octokit = await deps.github.installationOctokit(installation.id);
+  const fetched: { row: ProductionPullRequestRow; text: PullRequestText }[] = [];
   for (const row of rows) {
     const text = await deps.githubProduction.getPullRequestText(
       octokit,
@@ -159,7 +183,14 @@ async function windowPullRequests(
       row.repository,
       row.number,
     );
-    if (!text || isInternal(text.title, row.authorLogin)) continue;
+    if (text) fetched.push({ row, text });
+  }
+  const bases = promotionHeads(
+    fetched.map(({ row, text }) => ({ repository: row.repository, baseRef: text.baseRef })),
+  );
+  for (const { row, text } of fetched) {
+    if (isInternal(text.title, row.authorLogin)) continue;
+    if (!text.fromFork && bases.has(`${row.repository}\0${text.headRef}`)) continue;
     const pull = { ...text, repository: row.repository, reachedAt: row.reachedAt };
     (isMember(row) ? found.team : found.outsideReverts).push(pull);
   }
@@ -230,7 +261,7 @@ async function groupByCard(
       card = cards.get(key) ?? null;
       if (card) break;
     }
-    const key = card?.identifier ?? pr.url;
+    const key = groupKey(pr, card);
     const group = groups.get(key);
     if (group) group.pullRequests.push(pr);
     else groups.set(key, { pullRequests: [pr], card });
@@ -238,31 +269,46 @@ async function groupByCard(
   return [...groups.values()];
 }
 
+type Tally = {
+  written: number;
+  skipped: { code: TextModelErrorCode; pullRequest: string; url: string }[];
+};
+
+const SKIPPED_CODES: TextModelErrorCode[] = ['bad_response', 'rejected_input'];
+
 async function describeAll(
   deps: WorkerDeps,
-  installationId: number,
+  ctx: Context,
   sources: ItemSource[],
-  lang: Language,
+  tally: Tally,
 ): Promise<ReportItem[]> {
   if (sources.length === 0) return [];
-  let model = await deps.textModelFor(installationId);
+  const model = await deps.textModelFor(ctx.installation.id);
+  if (!model) throw new ReportModelUnavailable();
   const items: (ReportItem | null)[] = [];
   const pending = [...sources.entries()];
   const lane = async () => {
     for (let next = pending.shift(); next; next = pending.shift()) {
       const [index, source] = next;
-      const described = await describeItem(
-        source.pullRequests[0].title ? model : null,
-        source,
-        lang,
-      );
-      if (described === 'internal') {
-        items[index] = null;
-      } else if ('error' in described) {
-        model = null;
-        items[index] = rawItem(source);
-      } else {
-        items[index] = described;
+      const { url } = source.pullRequests[0];
+      const pullRequest = githubRefLabel(url) ?? url;
+      try {
+        const described = await describeItem(model, source, ctx.team.language);
+        items[index] = described === 'internal' ? null : described;
+        tally.written++;
+      } catch (error) {
+        if (error instanceof TextModelError && SKIPPED_CODES.includes(error.code)) {
+          items[index] = null;
+          tally.skipped.push({ code: error.code, pullRequest, url });
+          const [first] = tally.skipped;
+          if (!first || tally.written > 0 || tally.skipped.length < DESCRIBE_CONCURRENCY) continue;
+          pending.length = 0;
+          throw new ReportItemFailed(first.code, first.pullRequest);
+        }
+        pending.length = 0;
+        if (!(error instanceof TextModelError)) throw error;
+        if (error.code === 'rejected_key') throw new ReportModelUnavailable();
+        throw new ReportItemFailed(error.code, pullRequest);
       }
     }
   };
@@ -272,24 +318,39 @@ async function describeAll(
 
 async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionReportRow> {
   const members = await teamMembers(deps, ctx);
+  const tally: Tally = { written: 0, skipped: [] };
   const items: ReportItem[] = [];
   for (const branch of reportBranches(ctx.report)) {
     const pulls = await windowPullRequests(deps, ctx, members, branch);
     const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
     const sources = await groupByCard(deps, ctx, kept);
-    const described = await describeAll(deps, ctx.installation.id, sources, ctx.team.language);
+    const described = await describeAll(deps, ctx, sources, tally);
     const sorted = [...described, ...removed].sort(
       (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
     );
     items.push(...sorted.map((item) => ({ ...item, environment: branch.environment })));
   }
-  return saveProductionReport(deps.db, ctx.installation.id, {
-    teamName: ctx.team.name,
-    date: ctx.date,
-    windowStart: ctx.report.cutoffAt,
-    windowEnd: ctx.windowEnd,
-    items,
-  });
+  const [first] = tally.skipped;
+  if (first && tally.written === 0) throw new ReportItemFailed(first.code, first.pullRequest);
+  const saved = await saveProductionReport(
+    deps.db,
+    ctx.installation.id,
+    {
+      teamName: ctx.team.name,
+      date: ctx.date,
+      windowStart: ctx.report.cutoffAt,
+      windowEnd: ctx.windowEnd,
+      items,
+    },
+    tally.skipped.map(({ code, pullRequest, url }) => ({
+      subject: url,
+      error: `report_item_skipped: ${code} ${pullRequest}`,
+    })),
+  );
+  for (const { code, pullRequest } of tally.skipped) {
+    logError('production report item skipped', { code }, { team: ctx.team.name, pullRequest });
+  }
+  return saved;
 }
 
 async function postOnce(
@@ -359,30 +420,27 @@ export async function sendProductionReport(
       items: stored.items,
       environments,
     });
-    const threads: { ref: MessageRef; items: number[] }[] = [];
-    for (const [index, chunk] of chunks.entries()) {
+    let last: MessageRef | null = null;
+    for (const [index, message] of chunks.entries()) {
       const ref = await postOnce(
         deps,
         { ...key, kind: 'production_report_post', subject: String(index) },
         provider,
-        () => chat.postToChannel(report.channel, chunk.message),
+        () => chat.postToChannel(report.channel, message),
       );
-      if (ref) threads.push({ ref, items: chunk.items });
+      if (ref) last = ref;
     }
     await setTeamReportCutoff(deps.db, job.installationId, job.teamName, stored.windowEnd);
-    const start = deps.now().getTime();
-    const replies: PostReportItemJob[] = threads.flatMap(({ ref, items }) =>
-      items.map((index) => ({ ...job, index, thread: ref })),
-    );
-    for (const [position, reply] of replies.entries()) {
-      await deps.queue.enqueue(POST_REPORT_ITEM_JOB, reply, {
-        singletonKey: `report-item:${job.installationId}:${job.teamName}:${job.date}:${reply.index}`,
-        startAfter: new Date(start + position * REPLY_SPACING_MS),
-      });
-    }
-    await completeDelivery(deps.db, key, claim.token, threads.at(-1)?.ref ?? null);
+    await completeDelivery(deps.db, key, claim.token, last);
   } catch (error) {
-    await failDelivery(deps.db, key, claim.token, describeDeliveryError(error, provider));
+    if (error instanceof ReportModelUnavailable) {
+      logError('production report skipped: no model', error, { team: team.name });
+      await failDelivery(deps.db, key, claim.token, 'report_llm_unavailable');
+      return;
+    }
+    const reason =
+      error instanceof ReportItemFailed ? error.message : describeDeliveryError(error, provider);
+    await failDelivery(deps.db, key, claim.token, reason);
     throw error;
   }
 }

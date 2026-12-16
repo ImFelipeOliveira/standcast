@@ -13,9 +13,10 @@ Alice roda `/daily` no Claude Code. A skill pede um rascunho ao Standcast. O Sta
 
 - pull requests que ela abriu;
 - pull requests que ela mergeou;
-- pull requests que ela revisou (não os dela);
+- pull requests que ela revisou (não os dela), quando ela enviou a revisão nesse período;
 - commits de autoria dela, agrupados por repositório;
-- os cards dela no Linear, quando a organização conectou o Linear: `card_started` quando um card foi para em andamento e `card_done` quando foi concluído.
+- pull requests dela que chegaram na branch de staging ou de produção do [relatório de produção](/pt-BR/admin/production-report) do time, quando o relatório está ligado: `pr_deployed`, com a `branch` e o `environment`;
+- os cards dela no Linear, quando a organização conectou o Linear: `card_started` quando um card foi para em andamento, `card_done` quando foi concluído e `card_moved` quando mudou de status de outro jeito, como de em andamento para em revisão, com o novo `state` e o `previousState`.
 
 A janela começa no envio da última daily, se ela foi no dia útil anterior ou depois. Senão, começa à meia-noite do dia útil anterior. Na segunda, o dia útil anterior é sexta, então o fim de semana entra. Os cards usam a mesma janela. O rascunho tem até 50 itens no total, do mais recente para o mais antigo. Se o Linear falhar, o rascunho ainda vem com a atividade do GitHub.
 
