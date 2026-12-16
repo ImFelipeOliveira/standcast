@@ -8,24 +8,29 @@ const TOKEN_PATTERNS = [
   /(?<![A-Za-z0-9])sc_[A-Za-z0-9]{16,}/g,
   /AKIA[0-9A-Z]{16}/g,
   /glpat-[A-Za-z0-9_-]{20,}/g,
+  /(?<![A-Za-z0-9])[rs]k_(?:live|test)_[A-Za-z0-9]{16,}/g,
+  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
 ];
 
 const URL_CREDENTIALS =
   /\b([A-Za-z][A-Za-z0-9+.-]{0,31}:\/\/)[^\s/@?#"'<>:]{0,256}:[^\s/?#"'<>]{0,512}@/g;
 
-const STRONG_LABELS =
-  'password|passwd|pwd|secret|token|api_key|api-key|apikey|client_secret|access_key';
+const PASSWORD_LABELS = 'password|passwd|pwd';
+const STRONG_LABELS = `${PASSWORD_LABELS}|secret|token|api_key|api-key|apikey|client_secret|access_key`;
 const WEAK_LABELS = 'authorization|auth|bearer|key';
 const CREDENTIAL_LABEL = new RegExp(
   `(?<![A-Za-z0-9])((?:[A-Za-z0-9]+[_-]){0,8}(?:${STRONG_LABELS}|${WEAK_LABELS}))(?![A-Za-z0-9])((?:\\\\?["'])?[ \\t]*[:=][ \\t]*|[ \\t]+)(\\\\?["']|)`,
   'gi',
 );
 const STRONG_LABEL = new RegExp(`(?:^|[_-])(?:${STRONG_LABELS})$`, 'i');
+const PASSWORD_LABEL = new RegExp(`(?:^|[_-])(?:${PASSWORD_LABELS})$`, 'i');
 const AUTH_SCHEME = /^(?:Bearer|Basic)[ \t]+/i;
 const ASSIGNMENT = /[:=]/;
 const ESCAPED_VALUE_END = /[\s,}\]]/;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/;
 const MIN_LABELED_VALUE = 16;
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+const CONTROL_CHAR = /\p{Cc}/u;
 
 const LONG_RUN = /[A-Za-z0-9+/=_.~-]{32,}/g;
 const URL_PATTERN = /https?:\/\/[^\s"'<>()[\]{}]+/g;
@@ -153,7 +158,18 @@ function closingQuoteAt(
   return -1;
 }
 
-function redactLabeled(text: string): string {
+function isSchemeSecret(scheme: string, value: string): boolean {
+  if (/^bearer/i.test(scheme)) return isSecretSegment(value);
+  if (!/^basic/i.test(scheme)) return false;
+  try {
+    const decoded = UTF8.decode(Buffer.from(value, 'base64'));
+    return decoded.includes(':') && !CONTROL_CHAR.test(decoded);
+  } catch {
+    return false;
+  }
+}
+
+function redactLabeled(text: string, explicitOnly = false): string {
   CREDENTIAL_LABEL.lastIndex = 0;
   let output = '';
   let cursor = 0;
@@ -163,18 +179,23 @@ function redactLabeled(text: string): string {
     const quote = opener.at(-1);
     const escapedDelimiter = opener.startsWith('\\');
     const closeAt = quote ? closingQuoteAt(text, valueStart, quote, escapedDelimiter) : -1;
-    const scheme = quote ? '' : (text.slice(valueStart).match(AUTH_SCHEME)?.[0] ?? '');
+    const scheme = text.slice(valueStart).match(AUTH_SCHEME)?.[0] ?? '';
     const rawStart = valueStart + scheme.length;
     const raw =
       closeAt >= 0
-        ? text.slice(valueStart, closeAt)
+        ? text.slice(rawStart, closeAt)
         : quote
-          ? text.slice(valueStart)
+          ? text.slice(rawStart)
           : (text.slice(rawStart).match(/^(?:\\["']|[^\s"'])+/)?.[0] ?? '');
     const value = closeAt >= 0 ? raw : raw.replace(TRAILING_PUNCTUATION, '');
     const explicit = scheme.length > 0 || (ASSIGNMENT.test(gap) && STRONG_LABEL.test(label));
     const shaped = value.length >= 8 && (/\d/.test(value) || value.length >= MIN_LABELED_VALUE);
-    if (value.length === 0 || (!explicit && !shaped)) continue;
+    const assignedPassword =
+      PASSWORD_LABEL.test(label) && (quote !== undefined || gap.includes('='));
+    const kept = explicitOnly
+      ? explicit && (assignedPassword || isSchemeSecret(scheme, value) || /[^A-Za-z]/.test(value))
+      : explicit || shaped;
+    if (value.length === 0 || !kept) continue;
 
     output += text.slice(cursor, match.index) + prefix + scheme + MARK;
     if (closeAt >= 0) {
@@ -198,4 +219,8 @@ export function redact(text: string): string {
 
 export function redactPath(path: string): string {
   return redactSegments(redactTokens(path));
+}
+
+export function hasCredential(text: string): boolean {
+  return redactLabeled(redactTokens(text), true) !== text;
 }

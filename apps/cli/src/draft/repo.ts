@@ -17,16 +17,20 @@ export function githubRepoFromRemote(url: string): string | null {
   return null;
 }
 
-const runGit: GitRunner = async (args) => {
-  const child = Bun.spawn(['git', ...args], {
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'ignore',
-    timeout: GIT_TIMEOUT_MS,
-  });
-  const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-  return code === 0 ? output : null;
-};
+export function gitRunner(timeout: number): GitRunner {
+  return async (args) => {
+    const child = Bun.spawn(['git', ...args], {
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'ignore',
+      timeout,
+    });
+    const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    return code === 0 ? output : null;
+  };
+}
+
+const runGit = gitRunner(GIT_TIMEOUT_MS);
 
 const caches = new WeakMap<GitRunner, Map<string, Promise<string | null>>>();
 

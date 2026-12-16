@@ -1,5 +1,7 @@
 import { basename } from 'node:path';
 import { type ActivityItem, clampTitle, parseLinearIssueUrl, type Ref } from '@standcast/core';
+import type { LocalCommits } from './local-commits';
+import { redactPath } from './redact';
 import type { SessionSummary } from './sessions';
 
 export type WorkItem = {
@@ -7,18 +9,24 @@ export type WorkItem = {
   title: string;
   refs: Ref[];
   activity: ActivityItem[];
+  commits: LocalCommits[];
   sessions: SessionSummary[];
 };
 
 type RepoSession = SessionSummary & { repo: string | null };
 
-type BuildInput = { activity: ActivityItem[]; sessions: RepoSession[] };
+type BuildInput = { activity: ActivityItem[]; sessions: RepoSession[]; commits?: LocalCommits[] };
 
-type Group = { activity: ActivityItem[]; sessions: SessionSummary[]; nodes: Set<string> };
+type Group = {
+  activity: ActivityItem[];
+  commits: LocalCommits[];
+  sessions: SessionSummary[];
+  nodes: Set<string>;
+};
 
 const CARD_ID = /\b([a-z][a-z0-9]{1,9}-\d{1,6})\b/gi;
-const PR_KINDS = new Set<ActivityItem['kind']>(['pr_opened', 'pr_merged', 'review']);
-const CARD_KINDS = new Set<ActivityItem['kind']>(['card_started', 'card_done']);
+const PR_KINDS = new Set<ActivityItem['kind']>(['pr_opened', 'pr_merged', 'pr_deployed', 'review']);
+const CARD_KINDS = new Set<ActivityItem['kind']>(['card_started', 'card_moved', 'card_done']);
 
 function time(value: Date | string): number {
   const ms = new Date(value).getTime();
@@ -75,17 +83,28 @@ function refsOf(activity: ActivityItem[]): Ref[] {
     refs.push({ kind, url: item.url, title: clampTitle(item.title) });
   };
   for (const item of activity) if (CARD_KINDS.has(item.kind)) push('card', item);
-  for (const item of activity) if (PR_KINDS.has(item.kind)) push('pull_request', item);
+  const pulls = activity.filter((item) => PR_KINDS.has(item.kind));
+  for (const item of pulls) if (item.kind !== 'pr_deployed') push('pull_request', item);
+  for (const item of pulls) push('pull_request', item);
   return refs;
+}
+
+function branchKey(repo: string, branch: string): string {
+  return `${repo.toLowerCase()}\n${branch}`;
 }
 
 function describe(group: Group): { key: string; title: string } {
   const card = group.activity.find((item) => CARD_KINDS.has(item.kind));
   if (card) return { key: cardKey(card), title: card.title };
-  const pr = group.activity.find((item) => PR_KINDS.has(item.kind));
+  const pr =
+    group.activity.find((item) => PR_KINDS.has(item.kind) && item.kind !== 'pr_deployed') ??
+    group.activity.find((item) => PR_KINDS.has(item.kind));
   if (pr) return { key: `pr:${pr.url}`, title: pr.title };
+  const local = group.commits[0];
+  if (local) return { key: `branch:${local.repo}#${local.branch}`, title: local.branch };
   const project = [...group.nodes].find((node) => node.startsWith('project:')) ?? 'project:';
-  return { key: project, title: project.slice('project:'.length) };
+  const name = redactPath(project.slice('project:'.length));
+  return { key: `project:${name}`, title: name };
 }
 
 export function buildWorkItems(input: BuildInput): WorkItem[] {
@@ -105,18 +124,32 @@ export function buildWorkItems(input: BuildInput): WorkItem[] {
     if (CARD_KINDS.has(item.kind)) return cardKey(item);
     if (PR_KINDS.has(item.kind)) return `pr:${item.url}`;
     const repo = item.repo.toLowerCase();
-    const pr = ownPrs.find((candidate) => candidate.repo.toLowerCase() === repo);
-    return pr ? `pr:${pr.url}` : `project:${repo}`;
+    const prs = new Set(
+      ownPrs.filter((candidate) => candidate.repo.toLowerCase() === repo).map((pr) => pr.url),
+    );
+    const [only] = prs;
+    return prs.size === 1 && only ? `pr:${only}` : `project:${repo}`;
   });
 
   const byBranch = new Map<string, string>();
   for (const pr of ownPrs) {
     if (!pr.branch) continue;
-    const branchKey = `${pr.repo.toLowerCase()}\n${pr.branch}`;
-    const first = byBranch.get(branchKey);
+    const key = branchKey(pr.repo, pr.branch);
+    const first = byBranch.get(key);
     if (first) links.join(first, `pr:${pr.url}`);
-    else byBranch.set(branchKey, `pr:${pr.url}`);
+    else byBranch.set(key, `pr:${pr.url}`);
   }
+
+  const commits = input.commits ?? [];
+  const commitNodes = commits.map((local) => {
+    const node = `branch:${branchKey(local.repo, local.branch)}`;
+    links.add(node);
+    const pr = byBranch.get(branchKey(local.repo, local.branch));
+    if (pr) links.join(pr, node);
+    for (const id of cardIds(local.branch, known)) links.join(node, `card:${id}`);
+    return node;
+  });
+  const localBranches = new Set(commits.map((local) => branchKey(local.repo, local.branch)));
 
   input.activity.forEach((item, index) => {
     const node = activityNodes[index] as string;
@@ -139,6 +172,13 @@ export function buildWorkItems(input: BuildInput): WorkItem[] {
       )
       .map((pr) => `pr:${pr.url}`);
     for (const id of cardIds(session.branch, known)) matched.push(`card:${id}`);
+    if (
+      repo !== null &&
+      session.branch !== null &&
+      localBranches.has(branchKey(repo, session.branch))
+    ) {
+      matched.push(`branch:${branchKey(repo, session.branch)}`);
+    }
     const [first, ...rest] = matched;
     if (!first) {
       const node = `project:${projectName(session)}`;
@@ -154,7 +194,7 @@ export function buildWorkItems(input: BuildInput): WorkItem[] {
     const root = links.find(node);
     let group = groups.get(root);
     if (!group) {
-      group = { activity: [], sessions: [], nodes: new Set() };
+      group = { activity: [], commits: [], sessions: [], nodes: new Set() };
       groups.set(root, group);
     }
     group.nodes.add(node);
@@ -163,9 +203,19 @@ export function buildWorkItems(input: BuildInput): WorkItem[] {
   input.activity.forEach((item, index) => {
     groupOf(activityNodes[index] as string).activity.push(item);
   });
+  commits.forEach((local, index) => {
+    groupOf(commitNodes[index] as string).commits.push({
+      ...local,
+      branch: redactPath(local.branch),
+    });
+  });
   input.sessions.forEach((session, index) => {
     const { repo: _repo, ...summary } = session;
-    groupOf(sessionNodes[index] as string).sessions.push(summary);
+    groupOf(sessionNodes[index] as string).sessions.push({
+      ...summary,
+      cwd: redactPath(summary.cwd),
+      branch: summary.branch === null ? null : redactPath(summary.branch),
+    });
   });
 
   const items = [...groups.values()].map((group) => {
@@ -174,10 +224,14 @@ export function buildWorkItems(input: BuildInput): WorkItem[] {
     const latest = Math.max(
       0,
       ...activity.map((item) => time(item.at)),
+      ...group.commits.map((local) => time(local.at)),
       ...sessions.map((session) => time(session.endedAt)),
     );
     const { key, title } = describe({ ...group, activity });
-    return { latest, item: { key, title, refs: refsOf(activity), activity, sessions } };
+    return {
+      latest,
+      item: { key, title, refs: refsOf(activity), activity, commits: group.commits, sessions },
+    };
   });
 
   return items

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { ActivityItem } from '@standcast/core';
+import type { LocalCommits } from '../../src/draft/local-commits';
 import type { SessionSummary } from '../../src/draft/sessions';
 import { buildWorkItems } from '../../src/draft/work-items';
 
@@ -14,6 +15,9 @@ function session(fields: Partial<Session> & { id: string }): Session {
     endedAt: '2026-10-31T09:00:00.000Z',
     prompts: ['do the thing'],
     files: [],
+    actions: [],
+    lastReply: null,
+    recap: false,
     repo: 'acme/app',
     ...fields,
   };
@@ -255,8 +259,113 @@ describe('buildWorkItems', () => {
           },
         ],
         activity: [review],
+        commits: [],
         sessions: [],
       },
+    ]);
+  });
+  test('a deploy joins its pull request and keeps the pull request title', () => {
+    const items = buildWorkItems({
+      activity: [
+        pr({
+          url: 'https://github.com/acme/app/pull/7',
+          kind: 'pr_deployed',
+          title: 'app#7',
+          at: new Date('2026-10-31T18:00:00.000Z'),
+          branch: 'main',
+          environment: 'production',
+        }),
+        pr({ url: 'https://github.com/acme/app/pull/7', kind: 'pr_merged', title: 'Login' }),
+      ],
+      sessions: [],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.title).toBe('Login');
+    expect(items[0]?.refs).toEqual([
+      { kind: 'pull_request', url: 'https://github.com/acme/app/pull/7', title: 'Login' },
+    ]);
+    expect(items[0]?.activity.map((a) => a.kind)).toEqual(['pr_deployed', 'pr_merged']);
+  });
+
+  test('a moved card joins the pull request that names it', () => {
+    const items = buildWorkItems({
+      activity: [
+        card('ENG-4', { kind: 'card_moved', state: 'In Review', previousState: 'In Progress' }),
+        pr({ url: 'https://github.com/acme/app/pull/8', branch: 'eng-4-login' }),
+      ],
+      sessions: [],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.key).toBe('card:ENG-4');
+  });
+  function local(fields: Partial<LocalCommits> & { branch: string }): LocalCommits {
+    return {
+      repo: 'acme/app',
+      count: 2,
+      unpushed: 0,
+      subjects: ['Some commit'],
+      at: '2026-10-31T11:00:00.000Z',
+      ...fields,
+    };
+  }
+
+  test('local commits join the pull request and the sessions of their branch', () => {
+    const commits = [local({ branch: 'feat/login', unpushed: 1 })];
+    const items = buildWorkItems({
+      activity: [pr({ url: 'https://github.com/acme/app/pull/20', branch: 'feat/login' })],
+      sessions: [session({ id: 's1', branch: 'feat/login' })],
+      commits,
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.key).toBe('pr:https://github.com/acme/app/pull/20');
+    expect(items[0]?.commits).toEqual(commits);
+    expect(items[0]?.sessions.map((s) => s.id)).toEqual(['s1']);
+  });
+
+  test('a branch without a pull request groups its commits and sessions', () => {
+    const items = buildWorkItems({
+      activity: [],
+      sessions: [session({ id: 's1', branch: 'fix/cache' }), session({ id: 's2' })],
+      commits: [local({ branch: 'fix/cache', unpushed: 2 })],
+    });
+    const branch = items.find((i) => i.key === 'branch:acme/app#fix/cache');
+    expect(branch?.title).toBe('fix/cache');
+    expect(branch?.sessions.map((s) => s.id)).toEqual(['s1']);
+    expect(branch?.commits.map((c) => c.unpushed)).toEqual([2]);
+    expect(items.find((i) => i.key === 'project:acme/app')?.sessions.map((s) => s.id)).toEqual([
+      's2',
+    ]);
+  });
+
+  test('local commits join the card their branch names', () => {
+    const items = buildWorkItems({
+      activity: [card('ENG-30')],
+      sessions: [],
+      commits: [local({ branch: 'eng-30-export' })],
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.key).toBe('card:ENG-30');
+  });
+
+  test('repository commits join a pull request only when it is the only one in that repository', () => {
+    const commitsItem = pr({ url: 'https://github.com/acme/app/commit/abc', kind: 'commits' });
+    const one = buildWorkItems({
+      activity: [commitsItem, pr({ url: 'https://github.com/acme/app/pull/21' })],
+      sessions: [],
+    });
+    expect(one.map((i) => i.key)).toEqual(['pr:https://github.com/acme/app/pull/21']);
+    const two = buildWorkItems({
+      activity: [
+        commitsItem,
+        pr({ url: 'https://github.com/acme/app/pull/21' }),
+        pr({ url: 'https://github.com/acme/app/pull/22', kind: 'pr_merged' }),
+      ],
+      sessions: [],
+    });
+    expect(two.map((i) => i.key).sort()).toEqual([
+      'pr:https://github.com/acme/app/pull/21',
+      'pr:https://github.com/acme/app/pull/22',
+      'project:acme/app',
     ]);
   });
 });
