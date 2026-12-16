@@ -1061,6 +1061,7 @@ describe('mcp server', () => {
     ];
     try {
       for (const answer of answers) {
+        setSystemTime(new Date());
         const { client, api } = await loggedIn(ORGS, () => {
           setSystemTime(new Date(Date.now() + FASTEST_FORM_ANSWER_MS));
           return answer;
@@ -1086,38 +1087,44 @@ describe('mcp server', () => {
       { action: 'cancel' },
       { action: 'accept', content: { confirm: false } },
     ];
-    for (const answer of answers) {
-      let asked = 0;
-      const { client, api } = await loggedIn(ORGS, () => {
-        asked++;
-        return answer;
-      });
-      const unseen = await client.callTool({
-        name: 'standcast_submit_daily',
-        arguments: { ...DAILY, confirmed: true },
-      });
-      expect(unseen.isError).toBe(true);
-      expect(text(unseen)).toContain('confirmation_form_not_shown');
-      expect(text(unseen)).toContain('Nothing was sent');
-      expect(text(unseen)).toContain('if they saw the form and declined, do not send it');
-      expect(api.seen.filter((s) => s.method === 'POST')).toEqual([]);
-      const people = await client.callTool({ name: 'standcast_list_people', arguments: {} });
-      expect(people.structuredContent).toMatchObject({ pickInForm: false });
-      const unconfirmed = await client.callTool({
-        name: 'standcast_submit_daily',
-        arguments: DAILY,
-      });
-      expect(text(unconfirmed)).toContain('confirmation_required');
-      const sent = await client.callTool({
-        name: 'standcast_submit_daily',
-        arguments: { ...DAILY, confirmed: true },
-      });
-      expect(sent.isError).toBeFalsy();
-      expect(sent.structuredContent).toMatchObject({ confirmation: 'agent' });
-      expect(asked).toBe(1);
-      const posts = api.seen.filter((s) => s.method === 'POST');
-      expect(posts).toHaveLength(1);
-      expect(posts[0]?.confirmation).toBe('agent');
+    try {
+      for (const answer of answers) {
+        setSystemTime(new Date());
+        let asked = 0;
+        const { client, api } = await loggedIn(ORGS, () => {
+          asked++;
+          setSystemTime(new Date(Date.now() + FASTEST_FORM_ANSWER_MS - 1));
+          return answer;
+        });
+        const unseen = await client.callTool({
+          name: 'standcast_submit_daily',
+          arguments: { ...DAILY, confirmed: true },
+        });
+        expect(unseen.isError).toBe(true);
+        expect(text(unseen)).toContain('confirmation_form_not_shown');
+        expect(text(unseen)).toContain('Nothing was sent');
+        expect(text(unseen)).toContain('if they saw the form and declined, do not send it');
+        expect(api.seen.filter((s) => s.method === 'POST')).toEqual([]);
+        const people = await client.callTool({ name: 'standcast_list_people', arguments: {} });
+        expect(people.structuredContent).toMatchObject({ pickInForm: false });
+        const unconfirmed = await client.callTool({
+          name: 'standcast_submit_daily',
+          arguments: DAILY,
+        });
+        expect(text(unconfirmed)).toContain('confirmation_required');
+        const sent = await client.callTool({
+          name: 'standcast_submit_daily',
+          arguments: { ...DAILY, confirmed: true },
+        });
+        expect(sent.isError).toBeFalsy();
+        expect(sent.structuredContent).toMatchObject({ confirmation: 'agent' });
+        expect(asked).toBe(1);
+        const posts = api.seen.filter((s) => s.method === 'POST');
+        expect(posts).toHaveLength(1);
+        expect(posts[0]?.confirmation).toBe('agent');
+      }
+    } finally {
+      setSystemTime();
     }
   });
 
