@@ -29,7 +29,8 @@ const ASSIGNMENT = /[:=]/;
 const ESCAPED_VALUE_END = /[\s,}\]]/;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}]+$/;
 const MIN_LABELED_VALUE = 16;
-const PRINTABLE_ASCII = /^[\x20-\x7E]+$/;
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+const CONTROL_CHAR = /\p{Cc}/u;
 
 const LONG_RUN = /[A-Za-z0-9+/=_.~-]{32,}/g;
 const URL_PATTERN = /https?:\/\/[^\s"'<>()[\]{}]+/g;
@@ -160,8 +161,12 @@ function closingQuoteAt(
 function isSchemeSecret(scheme: string, value: string): boolean {
   if (/^bearer/i.test(scheme)) return isSecretSegment(value);
   if (!/^basic/i.test(scheme)) return false;
-  const decoded = Buffer.from(value, 'base64').toString('latin1');
-  return decoded.includes(':') && PRINTABLE_ASCII.test(decoded);
+  try {
+    const decoded = UTF8.decode(Buffer.from(value, 'base64'));
+    return decoded.includes(':') && !CONTROL_CHAR.test(decoded);
+  } catch {
+    return false;
+  }
 }
 
 function redactLabeled(text: string, explicitOnly = false): string {

@@ -36,6 +36,7 @@ describe('sensitiveKinds', () => {
   test('finds a credential of letters only after a Basic or Bearer scheme', () => {
     for (const text of [
       'Authorization: Basic dXNlcjpwYXNz',
+      'Authorization: Basic bWlhOsOnYWbDqWFh',
       'Sent auth Bearer AbCdEfGhIjKlMnOpQrStUv to the API',
     ]) {
       expect(sensitiveKinds(text)).toEqual(['credential']);
@@ -45,6 +46,7 @@ describe('sensitiveKinds', () => {
   test('finds a credential after a scheme inside a quoted value', () => {
     for (const text of [
       '{"Authorization":"Basic dXNlcjpwYXNz"}',
+      '{"Authorization":"Basic bWlhOsOnYWbDqWFh"}',
       '{"Authorization": "Bearer abc123def456ghi789"}',
     ]) {
       expect(sensitiveKinds(text)).toEqual(['credential']);
