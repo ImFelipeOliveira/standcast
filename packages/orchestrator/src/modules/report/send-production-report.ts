@@ -29,7 +29,6 @@ import {
   listProductionReportsSince,
   listTeamReports,
   MAX_DELIVERY_ATTEMPTS,
-  markDeliveryFailed,
   operationalConfig,
   type ProductionPullRequestRow,
   type ProductionReportRow,
@@ -333,26 +332,23 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
   }
   const [first] = tally.skipped;
   if (first && tally.written === 0) throw new ReportItemFailed(first.code, first.pullRequest);
-  const saved = await saveProductionReport(deps.db, ctx.installation.id, {
-    teamName: ctx.team.name,
-    date: ctx.date,
-    windowStart: ctx.report.cutoffAt,
-    windowEnd: ctx.windowEnd,
-    items,
-  });
-  for (const { code, pullRequest, url } of tally.skipped) {
+  const saved = await saveProductionReport(
+    deps.db,
+    ctx.installation.id,
+    {
+      teamName: ctx.team.name,
+      date: ctx.date,
+      windowStart: ctx.report.cutoffAt,
+      windowEnd: ctx.windowEnd,
+      items,
+    },
+    tally.skipped.map(({ code, pullRequest, url }) => ({
+      subject: url,
+      error: `report_item_skipped: ${code} ${pullRequest}`,
+    })),
+  );
+  for (const { code, pullRequest } of tally.skipped) {
     logError('production report item skipped', { code }, { team: ctx.team.name, pullRequest });
-    await markDeliveryFailed(
-      deps.db,
-      {
-        installationId: ctx.installation.id,
-        teamName: ctx.team.name,
-        date: ctx.date,
-        kind: 'production_report_item',
-        subject: url,
-      },
-      `report_item_skipped: ${code} ${pullRequest}`,
-    );
   }
   return saved;
 }

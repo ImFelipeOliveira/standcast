@@ -144,7 +144,11 @@ export async function markDeliverySent(db: Db, k: DeliveryKey): Promise<void> {
     });
 }
 
-export async function markDeliveryFailed(db: Db, k: DeliveryKey, error: string): Promise<void> {
+export async function markDeliveryFailed(
+  db: Pick<Db, 'insert'>,
+  k: DeliveryKey,
+  error: string,
+): Promise<void> {
   await db
     .insert(deliveries)
     .values({

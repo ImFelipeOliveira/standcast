@@ -1286,6 +1286,33 @@ teams:
     expect(posted[0]?.msg.fallbackText).toContain('export');
     expect((await getDelivery(db, itemKey(2)))?.updatedAt).toEqual(listed?.updatedAt);
   });
+
+  test('a left-out item that cannot be listed saves no report, so the retry rebuilds the report and lists the item', async () => {
+    const model = rewriter((user) => (user.includes('import') ? UNREADABLE : written(user)));
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    await db.execute(
+      "ALTER TABLE deliveries ADD CONSTRAINT item_rows_down CHECK (kind <> 'production_report_item')",
+    );
+    try {
+      await expect(sendProductionReport(deps, job)).rejects.toThrow();
+    } finally {
+      await db.execute('ALTER TABLE deliveries DROP CONSTRAINT item_rows_down');
+    }
+    expect(await getProductionReport(db, INST, 'Alpha', DATE)).toBeNull();
+    expect((await getDelivery(db, reportKey))?.status).toBe('failed');
+    expect(posted).toEqual([]);
+
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['export']);
+    expect(await getDelivery(db, itemKey(2))).toMatchObject({
+      status: 'failed',
+      error: 'report_item_skipped: bad_response api#2',
+    });
+    expect(posted).toHaveLength(1);
+  });
 });
 
 describe('posted text', () => {
