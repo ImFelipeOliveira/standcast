@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- In clients that say they support forms but never show them, such as the Claude desktop app, sending a daily no longer always fails with `not_confirmed`. When the confirmation form comes back unconfirmed faster than a person could answer, nothing is sent, and your agent confirms the daily with you in the chat for the rest of the session.
+
 ### 0.25.0 — 2026-12-16
 
 - Production report: each item is now one line written for sales (a short title and, when DeepSeek writes one, an em dash and one or two sentences; removed items show only the title), with no thread replies. A DeepSeek key is now required: without one, or with a rejected key, the report is not sent and **Settings → Reports** says why. An item whose DeepSeek reply is unreadable or refused after 3 attempts is left out and listed under failed deliveries in **Settings → General**, as long as other items could be written; other DeepSeek errors, such as timeouts, stop the report, which is tried again. A promotion pull request (for example `dev` into `main`) is left out when its head branch is the base of another pull request in the same window and repository and it does not come from a fork, and pull requests for the same card, ticket or title become one item. See [Production report](/admin/production-report).

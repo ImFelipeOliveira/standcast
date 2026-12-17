@@ -116,4 +116,5 @@ Claude:  Enviada para 2026-10-28. Ela é publicada no canal do backend.
 | Mais de uma organização | Pergunta qual e tenta de novo com ela. |
 | Uma sugestão já foi decidida | Avisa você e segue em frente. |
 | A daily é inválida | Mostra os problemas, corrige com você sem mudar o sentido e pede uma nova confirmação. |
+| O formulário de confirmação voltou mais rápido do que uma pessoa responderia, em geral porque o seu cliente não o mostrou | Nada foi enviado. Pergunta se você ainda quer enviar a daily e, quando houver impedimentos ou pedidos de apoio, quem deve resolver cada um. Só envia depois de uma nova confirmação explícita. |
 | Qualquer outro erro | Mostra a mensagem. Veja [Solução de problemas](/pt-BR/troubleshooting). |
