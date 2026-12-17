@@ -172,13 +172,42 @@ members:
     const s = await setup('cloud-t4', json({}));
     const tracker = await s.build();
     expect(await tracker.cardOwners(card('https://other.atlassian.net/browse/ENG-42'))).toBeNull();
+    expect(await tracker.cardOwners(card('https://other.atlassian.net/browse/OPS-12'))).toBeNull();
     expect(await tracker.cardOwners(card('https://linear.app/acme/issue/ENG-42/x'))).toBeNull();
     const refs = [
       { key: 'k', identifier: 'ENG-42', url: 'https://other.atlassian.net/browse/ENG-42' },
+      { key: 'o', identifier: 'OPS-12', url: 'https://other.atlassian.net/browse/OPS-12' },
     ];
     expect(await tracker.lookupCards('alice', refs, NOW)).toEqual(new Map());
     expect(await tracker.cardText('ENG-42', 'other.atlassian.net')).toBeNull();
     expect(s.jira.calls).toHaveLength(0);
+  });
+
+  test('a planned issue from another project of the site is looked up', async () => {
+    const changed = '2026-12-01T10:00:00.000Z';
+    const s = await setup(
+      'cloud-t11',
+      json({
+        issues: [
+          {
+            key: 'OPS-12',
+            fields: {
+              assignee: { accountId: ALICE },
+              statuscategorychangedate: changed,
+              comment: { total: 0, comments: [] },
+            },
+          },
+        ],
+      }),
+    );
+    const tracker = await s.build();
+    const url = 'https://acme.atlassian.net/browse/OPS-12';
+    const since = new Date('2026-11-30T00:00:00Z');
+    expect(
+      await tracker.lookupCards('alice', [{ key: 'k', identifier: 'OPS-12', url }], since),
+    ).toEqual(
+      new Map([['k', { ok: true, evidence: [{ kind: 'state_changed', url, at: changed }] }]]),
+    );
   });
 
   test('priorities are read once a day per site', async () => {

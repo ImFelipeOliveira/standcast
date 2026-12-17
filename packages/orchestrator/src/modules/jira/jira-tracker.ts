@@ -57,7 +57,7 @@ class JiraTracker implements ProjectTracker {
   }
 
   async cardOwners(ref: Ref): Promise<CardOwners | null> {
-    const key = this.ownKey(ref.url);
+    const key = this.siteKey(ref.url);
     if (!key) return null;
     try {
       const issue = await getIssueOwners(this.access.client, key);
@@ -145,7 +145,7 @@ class JiraTracker implements ProjectTracker {
   ): Promise<Map<string, PlanLookupResult>> {
     const accountId = await this.accountId(login);
     if (!accountId) return new Map();
-    const targets = refs.filter((ref) => this.ownKey(ref.url) !== null);
+    const targets = refs.filter((ref) => this.siteKey(ref.url) !== null);
     if (targets.length === 0) return new Map();
     return this.support.guard(() =>
       lookupPlannedIssues(this.access.client, {
@@ -165,11 +165,11 @@ class JiraTracker implements ProjectTracker {
     return key.toUpperCase().startsWith(`${this.projectKey.toUpperCase()}-`);
   }
 
-  private ownKey(url: string): string | null {
+  private siteKey(url: string): string | null {
     const card = parseCardUrl(url);
     if (card?.provider !== 'jira') return null;
     if (card.workspace.toLowerCase() !== this.access.host.toLowerCase()) return null;
-    return this.ownsKey(card.identifier) ? card.identifier : null;
+    return card.identifier;
   }
 
   private accountId(login: string): Promise<string | null> {

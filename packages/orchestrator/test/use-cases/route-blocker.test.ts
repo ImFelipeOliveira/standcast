@@ -30,7 +30,7 @@ import {
   routeBlocker,
   submitDaily,
 } from '../../src';
-import { daily, fakeChat, fakeDeps, INST, linkSpace, seedMember, seedOrg } from './fakes';
+import { daily, fakeChat, fakeDeps, fakeJira, INST, linkSpace, seedMember, seedOrg } from './fakes';
 
 useCleanDb();
 
@@ -138,6 +138,53 @@ async function linkCard(
       })),
     },
   });
+}
+
+const OPS_12 = 'https://acme.atlassian.net/browse/OPS-12';
+
+const jiraTeams = `  - name: Eng
+    timezone: America/Sao_Paulo
+    remind_at: "09:00"
+    digest_at: "10:00"
+    managers: [mgr]
+    members: [bob, carla]
+    chat: { provider: slack, channel: "#eng" }
+    tracker: { provider: jira, team: ENG }
+  - name: Ops
+    timezone: America/Sao_Paulo
+    remind_at: "09:00"
+    digest_at: "10:00"
+    managers: [mgr]
+    members: [erin]
+    chat: { provider: slack, channel: "#ops" }
+    tracker: { provider: jira, team: OPS }
+${identities}`;
+
+async function connectJira(fake: { deps: { jira: unknown } }) {
+  await saveConnection(
+    db,
+    INST,
+    'jira',
+    'cloud-1',
+    JSON.stringify({ accessToken: 'jira_at_1', refreshToken: null, expiresAt: null }),
+    KEY,
+    'Acme',
+    'acme.atlassian.net',
+  );
+  const erin = await upsertMember(db, { githubUserId: nextUserId++, login: 'erin', email: null });
+  await setIdentity(db, INST, erin.id, 'jira', 'acct-erin');
+  const jira = fakeJira((call) =>
+    call.url.pathname.endsWith('/issue/OPS-12')
+      ? {
+          body: JSON.stringify({
+            key: 'OPS-12',
+            fields: { assignee: { accountId: 'acct-erin' }, reporter: null, issuelinks: [] },
+          }),
+        }
+      : { status: 404 },
+  );
+  fake.deps.jira = jira.deps;
+  return jira;
 }
 
 const team = (cfg: StandcastConfig): ResolvedTeam => ({
@@ -425,6 +472,42 @@ describe('resolveRouteTarget', () => {
       logins: ['erin', 'a1', 'a2', 'a3', 'a4'],
     });
     expect(seen).toEqual([[INST, 'acme', fake.cfg, team(fake.cfg)]]);
+  });
+
+  test('a Jira blocker in another project of the site routes to the people of that issue', async () => {
+    const fake = await setup({}, jiraTeams);
+    await connectJira(fake);
+    const eng = fake.cfg.teams.find((t) => t.name === 'Eng');
+    if (!eng) throw new Error('expected the Eng team');
+    expect(
+      await resolveRouteTarget(fake.deps, {
+        installationId: INST,
+        owner: 'acme',
+        config: fake.cfg,
+        author: 'bob',
+        firstTeam: { ...eng, memberLogins: ['bob', 'carla'], managerLogins: ['mgr'] },
+        blocker: cardBlocker(OPS_12),
+      }),
+    ).toEqual({ reason: 'card_owner', logins: ['erin'] });
+  });
+
+  test("a Linear-first author's Jira link into a second Jira team's project routes through Jira", async () => {
+    const fake = await setup({}, jiraTeams);
+    await connectJira(fake);
+    expect(await target(fake, cardBlocker(OPS_12))).toEqual({
+      reason: 'card_owner',
+      logins: ['erin'],
+    });
+  });
+
+  test('a Jira blocker on another site routes to managers without reading Jira', async () => {
+    const fake = await setup({}, jiraTeams);
+    const jira = await connectJira(fake);
+    expect(await target(fake, cardBlocker('https://other.atlassian.net/browse/OPS-12'))).toEqual({
+      reason: 'manager',
+      logins: ['mgr'],
+    });
+    expect(jira.calls).toEqual([]);
   });
 
   test("a Jira blocker routes through Jira when the author's first team uses Linear", async () => {
