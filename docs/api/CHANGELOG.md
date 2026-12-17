@@ -4,6 +4,11 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.25.1 — 2026-12-17
+
+- No public API changes.
+
+
 ## 0.25.0 — 2026-12-16
 
 - CLI and MCP: in `standcast draft --sessions` and `standcast_get_draft`, each `work` item has `commits` (the person's local commits per repository and branch, with `count`, `unpushed` (`null` when unknown), `subjects` and `at`), and each session has `actions`, `lastReply` and `recap`. `standcast submit` exits with code `4`, and `standcast_submit_daily` fails with `invalid_input`, when an item's text or link title looks like it carries a token or password, an email address, a Brazilian phone number, a CPF or a CNPJ; the message names the field, such as `yesterday.0.text` or `yesterday.0.ref.title`.
