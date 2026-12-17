@@ -1,6 +1,6 @@
 import type { SetupStatus } from '@standcast/orchestrator';
 
-export type SetupStepId = 'github' | 'chat' | 'config' | 'linear' | 'team';
+export type SetupStepId = 'github' | 'chat' | 'config' | 'linear' | 'jira' | 'team';
 export type SetupStepState = 'done' | 'todo' | 'error';
 export type SetupStep = { id: SetupStepId; state: SetupStepState; counted: boolean };
 
@@ -10,6 +10,15 @@ export const usesLinear = (status: SetupStatus) =>
 export const linearState = (status: SetupStatus): SetupStepState => {
   if (!status.linear.connected) return 'todo';
   return status.linear.invalid ? 'error' : 'done';
+};
+
+export const usesJira = (status: SetupStatus) =>
+  status.teams.some((team) => team.tracker === 'jira');
+
+export const jiraState = (status: SetupStatus): SetupStepState => {
+  if (!status.jira.available) return 'error';
+  if (!status.jira.connected) return 'todo';
+  return status.jira.invalid ? 'error' : 'done';
 };
 
 const chatReady = (status: SetupStatus) => {
@@ -37,6 +46,9 @@ export function setupSteps(status: SetupStatus): SetupStep[] {
     { id: 'config', state: configState(status), counted: true },
     ...(usesLinear(status)
       ? [{ id: 'linear' as const, state: linearState(status), counted: true }]
+      : []),
+    ...(usesJira(status)
+      ? [{ id: 'jira' as const, state: jiraState(status), counted: status.jira.available }]
       : []),
     { id: 'team', state: 'todo', counted: false },
   ];

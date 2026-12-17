@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import type { AwayPeriod } from '@standcast/orchestrator';
+import type { AwayPeriod, MyLinks } from '@standcast/orchestrator';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -8,6 +8,7 @@ import { apiUrl } from '../../api/client';
 import {
   awayPeriodsQuery,
   createQueryClient,
+  myLinksQuery,
   orgContextQuery,
   sessionQuery,
 } from '../../api/queries';
@@ -33,7 +34,12 @@ const contexts: Record<number, OrgContext> = {
   12: { admin: true, managerOf: [], memberOf: [] },
 };
 
-async function renderAt(path: string, body: Session = session, away?: AwayPeriod[]) {
+async function renderAt(
+  path: string,
+  body: Session = session,
+  away?: AwayPeriod[],
+  links?: MyLinks,
+) {
   globalThis.fetch = mock(async (input: RequestInfo | URL) =>
     String(input).endsWith('/v1/app/session')
       ? Response.json(body)
@@ -44,6 +50,7 @@ async function renderAt(path: string, body: Session = session, away?: AwayPeriod
     queryClient.setQueryData(orgContextQuery(Number(id)).queryKey, context);
   }
   if (away) queryClient.setQueryData(awayPeriodsQuery(11).queryKey, away);
+  if (links) queryClient.setQueryData(myLinksQuery('acme').queryKey, links);
   const router = createAppRouter(queryClient, {
     history: createMemoryHistory({ initialEntries: [path] }),
     isServer: false,
@@ -58,6 +65,14 @@ async function renderAt(path: string, body: Session = session, away?: AwayPeriod
   );
   return { html, router, queryClient };
 }
+
+const jiraLinks = (status: 'linked' | 'missing'): MyLinks => ({
+  login: 'ana',
+  teams: ['backend'],
+  email: 'ana@acme.dev',
+  chat: [],
+  tracker: [{ provider: 'jira', status, source: status === 'linked' ? 'self' : null }],
+});
 
 function radios(html: string): string[] {
   return html.match(/<input[^>]*type="radio"[^>]*>/g) ?? [];
@@ -136,6 +151,34 @@ describe('account page', () => {
   test('away section is empty without periods', async () => {
     const { html } = await renderAt('/orgs/11/account', session, []);
     expect(html).toContain('Nenhum período de férias.');
+  });
+
+  test('a person on a Jira team can link their Jira account', async () => {
+    const missing = await renderAt('/orgs/11/account', session, undefined, jiraLinks('missing'));
+    expect(missing.html).toContain('Sua conta do Jira não está vinculada.');
+    expect(missing.html).toContain(`href="${apiUrl}/connect/jira/me?org=acme"`);
+    expect(missing.html).toContain('Vincular minha conta do Jira');
+    const linked = await renderAt('/orgs/11/account', session, undefined, jiraLinks('linked'));
+    expect(linked.html).toContain('Sua conta do Jira está vinculada.');
+    expect(linked.html).toContain('Vincular outra conta');
+    const none = await renderAt('/orgs/11/account', session, undefined, {
+      ...jiraLinks('missing'),
+      tracker: [],
+    });
+    expect(none.html).not.toContain('Jira');
+  });
+
+  test('coming back from Atlassian shows that Jira is linked', async () => {
+    const back = await renderAt(
+      '/orgs/11/account?linked=jira',
+      session,
+      undefined,
+      jiraLinks('linked'),
+    );
+    expect(back.html).toContain('role="status"');
+    expect(back.html).toContain('Sua conta do Jira foi vinculada.');
+    const plain = await renderAt('/orgs/11/account', session, undefined, jiraLinks('linked'));
+    expect(plain.html).not.toContain('Sua conta do Jira foi vinculada.');
   });
 
   test('/account opens the first org account page', async () => {

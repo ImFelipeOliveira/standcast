@@ -3,6 +3,7 @@ import type { SetupStatus } from '@standcast/orchestrator';
 import { nextStep, type SetupStep, setupProgress, setupSteps } from './setup-steps';
 
 type Team = SetupStatus['teams'][number];
+type Jira = SetupStatus['jira'];
 
 const team = (over: Partial<Team>): Team => ({
   name: 'backend',
@@ -21,6 +22,7 @@ const status = (over: Partial<SetupStatus> = {}) =>
     config: { status: 'unconfigured', reason: 'no_repo' },
     teams: [],
     linear: { connected: false },
+    jira: { available: false },
     ...over,
   }) as SetupStatus;
 
@@ -87,6 +89,52 @@ describe('setupSteps', () => {
     expect(state(status({ teams, linear: bad }), 'linear')).toBe('error');
     const ok = { ...bad, invalid: false };
     expect(state(status({ teams, linear: ok }), 'linear')).toBe('done');
+  });
+});
+
+describe('jira step', () => {
+  const connected: Jira = {
+    available: true,
+    connected: true,
+    site: 'acme',
+    host: 'acme.atlassian.net',
+    invalid: false,
+    invalidSince: null,
+    choices: [],
+  };
+
+  test('a Jira team adds a Jira step', () => {
+    expect(state(status(), 'jira')).toBeUndefined();
+    const teams = [team({ tracker: 'jira' })];
+    const ids = (s: SetupStatus) => setupSteps(s).map((step) => step.id);
+    const off: Jira = { available: true, connected: false, choices: [] };
+    expect(ids(status({ teams, jira: off }))).toEqual(['github', 'chat', 'config', 'jira', 'team']);
+    const both = [team({ tracker: 'linear' }), team({ name: 'ops', tracker: 'jira' })];
+    expect(ids(status({ teams: both, jira: off }))).toEqual([
+      'github',
+      'chat',
+      'config',
+      'linear',
+      'jira',
+      'team',
+    ]);
+    expect(state(status({ teams, jira: off }), 'jira')).toBe('todo');
+    expect(state(status({ teams, jira: connected }), 'jira')).toBe('done');
+    expect(state(status({ teams, jira: { ...connected, invalid: true } }), 'jira')).toBe('error');
+  });
+
+  test('an unavailable Jira step does not count toward progress', () => {
+    const s = status({
+      teams: [team({ tracker: 'jira' })],
+      slack: { connected: true, workspace: 'a' },
+    });
+    expect(setupSteps(s).find((step) => step.id === 'jira')).toEqual({
+      id: 'jira',
+      state: 'error',
+      counted: false,
+    });
+    expect(setupProgress(s)).toEqual({ done: 2, total: 3 });
+    expect(nextStep(setupSteps(s))).toBe('config');
   });
 });
 

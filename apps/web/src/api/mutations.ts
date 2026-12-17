@@ -85,6 +85,16 @@ export function useUnlinkGoogleChatSpace(installationId: number) {
   );
 }
 
+export function useChooseJiraSite(installationId: number) {
+  return useSetupMutation(installationId, (cloudId: string) =>
+    apiPost<void>(`${orgPath(installationId)}/jira/site`, { cloudId }),
+  );
+}
+
+export function useDisconnectJira(installationId: number) {
+  return useSetupMutation(installationId, () => apiDelete<void>(`${orgPath(installationId)}/jira`));
+}
+
 function useTodayMutation<TInput, TResult>(
   installationId: number,
   team: string,

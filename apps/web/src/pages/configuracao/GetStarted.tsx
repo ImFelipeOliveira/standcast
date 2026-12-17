@@ -8,7 +8,14 @@ import { DOCS_URL } from '../../lib/links';
 import { copyText } from '../history/export';
 import { ConfigAction } from './ConfigFile';
 import { connectUrl } from './Connections';
-import { linearState, nextStep, type SetupStep, type SetupStepId, setupSteps } from './setup-steps';
+import {
+  jiraState,
+  linearState,
+  nextStep,
+  type SetupStep,
+  type SetupStepId,
+  setupSteps,
+} from './setup-steps';
 
 const hiddenKey = (installationId: number) => `standcast.getStarted.hidden.${installationId}`;
 
@@ -152,6 +159,14 @@ function StepAction({ id, status }: { id: SetupStepId; status: SetupStatus }) {
       </LinkButton>
     ) : (
       <LinkButton href={href}>{t('setup.linear.reconnect')}</LinkButton>
+    );
+  }
+  if (id === 'jira') {
+    if (!status.admin) return adminLine;
+    return (
+      <LinkButton primary={jiraState(status) === 'todo'} href="#setup-jira">
+        {t('setup.jira.title')}
+      </LinkButton>
     );
   }
   return null;

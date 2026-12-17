@@ -405,8 +405,8 @@ const configuracaoRoute = createRoute({
   path: 'settings',
   validateSearch: (
     search: Record<string, unknown>,
-  ): { connected?: 'slack' | 'linear'; link_code?: string } => ({
-    ...(search.connected === 'slack' || search.connected === 'linear'
+  ): { connected?: 'slack' | 'linear' | 'jira'; link_code?: string } => ({
+    ...(search.connected === 'slack' || search.connected === 'linear' || search.connected === 'jira'
       ? { connected: search.connected }
       : {}),
     ...(typeof search.link_code === 'string' && search.link_code.length > 0

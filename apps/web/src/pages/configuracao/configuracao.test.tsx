@@ -5,7 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ApiError, apiUrl, forgetSession, type OrgContext } from '../../api/client';
 import {
   type CreatedApiKey,
+  useChooseJiraSite,
   useCreateApiKey,
+  useDisconnectJira,
   useLinkGoogleChatSpace,
   useUnlinkGoogleChatSpace,
 } from '../../api/mutations';
@@ -13,7 +15,7 @@ import { createQueryClient, orgContextQuery, setupStatusQuery } from '../../api/
 import { applyLang, translate } from '../../i18n';
 import { ApiKeys } from './ApiKeys';
 import { ConfiguracaoPage } from './ConfiguracaoPage';
-import { linkErrorMessage } from './labels';
+import { formatDate, linkErrorMessage } from './labels';
 
 const originalFetch = globalThis.fetch;
 
@@ -119,7 +121,7 @@ function seeded(status: SetupStatus, context: OrgContext): QueryClient {
 function renderPage(
   status: SetupStatus,
   context: OrgContext = memberContext,
-  connected?: 'slack' | 'linear',
+  connected?: 'slack' | 'linear' | 'jira',
   tab: 'general' | 'api' = 'general',
   linkCode?: string,
 ): string {
@@ -152,6 +154,49 @@ function GoogleChatHarness({
 }) {
   onReady(useLinkGoogleChatSpace(11).mutateAsync, useUnlinkGoogleChatSpace(11).mutateAsync);
   return null;
+}
+
+type ChooseSite = ReturnType<typeof useChooseJiraSite>['mutateAsync'];
+type Disconnect = ReturnType<typeof useDisconnectJira>['mutateAsync'];
+
+function JiraHarness({
+  onReady,
+}: {
+  onReady: (choose: ChooseSite, disconnect: Disconnect) => void;
+}) {
+  onReady(useChooseJiraSite(11).mutateAsync, useDisconnectJira(11).mutateAsync);
+  return null;
+}
+
+const jiraTeams: SetupStatus['teams'] = [
+  {
+    name: 'backend',
+    channel: '#daily-backend',
+    chat: 'slack',
+    remindAt: '09:00',
+    digestAt: '10:00',
+    tracker: 'jira',
+  },
+];
+
+const jiraSites = [
+  { cloudId: 'c-1', name: 'acme', host: 'acme.atlassian.net' },
+  { cloudId: 'c-2', name: 'acme-labs', host: 'acme-labs.atlassian.net' },
+];
+
+const jiraConnected: Extract<SetupStatus['jira'], { connected: true }> = {
+  available: true,
+  connected: true,
+  site: 'acme',
+  host: 'acme.atlassian.net',
+  invalid: false,
+  invalidSince: null,
+  choices: [],
+};
+
+function jiraCard(html: string): string {
+  const cards = html.split('<article').slice(1);
+  return cards.find((card) => card.includes('id="setup-jira"')) ?? '';
 }
 
 function googleChatCard(html: string): string {
@@ -882,5 +927,123 @@ describe('configuração', () => {
     expect(html).toContain(
       'A pessoa ainda não mandou mensagem para o app do Standcast no Google Chat.',
     );
+  });
+
+  test('the Jira card shows each state', () => {
+    const unavailable = jiraCard(
+      renderPage(
+        adminStatus({ teams: jiraTeams, trackerNotices: ['jira_unavailable'] }),
+        adminContext,
+      ),
+    );
+    expect(unavailable).toContain('O Jira não está disponível neste servidor.');
+    expect(unavailable).toContain('Indisponível');
+    expect(unavailable).not.toContain('/connect/jira');
+    expect(unavailable).toContain('Este time usa o Jira, mas o Jira não está disponível');
+
+    const off: SetupStatus['jira'] = { available: true, connected: false, choices: [] };
+    const notConnected = jiraCard(
+      renderPage(adminStatus({ teams: jiraTeams, jira: off }), adminContext),
+    );
+    expect(notConnected).toContain(`href="${apiUrl}/connect/jira?installation_id=11"`);
+    expect(notConnected).toContain('Conectar o Jira');
+    expect(notConnected).toContain('Browse users and groups');
+    expect(notConnected).toContain('conta de serviço');
+    const member = jiraCard(renderPage(baseStatus({ teams: jiraTeams, jira: off })));
+    expect(member).not.toContain('/connect/jira');
+    expect(member).toContain('Só um admin pode conectar, reconectar ou desconectar o Jira.');
+
+    const choosing = jiraCard(
+      renderPage(
+        adminStatus({ teams: jiraTeams, jira: { ...off, choices: jiraSites } }),
+        adminContext,
+      ),
+    );
+    expect(choosing).toContain('Usar acme (acme.atlassian.net)');
+    expect(choosing).toContain('Usar acme-labs (acme-labs.atlassian.net)');
+    expect(choosing).not.toContain('Conectar o Jira');
+    const reconnecting = jiraCard(
+      renderPage(
+        adminStatus({ teams: jiraTeams, jira: { ...jiraConnected, choices: jiraSites } }),
+        adminContext,
+      ),
+    );
+    expect(reconnecting).toContain('Usar acme-labs (acme-labs.atlassian.net)');
+
+    const connected = jiraCard(
+      renderPage(adminStatus({ teams: jiraTeams, jira: jiraConnected }), adminContext),
+    );
+    expect(connected).toContain('Conectado a acme (acme.atlassian.net).');
+    expect(connected).toContain('Reconectar o Jira');
+    expect(connected).toContain('Desconectar o Jira');
+    expect(connected).not.toContain('Usar acme');
+    const connectedMember = jiraCard(
+      renderPage(baseStatus({ teams: jiraTeams, jira: jiraConnected })),
+    );
+    expect(connectedMember).not.toContain('Desconectar o Jira');
+
+    const broken = jiraCard(
+      renderPage(
+        adminStatus({
+          teams: jiraTeams,
+          jira: { ...jiraConnected, invalid: true, invalidSince: '2026-12-01T12:00:00.000Z' },
+        }),
+        adminContext,
+      ),
+    );
+    expect(broken).toContain('O Jira parou de funcionar');
+    expect(broken).toContain('A conexão com acme parou de funcionar.');
+    expect(broken).toContain(
+      `O Standcast apaga os vínculos do Jira em ${formatDate('pt-BR', new Date('2026-12-15T12:00:00.000Z'))}`,
+    );
+    expect(broken).toContain(`href="${apiUrl}/connect/jira?installation_id=11"`);
+    expect(broken.match(/Reconectar o Jira/g)).toHaveLength(1);
+    expect(broken).toContain('Desconectar o Jira');
+    expect(broken).toContain('Requer atenção');
+  });
+
+  test('disconnecting Jira asks first', async () => {
+    const html = jiraCard(
+      renderPage(adminStatus({ teams: jiraTeams, jira: jiraConnected }), adminContext),
+    );
+    expect(html).toContain('Desconectar o Jira');
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).not.toContain('Desconectar agora');
+    expect(globalThis.fetch).toHaveBeenCalledTimes(0);
+
+    const calls: string[] = [];
+    globalThis.fetch = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/v1/app/session')) {
+        return Response.json({ login: 'ana', avatarUrl: 'x', csrf: 'c1', installations: [] });
+      }
+      calls.push(`${init?.method ?? 'GET'} ${String(input)} ${String(init?.body ?? '')}`);
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch;
+    let choose: ChooseSite | undefined;
+    let disconnect: Disconnect | undefined;
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(setupStatusQuery(11).queryKey, wire(baseStatus()));
+    renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <JiraHarness
+          onReady={(c, d) => {
+            choose = c;
+            disconnect = d;
+          }}
+        />
+      </QueryClientProvider>,
+    );
+    await choose?.('c-1');
+    await disconnect?.();
+    expect(calls[0]).toStartWith(`POST ${apiUrl}/v1/app/orgs/11/jira/site`);
+    expect(calls[0]).toContain('"cloudId":"c-1"');
+    expect(calls[1]).toStartWith(`DELETE ${apiUrl}/v1/app/orgs/11/jira`);
+    expect(queryClient.getQueryState(setupStatusQuery(11).queryKey)?.isInvalidated).toBe(true);
+  });
+
+  test('the Jira connected notice shows in both languages', () => {
+    expect(renderPage(baseStatus(), memberContext, 'jira')).toContain('O Jira está conectado.');
+    applyLang('en');
+    expect(renderPage(baseStatus(), memberContext, 'jira')).toContain('Jira is connected.');
   });
 });

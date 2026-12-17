@@ -25,6 +25,14 @@ export const ptBR = {
   'account.profileHint': 'Nome e foto vêm da sua conta do GitHub.',
   'account.editOnGitHub': 'Editar no GitHub',
   'account.newTab': '(abre em nova aba)',
+  'account.jira.title': 'Jira',
+  'account.jira.hint':
+    'Seu time usa o Jira. Vincule sua conta do Jira para que suas issues cheguem à sua daily.',
+  'account.jira.linked': 'Sua conta do Jira está vinculada.',
+  'account.jira.notLinked': 'Sua conta do Jira não está vinculada.',
+  'account.jira.link': 'Vincular minha conta do Jira',
+  'account.jira.relink': 'Vincular outra conta',
+  'account.jira.justLinked': 'Sua conta do Jira foi vinculada.',
   'account.orgs': 'Organizações',
   'account.preferences': 'Preferências',
   'account.preferencesHint': 'Valem só para este navegador.',
@@ -188,6 +196,8 @@ export const ptBR = {
   'setup.start.config.review': 'Revisar o standcast.yml',
   'setup.start.linear.title': 'Conecte o Linear',
   'setup.start.linear.description': 'Times que usam o Linear levam os cards para a daily.',
+  'setup.start.jira.title': 'Conecte o Jira',
+  'setup.start.jira.description': 'Times que usam o Jira levam as issues para a daily.',
   'setup.start.team.title': 'Traga o seu time',
   'setup.start.team.description': 'Envie o guia do membro para todos vincularem suas contas.',
   'setup.start.team.copy': 'Copiar link',
@@ -198,6 +208,7 @@ export const ptBR = {
   'setup.accessWarning': 'O Standcast continua usando a configuração atual.',
   'setup.connected.slack': 'O Slack está conectado.',
   'setup.connected.linear': 'O Linear está conectado.',
+  'setup.connected.jira': 'O Jira está conectado.',
   'setup.slack.title': 'Slack',
   'setup.slack.connectedTo': 'Conectado a {workspace}',
   'setup.slack.description': 'Lembretes e consolidados são publicados no Slack.',
@@ -241,6 +252,26 @@ export const ptBR = {
   'setup.linear.invalid':
     'A conexão com o workspace {workspace} parou de funcionar. Reconecte o Linear.',
   'setup.linear.adminOnly': 'Só um admin pode conectar ou reconectar o Linear.',
+  'setup.jira.title': 'Jira',
+  'setup.jira.description': 'Vincula issues do Jira às dailies e aos impedimentos.',
+  'setup.jira.unavailable': 'O Jira não está disponível neste servidor.',
+  'setup.jira.advice':
+    'Conecte com uma conta que enxergue os projetos dos times e tenha a permissão "Browse users and groups" (ver usuários e grupos), como um admin ou uma conta de serviço. O Standcast precisa dela para associar as pessoas pelo e-mail.',
+  'setup.jira.connected': 'Conectado a {site} ({host}).',
+  'setup.jira.connect': 'Conectar o Jira',
+  'setup.jira.reconnect': 'Reconectar o Jira',
+  'setup.jira.chooseSite': 'Escolha o site do Jira que o Standcast deve usar.',
+  'setup.jira.useSite': 'Usar {site} ({host})',
+  'setup.jira.disconnect': 'Desconectar o Jira',
+  'setup.jira.disconnectTitle': 'Desconectar o Jira?',
+  'setup.jira.disconnectBody':
+    'O Standcast para de ler o Jira e apaga as contas do Jira vinculadas às pessoas. Times que usam o Jira ficam sem as issues na daily até você conectar o Jira de novo.',
+  'setup.jira.disconnectConfirm': 'Desconectar agora',
+  'setup.jira.stopped': 'O Jira parou de funcionar',
+  'setup.jira.invalid': 'A conexão com {site} parou de funcionar. Reconecte o Jira.',
+  'setup.jira.deletion':
+    'O Standcast apaga os vínculos do Jira em {date} se o Jira continuar desconectado.',
+  'setup.jira.adminOnly': 'Só um admin pode conectar, reconectar ou desconectar o Jira.',
   'setup.tracker.notConnected':
     'Este time usa o Linear, mas o Linear ainda não está conectado a esta instalação.',
   'setup.tracker.jiraNotConnected':
@@ -654,7 +685,7 @@ export const ptBR = {
   'settings.tab.reports': 'Reports',
   'report.llm.title': 'DeepSeek',
   'report.llm.notice':
-    'Os reports precisam desta chave: títulos e descrições de PRs e o texto dos cards do Linear são enviados à DeepSeek para escrever cada item.',
+    'Os reports precisam desta chave: títulos e descrições de PRs e o texto dos cards do Linear e o resumo, a descrição e as labels das issues do Jira são enviados à DeepSeek para escrever cada item.',
   'report.llm.missing': 'Sem uma chave da DeepSeek, os reports não são enviados.',
   'report.llm.model': 'Modelo',
   'report.llm.key': 'Chave da API',
