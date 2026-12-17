@@ -184,7 +184,7 @@ tracker:
 ```
 
 - `provider: linear`: Standcast reads the cards of the Linear workspace that an admin connected on the setup page. `team` is the Linear team key, such as `BE`, and limits the activity and the signals to that Linear team. See [Install](/admin/install#_4-connect-linear-optional).
-- `provider: jira`: Standcast reads the issues of the Jira site that an admin connected on the setup page. `team` is the Jira project key, such as `ENG`: two to ten characters, an uppercase letter first, then uppercase letters, digits or `_`. It limits the issues to that project. See [Install](/admin/install#connect-jira-optional).
+- `provider: jira`: Standcast reads the issues of the Jira site that an admin connected on the setup page. `team` is the Jira project key, such as `ENG`: two to ten characters, an uppercase letter first, then uppercase letters, digits or `_`. It limits the activity and the signals to that project. See [Install](/admin/install#connect-jira-optional).
 - ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord are not accepted yet. See [Integrations](/integrations).
 - If a team uses Linear or Jira and it is not connected, the setup page warns about it. Nothing breaks: the draft just has no cards or issues.
 

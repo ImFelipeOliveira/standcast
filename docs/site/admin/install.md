@@ -105,13 +105,13 @@ This step is listed in **Get started** only when a team uses `tracker.provider: 
 3. The card then shows `Connected to <site> (<host>).`, with **Reconnect Jira** and **Disconnect Jira**. Disconnecting asks first ("Disconnect Jira?"): Standcast stops reading Jira and deletes the Jira accounts it linked to people, so teams that use Jira lose their issues in the daily until Jira is connected again.
 
 - Connect with an account that can browse the teams' projects and has the **Browse users and groups** permission, such as an admin or a service account. Standcast needs that permission to match people to their Atlassian account by email.
-- That account is linked automatically, because it can always see its own email. It should not use **Link my Jira account** or `standcast link jira`. If it does and Jira then shows as disconnected, reconnect.
+- That account is linked automatically when its Atlassian email is the GitHub email of the person who uses it. Otherwise, an admin sets `members.<login>.jira` for that person. It should not use **Link my Jira account** or `standcast link jira`. If it does and Jira then shows as disconnected, reconnect.
 - Use a different Atlassian account for each Standcast organization. One Atlassian account connected to two organizations may make each disconnect the other.
 - Only an admin can connect, reconnect or disconnect Jira. Other members see "Only an admin can connect, reconnect or disconnect Jira."
 - If Atlassian stops accepting the connection, the card shows **Needs attention**, "Jira stopped working", `The connection to <site> stopped working. Reconnect Jira.` and the date Standcast will delete the Jira links if Jira stays disconnected: 14 days after the connection broke. Until then, Jira features pause silently: drafts have no Jira issues and issue blockers go to the managers.
 - The page warns "This team uses Jira, but Jira is not connected to this installation yet." when a team has `tracker.provider: jira` and Jira is not connected, and "This team uses Jira, but Jira is not available on this server." when the server has no Jira app.
 
-People are matched to their Atlassian account by email, then by `members.<login>.jira` in `standcast.yml`, then by linking their own account. See [Identity mapping](/admin/configuration#identity-mapping) and [Jira](/members/getting-started#jira). What Standcast reads is in [Privacy](/privacy#jira).
+Each person's Atlassian account comes from `members.<login>.jira` in `standcast.yml` when it is set, otherwise from the account they linked themselves, otherwise from a match by email. See [Identity mapping](/admin/configuration#identity-mapping) and [Jira](/members/getting-started#jira). What Standcast reads is in [Privacy](/privacy#jira).
 
 ## 5. Bring your team
 

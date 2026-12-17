@@ -105,13 +105,13 @@ Este passo só é listado em **Primeiros passos** quando algum time usa `tracker
 3. O cartão passa a mostrar `Conectado a <site> (<host>).`, com **Reconectar o Jira** e **Desconectar o Jira**. Desconectar pergunta antes ("Desconectar o Jira?"): o Standcast para de ler o Jira e apaga as contas do Jira vinculadas às pessoas, então os times que usam o Jira ficam sem as issues na daily até você conectar o Jira de novo.
 
 - Conecte com uma conta que consiga ver os projetos dos times e tenha a permissão **Browse users and groups** (ver usuários e grupos), como um admin ou uma conta de serviço. O Standcast precisa dessa permissão para ligar as pessoas à conta da Atlassian pelo e-mail.
-- Essa conta é vinculada automaticamente, porque sempre enxerga o próprio e-mail. Ela não deve usar **Vincular minha conta do Jira** nem `standcast link jira`. Se usar e o Jira passar a aparecer como desconectado, reconecte.
+- Essa conta é vinculada automaticamente quando o e-mail dela na Atlassian é o e-mail do GitHub de quem a usa. Senão, um admin define `members.<login>.jira` para essa pessoa. Ela não deve usar **Vincular minha conta do Jira** nem `standcast link jira`. Se usar e o Jira passar a aparecer como desconectado, reconecte.
 - Use uma conta da Atlassian diferente para cada organização do Standcast. Uma mesma conta conectada a duas organizações pode fazer cada uma desconectar a outra.
 - Só um admin pode conectar, reconectar ou desconectar o Jira. Os outros membros veem "Só um admin pode conectar, reconectar ou desconectar o Jira."
 - Se a Atlassian deixar de aceitar a conexão, o cartão mostra **Requer atenção**, "O Jira parou de funcionar", `A conexão com <site> parou de funcionar. Reconecte o Jira.` e a data em que o Standcast apaga os vínculos do Jira se ele continuar desconectado: 14 dias depois que a conexão quebrou. Até lá, os recursos do Jira pausam em silêncio: os rascunhos ficam sem issues do Jira e os impedimentos de issue vão para os gestores.
 - A página avisa "Este time usa o Jira, mas o Jira ainda não está conectado a esta instalação." quando um time tem `tracker.provider: jira` e o Jira não está conectado, e "Este time usa o Jira, mas o Jira não está disponível neste servidor." quando o servidor não tem app do Jira.
 
-As pessoas são ligadas à conta da Atlassian pelo e-mail, depois por `members.<login>.jira` no `standcast.yml`, depois pela própria pessoa vinculando a conta. Veja [Mapeamento de identidades](/pt-BR/admin/configuration#mapeamento-de-identidades) e [Jira](/pt-BR/members/getting-started#jira). O que o Standcast lê está em [Privacidade](/pt-BR/privacy#jira).
+A conta da Atlassian de cada pessoa vem do `members.<login>.jira` no `standcast.yml` quando ele está definido; senão, da conta que a própria pessoa vinculou; e, por último, da ligação pelo e-mail. Veja [Mapeamento de identidades](/pt-BR/admin/configuration#mapeamento-de-identidades) e [Jira](/pt-BR/members/getting-started#jira). O que o Standcast lê está em [Privacidade](/pt-BR/privacy#jira).
 
 ## 5. Traga o seu time
 

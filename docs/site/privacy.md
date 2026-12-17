@@ -117,7 +117,8 @@ Standcast does not connect to ClickUp, Asana, GitHub Projects, Microsoft Teams o
 | Linear connection | Workspace id, name and URL key, and the access and refresh tokens | Tokens encrypted with AES-256-GCM |
 | Linear identity | The Linear user id of each person, per installation. The email is never stored | |
 | Jira connection | Site id, name and host, and the access and refresh tokens | Tokens encrypted with AES-256-GCM |
-| Jira identity | The Atlassian account id of each person, per installation, and whether it came from email matching, `standcast.yml` or the person linking their own account. The email is never stored | |
+| Jira site choice | Kept while an admin picks the site after a consent that covers several sites: the access and refresh tokens and the id, name and host of each site. It expires after 10 minutes and is deleted when a site is picked or Jira is disconnected, or by the cleanup that runs once a day after it expires | Tokens encrypted with AES-256-GCM |
+| Jira identity | The Atlassian account id of each person, per installation, and whether it came from email matching or the person linking their own account. The email is never stored | |
 | Sessions | A SHA-256 hash of each CLI and web session token, its kind and when it was created and last used | Only the hash; the token itself is never stored |
 | Dailies | Date, first and latest submission time, the yesterday, today, blocker and support request items with their links, and the GitHub logins picked to resolve each blocker or support request (mentions), and whether the person (`human`) or the agent (`agent`) confirmed it | |
 | Blocker states | For each blocker someone listed: its text and link, the first and last day it was seen, and when it was resolved and who resolved it. Kept until the app is uninstalled | |
@@ -185,8 +186,9 @@ CLI sessions stop working after 90 days without use, and web sessions after 7 da
 
 ## Removing your data
 
-- **Uninstall the GitHub App.** Standcast deletes the installation and everything that belongs to it: configuration, dailies, blocker states, deliveries, Slack connection and identities, linked Google Chat spaces, the Google Chat connection and identities, API keys, webhook endpoints and their deliveries, and away periods.
+- **Uninstall the GitHub App.** Standcast deletes the installation and everything that belongs to it: configuration, dailies, blocker states, deliveries, Slack connection and identities, linked Google Chat spaces, the Google Chat connection and identities, the Linear connection and identities, the Jira connection, its pending site choice and the Jira identities, API keys, webhook endpoints and their deliveries, and away periods.
 - **Remove the app from a Google Chat space, or unlink it.** Standcast deletes that space. When the organization has no linked space left, it also deletes the Google Chat connection; the Google Chat identities are kept until you uninstall the GitHub App. A space that has the app but was never linked is deleted after its link code expires, or when the app is removed from it.
+- **Disconnect Jira.** When an admin disconnects Jira in Settings, Standcast deletes the Jira connection and its tokens, a site choice still pending and the Jira links of every person in the installation. Account ids set in `members.<login>.jira` stay in `standcast.yml`, and in the copy Standcast keeps of it, until you remove them.
 - **Sign out.** `standcast logout` revokes your CLI session on the server and deletes the local credentials file.
 - **Your person record.** Your GitHub user id, login and verified emails are not tied to one installation, so uninstalling does not remove them. To delete them, email support.
 

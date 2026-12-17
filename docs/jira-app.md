@@ -52,7 +52,7 @@ The account that connects needs the **Browse users and groups** permission to ma
 
 When Atlassian hides a person's email, they link their own account with `standcast link jira` or **Link my Jira account** on their account page. Both open `<PUBLIC_URL>/connect/jira/me?org=<login>` while signed in to the web app. The Atlassian consent screen lists the same Jira permissions as the admin connection, because Atlassian keeps one grant per app per account and a narrower consent would override a wider one. Standcast reads only the account id and discards the tokens at once.
 
-The account that connected Jira is linked automatically and should not link itself. If it does and Jira then shows as disconnected, reconnect.
+The account that connected Jira is linked automatically when its Atlassian email is the GitHub email of the person who uses it; otherwise an admin sets `members.<login>.jira` for that person. It should not link itself. If it does and Jira then shows as disconnected, reconnect.
 
 ## Reports to Atlassian
 

@@ -185,7 +185,7 @@ tracker:
 ```
 
 - `provider: linear`: o Standcast lê os cards do workspace do Linear que um admin conectou na página de setup. `team` é a chave do time no Linear, como `BE`, e limita a atividade e os sinais a esse time do Linear. Veja [Instalar](/pt-BR/admin/install#_4-conecte-o-linear-opcional).
-- `provider: jira`: o Standcast lê as issues do site do Jira que um admin conectou na página de setup. `team` é a chave do projeto no Jira, como `ENG`: de dois a dez caracteres, começando por uma letra maiúscula, depois letras maiúsculas, dígitos ou `_`. Ela limita as issues a esse projeto. Veja [Instalar](/pt-BR/admin/install#conecte-o-jira-opcional).
+- `provider: jira`: o Standcast lê as issues do site do Jira que um admin conectou na página de setup. `team` é a chave do projeto no Jira, como `ENG`: de dois a dez caracteres, começando por uma letra maiúscula, depois letras maiúsculas, dígitos ou `_`. Ela limita a atividade e os sinais a esse projeto. Veja [Instalar](/pt-BR/admin/install#conecte-o-jira-opcional).
 - ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord ainda não são aceitos. Veja [Integrações](/pt-BR/integrations).
 - Se um time usa o Linear ou o Jira e ele não está conectado, a página de setup avisa. Nada quebra: o rascunho só fica sem cards ou issues.
 
