@@ -116,4 +116,5 @@ Claude:  Sent for 2026-10-28. It is posted to the backend channel.
 | More than one organization | Asks which one and retries with it. |
 | A suggestion was already decided | Tells you and moves on. |
 | The daily is invalid | Shows the issues, fixes them with you without changing their meaning, and asks for a new confirmation. |
+| The confirmation form came back faster than a person could answer it, usually because your client did not show it | Nothing was sent. Asks whether you still want to send the daily and, when there are blockers or support requests, who should resolve each one. Sends it only after a new explicit confirmation. |
 | Any other error | Shows the message. See [Troubleshooting](/troubleshooting). |
