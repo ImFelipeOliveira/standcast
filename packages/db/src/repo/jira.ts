@@ -116,19 +116,28 @@ export async function deleteJiraIdentitiesByAccount(
   return deleted.length;
 }
 
-export async function deleteProviderIdentities(
-  db: Db,
-  installationId: number,
-  provider: Provider,
-): Promise<void> {
-  await db
-    .delete(memberIdentities)
-    .where(
-      and(
-        eq(memberIdentities.installationId, installationId),
-        eq(memberIdentities.provider, provider),
-      ),
-    );
+export async function deleteJiraConnection(db: Db, installationId: number): Promise<void> {
+  const connection = and(
+    eq(connections.installationId, installationId),
+    eq(connections.provider, 'jira'),
+  );
+  await db.transaction(async (tx) => {
+    await tx
+      .select({ installationId: connections.installationId })
+      .from(connections)
+      .where(connection)
+      .for('update');
+    await tx.delete(memberIdentities).where(jiraIdentities(installationId));
+    await tx
+      .delete(pendingConnections)
+      .where(
+        and(
+          eq(pendingConnections.installationId, installationId),
+          eq(pendingConnections.provider, 'jira'),
+        ),
+      );
+    await tx.delete(connections).where(connection);
+  });
 }
 
 export async function deleteIdentitiesOfInvalidConnections(

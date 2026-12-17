@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import type { StandcastConfig } from '@standcast/core';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   clearJiraEmailIdentity,
   deleteIdentitiesOfInvalidConnections,
+  deleteJiraConnection,
+  getConnectionInfo,
   getPendingConnection,
   listConnectionsDueForReport,
   listJiraIdentities,
@@ -19,7 +21,7 @@ import {
   upsertMember,
   writeJiraIdentity,
 } from '../src';
-import { installations, memberIdentities, members } from '../src/schema';
+import { connections, installations, memberIdentities, members } from '../src/schema';
 import { db, useCleanDb } from './setup';
 
 useCleanDb();
@@ -74,6 +76,16 @@ async function raceWrites(
   await holder;
   return [await self, await email];
 }
+
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { open, opened };
+}
+
+const jiraConnection = and(eq(connections.installationId, INST), eq(connections.provider, 'jira'));
 
 describe('jira storage', () => {
   test('an email match is stored and an account linked to someone else is refused', async () => {
@@ -250,6 +262,85 @@ describe('jira storage', () => {
     await saveConnection(db, 103, 'jira', 'cloud-103', 'secret', key);
     await setReportDueAt(db, 103, 'jira', new Date(now.getTime() - 60_000));
     expect(await listConnectionsDueForReport(db, 'jira', now)).toEqual([101, 103]);
+  });
+
+  test('disconnecting deletes the connection, the pending site choice and every Jira link', async () => {
+    const { alice } = await setup();
+    await writeJiraIdentity(db, {
+      installationId: INST,
+      memberId: alice.id,
+      accountId: 'acc-1',
+      source: 'email',
+    });
+    await setIdentity(db, INST, alice.id, 'slack', 'U1');
+    await savePendingConnection(
+      db,
+      {
+        installationId: INST,
+        provider: 'jira',
+        secret: 'tok',
+        choices: [],
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+      key,
+    );
+    await deleteJiraConnection(db, INST);
+    expect(await getConnectionInfo(db, INST, 'jira')).toBeNull();
+    expect(await listJiraIdentities(db, INST)).toEqual([]);
+    expect(await getPendingConnection(db, INST, 'jira', key, new Date())).toBeNull();
+    const left = await db.execute(
+      sql`select provider from member_identities where installation_id = ${INST}`,
+    );
+    expect(left.map((r) => r.provider)).toEqual(['slack']);
+  });
+
+  test('a link written while Jira disconnects is deleted with the connection', async () => {
+    const { alice } = await setup();
+    const release = gate();
+    const locked = gate();
+    const writer = db.transaction(async (tx) => {
+      await tx.select().from(connections).where(jiraConnection).for('share');
+      locked.open();
+      await release.opened;
+      await tx.insert(memberIdentities).values({
+        installationId: INST,
+        memberId: alice.id,
+        provider: 'jira',
+        externalId: 'acc-1',
+      });
+    });
+    await locked.opened;
+    const disconnecting = deleteJiraConnection(db, INST);
+    await waitForLockWaiters(1);
+    release.open();
+    await writer;
+    await disconnecting;
+    expect(await listJiraIdentities(db, INST)).toEqual([]);
+    expect(await getConnectionInfo(db, INST, 'jira')).toBeNull();
+  });
+
+  test('a link queued behind a disconnect writes nothing', async () => {
+    const { alice } = await setup();
+    const release = gate();
+    const locked = gate();
+    const disconnect = db.transaction(async (tx) => {
+      await tx.select().from(connections).where(jiraConnection).for('update');
+      await tx.delete(connections).where(jiraConnection);
+      locked.open();
+      await release.opened;
+    });
+    await locked.opened;
+    const write = writeJiraIdentity(db, {
+      installationId: INST,
+      memberId: alice.id,
+      accountId: 'acc-1',
+      source: 'self',
+    });
+    await waitForLockWaiters(1);
+    release.open();
+    await disconnect;
+    expect(await write).toBe('not_connected');
+    expect(await listJiraIdentities(db, INST)).toEqual([]);
   });
 
   test('an email match racing a self link never replaces it', async () => {

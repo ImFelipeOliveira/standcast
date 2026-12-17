@@ -1,9 +1,4 @@
-import {
-  deleteConnection,
-  deletePendingConnection,
-  deleteProviderIdentities,
-  type MemberRow,
-} from '@standcast/db';
+import { deleteJiraConnection, type MemberRow } from '@standcast/db';
 import type { Deps } from '../../deps';
 import type { MembershipCheck } from '../access/org-context';
 import { requireAdmin } from '../access/require-admin';
@@ -15,7 +10,5 @@ export async function disconnectJira(
   installationId: number,
 ): Promise<void> {
   const { installation } = await requireAdmin(deps, isMember, member, installationId);
-  await deleteProviderIdentities(deps.db, installation.id, 'jira');
-  await deletePendingConnection(deps.db, installation.id, 'jira');
-  await deleteConnection(deps.db, installation.id, 'jira');
+  await deleteJiraConnection(deps.db, installation.id);
 }

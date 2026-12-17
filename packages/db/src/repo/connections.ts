@@ -58,14 +58,6 @@ export async function saveConnection(
   });
 }
 
-export async function deleteConnection(
-  db: Db,
-  installationId: number,
-  provider: Provider,
-): Promise<void> {
-  await db.delete(connections).where(byProvider(installationId, provider));
-}
-
 export async function writeIdentityIfConnected(
   db: Db,
   input: {
