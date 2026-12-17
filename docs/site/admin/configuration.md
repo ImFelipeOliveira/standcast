@@ -193,7 +193,7 @@ tracker:
 Settings for suggested blockers, which show only to the person they are about:
 
 - `pr_review_hours`: your open pull request, not a draft, with no review for this many hours since it was ready for review. Default `48`.
-- `card_stale_days`: one of your Linear cards in progress for this many days or more, counting from when it was started. Default `5`. The suggestion is `card_stale`.
+- `card_stale_days`: one of your Linear cards or Jira issues in progress for this many days or more, counting from when it was started. Default `5`. The suggestion is `card_stale`.
 - `direct_message`: when `true`, a suggested blocker is also sent to the person by direct message, once per suggestion. Default `false`.
 
 CI failing on a pull request's head commit counts after 24 hours, and is not configurable.

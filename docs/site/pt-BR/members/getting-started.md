@@ -85,7 +85,7 @@ standcast login
 
 A CLI mostra um código e abre o GitHub no navegador. Digite o código e autorize o Standcast. A CLI então mostra "Autenticado como" e o seu login. As credenciais ficam no mesmo lugar em que a `/daily` as grava ao entrar.
 
-Entrar também liga você ao seu usuário do Slack e do Linear, pelo e-mail do GitHub, para o consolidado poder mencionar você. Se o admin conectar o Slack depois que você entrou, o Standcast tenta vincular quem já entrou, pelo e-mail do GitHub que tem guardado. Se não conseguir vincular você, por exemplo porque o seu e-mail do Slack não é o do GitHub, deixe os dois iguais e entre de novo, ou peça ao admin para adicionar `members.<login>.slack` ao `standcast.yml`. O Google Chat é vinculado pelo espaço do time, como descrito acima.
+Entrar também liga você ao seu usuário do Slack e do Linear, pelo e-mail do GitHub, para o consolidado poder mencionar você, e inicia a ligação com a sua conta da Atlassian quando a sua organização conectou o Jira. A ligação com o Jira só funciona quando o seu e-mail é visível para a conta que conectou o Jira; se não for, vincule a sua própria conta, como descrito acima. Se o admin conectar o Slack depois que você entrou, o Standcast tenta vincular quem já entrou, pelo e-mail do GitHub que tem guardado. Se não conseguir vincular você, por exemplo porque o seu e-mail do Slack não é o do GitHub, deixe os dois iguais e entre de novo, ou peça ao admin para adicionar `members.<login>.slack` ao `standcast.yml`. O Google Chat é vinculado pelo espaço do time, como descrito acima.
 
 Confira quem você é, para quais organizações pode escrever dailies e os seus vínculos:
 

@@ -194,7 +194,7 @@ tracker:
 Ajustes dos impedimentos sugeridos, que aparecem só para a pessoa a quem se referem:
 
 - `pr_review_hours`: um pull request seu, aberto e que não é rascunho, sem revisão há esse número de horas desde que ficou pronto para revisão. Padrão `48`.
-- `card_stale_days`: um card seu no Linear em andamento há esse número de dias ou mais, contando de quando foi iniciado. Padrão `5`. A sugestão é `card_stale`.
+- `card_stale_days`: um card seu no Linear ou uma issue sua no Jira em andamento há esse número de dias ou mais, contando de quando foi iniciado. Padrão `5`. A sugestão é `card_stale`.
 - `direct_message`: com `true`, o impedimento sugerido também é enviado à pessoa por mensagem direta, uma vez por sugestão. Padrão `false`.
 
 O CI falhando no commit head de um pull request conta depois de 24 horas, e não é configurável.
