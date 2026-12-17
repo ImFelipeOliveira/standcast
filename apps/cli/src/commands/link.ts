@@ -4,7 +4,8 @@ import { requireBoundCredentials, resolveOrg } from '../session';
 import { isLocalHost } from '../url';
 
 export async function link(ctx: Ctx): Promise<number> {
-  const { io, lang, args } = ctx;
+  const { io, lang } = ctx;
+  const args = ctx.args ?? [];
   if (args.length !== 1 || args[0] !== 'jira') {
     io.stderr(`${t(lang, 'cli.link.unknown')}\n`);
     return EXIT.error;
