@@ -316,6 +316,7 @@ export async function getSetupStatus(
     operational,
   );
   const channelNoticesPromise = safeChannelNotices(deps, installation.id, operational);
+  const admin = await isInstallationAdmin(deps, installation.id, current).catch(() => false);
   const [
     configLocation,
     connection,
@@ -324,7 +325,6 @@ export async function getSetupStatus(
     jiraPending,
     teamFailures,
     personFailures,
-    admin,
     linked,
     googleChatSpaces,
   ] = await Promise.all([
@@ -332,12 +332,11 @@ export async function getSetupStatus(
     getConnection(deps.db, installation.id, 'slack', deps.encryptionKey),
     getConnectionInfo(deps.db, installation.id, 'linear'),
     deps.jira ? getConnectionInfo(deps.db, installation.id, 'jira') : null,
-    deps.jira
+    deps.jira && admin
       ? getPendingConnection(deps.db, installation.id, 'jira', deps.encryptionKey, deps.now())
       : null,
     listFailedTeamDeliveries(deps.db, installation.id, TEAM_FAILURE_LIMIT),
     listFailedPersonDeliveryGroups(deps.db, installation.id, PERSON_FAILURE_GROUP_LIMIT),
-    isInstallationAdmin(deps, installation.id, current).catch(() => false),
     listMemberInstallations(deps.db, current.id),
     listGoogleChatSpaces(deps.db, installation.id),
   ]);

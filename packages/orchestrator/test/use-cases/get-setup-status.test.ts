@@ -202,12 +202,17 @@ describe('getSetupStatus jira', () => {
     { cloudId: 'c2', name: 'Acme Labs', host: 'acme-labs.atlassian.net' },
   ];
 
-  async function status(options: { available: boolean; before?: () => Promise<void> }) {
+  async function status(options: {
+    available: boolean;
+    admin?: boolean;
+    before?: () => Promise<void>;
+  }) {
     await seedOrg(config('[alice, bob]', team));
     await options.before?.();
     const member = await seedMember();
     await setMemberInstallations(db, member.id, [INST]);
     const fake = fakeDeps();
+    if (options.admin ?? true) fake.roles.set('alice', { role: 'admin', state: 'active' });
     if (options.available) fake.deps.jira = fakeJira().deps;
     return getSetupStatus(fake.deps, createMembershipCheck(fake.deps), member, INST);
   }
@@ -273,6 +278,45 @@ describe('getSetupStatus jira', () => {
       },
     });
     expect(reconnecting.jira).toMatchObject({ connected: true, choices });
+  });
+
+  test('a non-admin member gets no site choices while a consent waits for one', async () => {
+    const pending = () =>
+      savePendingConnection(
+        db,
+        {
+          installationId: INST,
+          provider: 'jira',
+          secret: SECRET,
+          choices,
+          expiresAt: new Date(Date.now() + 600_000),
+        },
+        KEY,
+      );
+    const plain = await status({ available: true, admin: false, before: pending });
+    expect(plain.jira).toEqual({ available: true, connected: false, choices: [] });
+  });
+
+  test('a non-admin member gets no site choices on a connected installation either', async () => {
+    const plain = await status({
+      available: true,
+      admin: false,
+      before: async () => {
+        await connect();
+        await savePendingConnection(
+          db,
+          {
+            installationId: INST,
+            provider: 'jira',
+            secret: SECRET,
+            choices,
+            expiresAt: new Date(Date.now() + 600_000),
+          },
+          KEY,
+        );
+      },
+    });
+    expect(plain.jira).toMatchObject({ connected: true, choices: [] });
   });
 });
 
