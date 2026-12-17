@@ -72,6 +72,17 @@ The setup page says that the connection to your Linear workspace "stopped workin
 3. **You are linked to your Linear user.** Standcast uses `members.<your-login>.linear` (an email) or, without it, your primary verified GitHub email. If your Linear email is different, ask your admin to set `members.<your-login>.linear`. Links are made when you sign in after Linear is connected, and `/daily` looks again on every draft, so the next `/daily` picks it up once your emails match.
 4. **The card moved in the window.** Only cards you own that moved to in progress, or were completed, since your last daily show up. Cards from another Linear workspace are never read.
 
+## The setup page says the Jira connection stopped working
+
+The Jira card says "Jira stopped working" and shows the date Standcast will delete the Jira links. Atlassian stopped accepting the connection, usually because access was revoked or the account that connected Jira lost its permissions. Ask an admin to click **Reconnect Jira**. Until then Jira features pause silently: drafts have no Jira issues and issue blockers go to the managers. If Jira is not reconnected, Standcast deletes the Jira links 14 days after the connection broke, and people have to be matched or link their accounts again. The same can happen to the other organization when one Atlassian account was connected to two Standcast organizations: use a different account for each. It can also happen after the account that connected Jira used **Link my Jira account** or `standcast link jira`: that account is already linked, so reconnect Jira and do not link it again.
+
+## My Jira issues do not show in the draft
+
+1. **Jira is connected.** Check the setup page. "Jira is not available on this server." means the server has no Jira app; ask whoever runs it. If it says Jira stopped working, ask an admin to reconnect.
+2. **Your first team uses Jira.** Issues come from the tracker of your first team in `standcast.yml`, the first one that lists you. Check `tracker: { provider: jira, team: ENG }` on that team, where `team` is the Jira project key. It limits the issues to that project.
+3. **You are linked to your Atlassian account.** Standcast matches you by email, which needs the account that connected Jira to have the **Browse users and groups** permission and your email to be visible to it. Otherwise run `standcast link jira` or click **Link my Jira account** on your account page. The **People and links** tab shows your link and where it came from. An admin can also set `members.<your-login>.jira` to your Atlassian account id, which then wins over email matching and over your own link.
+4. **The issue changed status category in the window.** Only issues assigned to you that moved to in progress, or to done, since your last daily show up. A move between two statuses of the same category does not show.
+
 ## The digest did not arrive
 
 Open the setup page and check, in order:

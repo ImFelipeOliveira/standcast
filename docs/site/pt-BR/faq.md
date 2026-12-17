@@ -38,7 +38,7 @@ Não. Não há ranking, nota, contagem de commits por pessoa nem agregados por p
 
 ## Quais integrações funcionam hoje?
 
-GitHub, Linear, Slack e Google Chat funcionam hoje. Jira, ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord vêm a seguir e ainda não estão conectados, então o Standcast não lê nada deles. Veja [Integrações](/pt-BR/integrations).
+GitHub, Linear, Jira, Slack e Google Chat funcionam hoje. ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord vêm a seguir e ainda não estão conectados, então o Standcast não lê nada deles. Veja [Integrações](/pt-BR/integrations).
 
 ## Tem lembrete para quem não mandou a daily?
 

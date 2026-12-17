@@ -43,7 +43,7 @@ The date a daily counts for. It is today in the time zone of the person's first 
 
 ## Draft
 
-The starting point for "yesterday", built by Standcast from the person's GitHub activity in the organization since their last daily: pull requests opened, pull requests merged, reviews the person submitted in that time and commits, your pull requests that reached the staging or production branch of the production report, plus your own Linear cards that started, changed state or finished, when Linear is connected. The agent shows it, and the person keeps, edits or removes each item.
+The starting point for "yesterday", built by Standcast from the person's GitHub activity in the organization since their last daily: pull requests opened, pull requests merged, reviews the person submitted in that time and commits, your pull requests that reached the staging or production branch of the production report, plus your own Linear cards that started, changed state or finished, when Linear is connected, and your own Jira issues that started or finished, when Jira is connected. The agent shows it, and the person keeps, edits or removes each item.
 
 ## Digest
 
@@ -63,15 +63,19 @@ A direct message at the team's `remind_at` to people who have not sent the daily
 
 ## Suggested blocker
 
-A blocker Standcast notices for you: your pull request with no review for `pr_review_hours`, failing CI on it for 24 hours, or one of your Linear cards in progress for `card_stale_days`. It goes only to you, in your draft. Your manager sees it only if you confirm it in your daily.
+A blocker Standcast notices for you: your pull request with no review for `pr_review_hours`, failing CI on it for 24 hours, or one of your Linear cards or Jira issues in progress for `card_stale_days`. It goes only to you, in your draft. Your manager sees it only if you confirm it in your daily.
 
 ## Blocker routing
 
-Sending each new blocker once to the people picked for it or, without a pick, to whoever can help: the reviewers of the linked pull request, then its CODEOWNERS, then the team managers. For a Linear card: the assignees of the cards that block it, then its assignee, then its creator, then the managers.
+Sending each new blocker once to the people picked for it or, without a pick, to whoever can help: the reviewers of the linked pull request, then its CODEOWNERS, then the team managers. For a Linear card or a Jira issue: the assignees of the cards that block it, then its assignee, then its creator (its reporter in Jira), then the managers.
 
 ## Linear connection
 
 One connection per installation, made by an admin on the setup page. It lets Standcast read cards of one Linear workspace, read-only. See [Install](/admin/install#_4-connect-linear-optional).
+
+## Jira connection
+
+One connection per installation, made by an admin on the setup page, to one Jira Cloud site. It lets Standcast read issues, read-only. People are matched to their Atlassian account by email, by `members.<login>.jira` or by linking their own account. See [Install](/admin/install#connect-jira-optional).
 
 ## Delivery
 

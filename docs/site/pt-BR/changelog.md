@@ -10,6 +10,12 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Integração com o Jira Cloud. Um admin conecta um site do Jira em Configuração, só leitura, pelo login da Atlassian, e escolhe o site quando o consentimento cobre vários. Os times definem `tracker: { provider: jira, team: <CHAVE DO PROJETO> }`. As suas issues do Jira que começaram ou terminaram chegam ao rascunho, às sugestões (uma issue em andamento há `card_stale_days`), aos impedimentos (links de issue, encaminhados aos responsáveis pelas issues que bloqueiam) e ao relatório de produção. O Standcast nunca escreve no Jira. O Jira é opcional num servidor: sem `JIRA_CLIENT_ID` e `JIRA_CLIENT_SECRET`, o cartão diz que ele não está disponível e mais nada muda. Veja [Integrações](/pt-BR/integrations) e [Conecte o Jira](/pt-BR/admin/install#conecte-o-jira-opcional).
+- As pessoas são ligadas à conta da Atlassian pelo e-mail (a conta que conectou o Jira precisa da permissão **Browse users and groups**), depois por `members.<login>.jira` no `standcast.yml`, depois vinculando a própria conta com `standcast link jira` ou **Vincular minha conta do Jira**. A aba Pessoas mostra a origem de cada vínculo. A skill `/daily` avisa quem não for achado no Jira para rodar `standcast link jira`.
+- O Standcast informa à Atlassian os ids de conta guardados a cada ciclo (7 dias por padrão) e apaga os vínculos do Jira de uma instalação 14 dias depois que a conexão quebrou. Veja [Privacidade](/pt-BR/privacy#jira).
+- O relatório de produção envia ao DeepSeek o resumo, a descrição e as labels de uma issue do Jira ligada, como já faz com os cards do Linear. A página de privacidade agora diz isso também para o Linear.
+- A landing page, a documentação e a imagem de pré-visualização de links listam o Jira como disponível.
+
 ### 0.25.1 — 17/12/2026
 
 - Em clientes que dizem suportar formulários mas nunca os mostram, como o app desktop do Claude, enviar a daily não falha mais sempre com `not_confirmed`. Quando o formulário de confirmação volta sem confirmação mais rápido do que uma pessoa responderia, nada é enviado, e o agente confirma a daily com você no chat até o fim da sessão.

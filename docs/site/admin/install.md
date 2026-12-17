@@ -26,23 +26,25 @@ The app asks for these permissions:
 
 After the install, GitHub sends you to `https://app.standcast.app/setup?installation_id=<id>`. Sign in with GitHub when asked. An install that still opens `https://api.standcast.app/setup` is redirected there, and the `installation_id` is kept. If the page says "This installation is still being processed", leave it open: it checks again by itself every 3 seconds, up to 20 times, and goes to the setup page as soon as the installation is ready. After that, **Refresh the page** checks again.
 
-Any member of the organization who signs in can open the setup page. Only admins can connect or reconnect Slack and Linear and link Google Chat spaces, and only admins see the **API keys** and **Webhooks** sections. An admin is a GitHub organization admin, or the account owner for a personal account.
+Any member of the organization who signs in can open the setup page. Only admins can connect or reconnect Slack, Linear and Jira and link Google Chat spaces, and only admins see the **API keys** and **Webhooks** sections. An admin is a GitHub organization admin, or the account owner for a personal account.
 
-At the top is the **Get started** card, a list of five steps in this order:
+At the top is the **Get started** card, a list of up to six steps in this order:
 
 1. **Install the GitHub App**
 2. **Connect Slack or Google Chat**
 3. **Create standcast.yml**
 4. **Connect Linear**, listed only when a team uses `tracker.provider: linear`
-5. **Bring your team**
+5. **Connect Jira**, listed only when a team uses `tracker.provider: jira`
+6. **Bring your team**
 
-A badge in the header counts the steps, for example **2 of 3 steps done**. It counts every step except **Bring your team**. The screen numbers the steps in order, so without Linear **Bring your team** is step 4; the Linear step only appears when a team uses Linear. Each step has a badge: **Done**, **To do**, **Needs attention**, or **Next**. The first step that is not done is the next one: it is marked **Next** and carries its action, such as **Connect Slack**, **Create standcast.yml from the template** or **Connect Linear**. When every counted step is done, the title becomes **Setup complete** and a **Hide** button appears. Hiding the card is remembered in that browser only.
+A badge in the header counts the steps, for example **2 of 3 steps done**. It counts every step except **Bring your team**. The screen numbers the steps in order, so without Linear and Jira **Bring your team** is step 4; the Linear and Jira steps only appear when a team uses them. Each step has a badge: **Done**, **To do**, **Needs attention**, or **Next**. The first step that is not done is the next one: it is marked **Next** and carries its action, such as **Connect Slack**, **Create standcast.yml from the template**, **Connect Linear** or **Connect Jira**. When every counted step is done, the title becomes **Setup complete** and a **Hide** button appears. Hiding the card is remembered in that browser only.
 
 Below the card, the page has one section per piece:
 
 - **GitHub App**: installed on your organization, with a warning when Standcast lost access to the configuration repository;
 - **Slack**: **Connect Slack**, or **Reconnect Slack** once connected, for admins;
 - **Linear**: **Connect Linear**, or **Reconnect Linear** once connected, for admins. It shows **Optional** when no team uses Linear;
+- **Jira**: **Connect Jira**, or **Reconnect Jira** and **Disconnect Jira** once connected, for admins. It shows **Optional** when no team uses Jira, and "Jira is not available on this server." when the server has no Jira app;
 - **Google Chat**: the linked spaces and, for admins, a **Link code** field with **Link space**. It shows **Optional** until a space is linked, and **Unavailable** when the server has no Google Chat app;
 - **standcast.yml file**: the state of the file and the repository it comes from. When it does not exist, a button to create it from a template, and the template itself. When it exists, **Edit on GitHub**, even while the file is invalid. A valid file adds one card per team, with its channel and times, and an invalid one adds a table of its errors. When the file is in a public repository and has identity overrides under `members`, a warning asks you to move it to `.github-private` or remove the overrides.
 
@@ -90,9 +92,26 @@ This step is listed in **Get started** only when a team uses `tracker.provider: 
 - Only an admin can connect or reconnect Linear. While Linear is not connected, or stopped working, other members see "Only an admin can connect or reconnect Linear."
 - If Linear access is revoked, the step shows the **Needs attention** badge, "Linear stopped working", `The connection to the <workspace> workspace stopped working. Reconnect Linear.` and **Reconnect Linear**. Until then, Linear features pause silently: drafts have no cards, card blockers go to the managers, and card suggestions are kept as they are.
 - Reconnecting a different workspace clears the Linear links of the installation. People are linked again when they sign in and whenever `standcast.yml` changes.
-- The page warns "This team uses Linear, but Linear is not connected to this installation yet." when a team has `tracker.provider: linear` and Linear is not connected. For `tracker.provider: jira` it shows "The Jira integration is not available yet."
+- The page warns "This team uses Linear, but Linear is not connected to this installation yet." when a team has `tracker.provider: linear` and Linear is not connected.
 
 Then set the tracker per team in `standcast.yml`. See [`tracker`](/admin/configuration#tracker) and [Identity mapping](/admin/configuration#identity-mapping). What Standcast reads is in [Privacy](/privacy#linear).
+
+## Connect Jira (optional)
+
+This step is listed in **Get started** only when a team uses `tracker.provider: jira`. It needs a server with a Jira app registered (see [docs/jira-app.md](https://github.com/ImFelipeOliveira/standcast/blob/main/docs/jira-app.md)). Without one, the card says "Jira is not available on this server." and nothing else changes. Skip the step if your teams do not use Jira.
+
+1. An admin clicks **Connect Jira** in the Jira card of the **Connections** section of Settings and approves the app on the Atlassian consent screen. The permissions are read-only: Jira issues, Jira users and the signed-in account's own id.
+2. When the consent covers more than one Jira site, Standcast asks which one to use: "Choose the Jira site Standcast should use." Pick a site, for example `acme` (`acme.atlassian.net`). One site per installation.
+3. The card then shows `Connected to <site> (<host>).`, with **Reconnect Jira** and **Disconnect Jira**. Disconnecting asks first ("Disconnect Jira?"): Standcast stops reading Jira and deletes the Jira accounts it linked to people, so teams that use Jira lose their issues in the daily until Jira is connected again.
+
+- Connect with an account that can browse the teams' projects and has the **Browse users and groups** permission, such as an admin or a service account. Standcast needs that permission to match people to their Atlassian account by email.
+- That account is linked automatically, because it can always see its own email. It should not use **Link my Jira account** or `standcast link jira`. If it does and Jira then shows as disconnected, reconnect.
+- Use a different Atlassian account for each Standcast organization. One Atlassian account connected to two organizations may make each disconnect the other.
+- Only an admin can connect, reconnect or disconnect Jira. Other members see "Only an admin can connect, reconnect or disconnect Jira."
+- If Atlassian stops accepting the connection, the card shows **Needs attention**, "Jira stopped working", `The connection to <site> stopped working. Reconnect Jira.` and the date Standcast will delete the Jira links if Jira stays disconnected: 14 days after the connection broke. Until then, Jira features pause silently: drafts have no Jira issues and issue blockers go to the managers.
+- The page warns "This team uses Jira, but Jira is not connected to this installation yet." when a team has `tracker.provider: jira` and Jira is not connected, and "This team uses Jira, but Jira is not available on this server." when the server has no Jira app.
+
+People are matched to their Atlassian account by email, then by `members.<login>.jira` in `standcast.yml`, then by linking their own account. See [Identity mapping](/admin/configuration#identity-mapping) and [Jira](/members/getting-started#jira). What Standcast reads is in [Privacy](/privacy#jira).
 
 ## 5. Bring your team
 
@@ -131,4 +150,5 @@ When a push to any branch of the `.github-private` or `.github` repository touch
 - Ask each member to follow [Write your first daily](/members/getting-started). People are matched to their Slack user when they sign in, so they should sign in after Slack is connected.
 - On Google Chat, ask each member to click **Link my account** under the team digest or mention the app in the space. Signing in first is optional.
 - If you use Linear, ask each member to sign in after Linear is connected, so their Linear user is linked.
+- If you use Jira, people are matched by email after Jira is connected. Anyone Standcast cannot match runs `standcast link jira` or clicks **Link my Jira account** on their account page. The **People and links** tab shows who is linked.
 - Create [API keys](/admin/api-keys) or [webhooks](/admin/webhooks) if other systems need the data.

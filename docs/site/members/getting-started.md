@@ -18,15 +18,16 @@ You do not install the CLI and you do not restart. The plugin starts the Standca
 Type `/daily`. The first time:
 
 1. If you are not signed in yet, or your account had no organization with Standcast when you last signed in, Claude shows a GitHub link and a code, and your browser opens. Enter the code and authorize Standcast. Claude waits until you authorize. If there is still no organization after that, ask an admin to install Standcast.
-2. Claude lists what is still missing from your account, one line each with what to do: Slack, Google Chat and Linear. This never blocks the daily; you can fix it later.
+2. Claude lists what is still missing from your account, one line each with what to do: Slack, Google Chat, Linear and Jira. This never blocks the daily; you can fix it later.
 3. You write and confirm the daily as usual. See [Claude Code skill](/members/claude-code).
 
-Standcast builds a draft of yesterday from your GitHub activity since your last daily, plus your own Linear cards if your organization connected Linear. You fix yesterday, then write today, any blockers and, if you need something from someone, a support request. You see the final daily and confirm it. Nothing is sent before that.
+Standcast builds a draft of yesterday from your GitHub activity since your last daily, plus your own Linear cards or Jira issues if your organization connected Linear or Jira. You fix yesterday, then write today, any blockers and, if you need something from someone, a support request. You see the final daily and confirm it. Nothing is sent before that.
 
 The links `/daily` can list:
 
 - **Slack:** Standcast looks for you by your GitHub email. If your Slack email is different, ask an admin to link you under Settings → People.
 - **Linear:** the same, by your GitHub email.
+- **Jira:** Standcast matches you to your Atlassian account by email. Atlassian usually hides emails, so if it cannot find you, run `standcast link jira` (add `--org <login>` for another organization). It prints a URL and opens your browser, where you sign in to the web app and to Atlassian. You can also click **Link my Jira account** on your account page in the web app. Standcast reads only your account id and does not keep the Atlassian tokens. Your admin can also set `members.<your-login>.jira` in `standcast.yml`. If you are the person who connected Jira for the organization, you are already linked: do not link again, because if Jira then shows as disconnected, an admin has to reconnect it.
 - **Google Chat:** click **Link my account** under your team's digest, or mention the Standcast app in the team's space. To get reminders, also send the app a direct message once: Google Chat lets the app message you only after that. See [Google Chat](/admin/google-chat#how-people-are-linked).
 
 ## Without Node.js or in other MCP clients

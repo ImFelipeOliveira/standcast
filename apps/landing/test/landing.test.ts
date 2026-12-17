@@ -553,6 +553,21 @@ describe('landing', () => {
     }
   });
 
+  test('jira is presented as available and not as coming', () => {
+    for (const page of pagesOf('home')) {
+      const html = read(page.file);
+      expect(html, page.file).toContain('<h3>Jira</h3>');
+      const chips = block(html, '<ul class="chips">', '</ul>');
+      expect(chips, page.file).not.toContain('Jira');
+      expect(chips, page.file).toContain('ClickUp');
+    }
+    for (const file of PAGES.flatMap((page) => [page.file, `${page.path.slice(1)}index.md`])) {
+      expect(read(file), file).not.toMatch(/Jira,? (ClickUp|e outros|and others)/);
+    }
+    expect(read('llms.txt')).toContain('Jira');
+    expect(read('llms.txt')).not.toMatch(/Jira[^.\n]*(coming|not connected)/);
+  });
+
   test('pricing names no price before it is announced', () => {
     for (const page of pagesOf('pricing')) {
       const main = block(read(page.file), /<main\b/, '</main>');

@@ -117,6 +117,7 @@ Standcast keeps the writing where people already work, inside their agent, and t
 - **Blocker routing.** A new blocker goes by direct message to the people you pick or, without a pick, to whoever can help: the pull request's reviewers, then its CODEOWNERS, then the team managers.
 - **Slack or Google Chat.** Each team picks its chat in `standcast.yml`. On Google Chat, add the Standcast app to a space and link it with the code it posts; people link themselves by sending the app a direct message.
 - **Linear cards.** Connect one Linear workspace (read-only) and your own cards that started or finished appear in your draft. A blocker that links a card goes to the people who own the blocking card.
+- **Jira issues.** Connect one Jira Cloud site (read-only) and your own issues that started or finished appear in your draft, next to GitHub. Blockers that link an issue are routed like Linear cards. Standcast never writes to Jira.
 - **Suggested blockers, only for you.** A pull request waiting too long for review, CI failing for a day or a card in progress for days shows up in your own draft. You confirm or ignore it; nobody else ever sees it.
 - **Several teams, one daily.** People in two teams write once and appear in both digests.
 - **Configuration as code.** A single `standcast.yml` in your private `.github-private` repository (or in `.github`). Every push and pull request that changes `standcast.yml` is validated by a `Standcast config` check run with the error on the right line, and an invalid push never breaks anything: the last valid version stays in effect.
@@ -179,7 +180,7 @@ Every key is documented in the [configuration reference](https://docs.standcast.
 
 ## Privacy principles
 
-- **Your code is never read.** Standcast reads `standcast.yml`, team and organization membership, and the titles, links and dates of your own pull requests, reviews and commits. If you connect Linear, it also reads card titles, links, states and dates, never descriptions or comments.
+- **Your code is never read.** Standcast reads `standcast.yml`, team and organization membership, and the titles, links and dates of your own pull requests, reviews and commits. If you connect Linear, it also reads card titles, links, states and dates, and if you connect Jira, issue summaries, links, status categories and dates. Descriptions and labels are read only for the production report, and comment text never.
 - **Nothing is sent without your confirmation.**
 - **No rankings, scores or productivity metrics**, in any plan, ever.
 - **No AI model processes your data on the Standcast servers.** The writing happens in your own agent.
@@ -224,7 +225,7 @@ docker build --build-arg APP=worker -t standcast-worker .
 
 - The api runs the migrations on startup, so run a single api replica. Both services need Postgres.
 - Every variable is listed in [`.env.example`](.env.example).
-- Register the apps with [docs/github-app.md](docs/github-app.md) (or [the manifest](docs/github-app-manifest.json)), [docs/slack-app-manifest.yml](docs/slack-app-manifest.yml) and [docs/linear-app.md](docs/linear-app.md). `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` are required on the api and the worker.
+- Register the apps with [docs/github-app.md](docs/github-app.md) (or [the manifest](docs/github-app-manifest.json)), [docs/slack-app-manifest.yml](docs/slack-app-manifest.yml) [docs/linear-app.md](docs/linear-app.md) and, optionally, [docs/jira-app.md](docs/jira-app.md). `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` are required on the api and the worker; `JIRA_CLIENT_ID` and `JIRA_CLIENT_SECRET` are optional and must be set together.
 - Google Chat is optional: create the Chat app with [docs/google-chat-app.md](docs/google-chat-app.md), then set `GOOGLE_CHAT_SERVICE_ACCOUNT` (the base64 of the service account JSON key) on the api and the worker, and `GOOGLE_CHAT_PROJECT_NUMBER` (the Google Cloud project number, api only, required with the key). The Chat app authentication audience must be **Project number**. Without the key, Google Chat is off.
 
 ## Development
@@ -267,7 +268,8 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for commit co
 - [x] `standcast.yml` validation as a GitHub check run
 - [x] Linear integration: cards in the draft, card blocker routing and stale card suggestions
 - [x] Google Chat: digests, threads and direct messages through the Standcast app
-- [ ] Jira, then ClickUp, Asana and GitHub Projects
+- [x] Jira Cloud integration: issues in the draft, issue blocker routing and stale issue suggestions
+- [ ] ClickUp, Asana and GitHub Projects
 - [ ] Microsoft Teams and Discord
 
 ## Sponsors

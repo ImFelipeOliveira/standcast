@@ -38,7 +38,7 @@ No. There are no rankings, scores, commit counts per person or per-person aggreg
 
 ## Which integrations work today?
 
-GitHub, Linear, Slack and Google Chat work today. Jira, ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord are coming and are not connected yet, so Standcast reads nothing from them. See [Integrations](/integrations).
+GitHub, Linear, Jira, Slack and Google Chat work today. ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord are coming and are not connected yet, so Standcast reads nothing from them. See [Integrations](/integrations).
 
 ## Are there reminders for people who did not send the daily?
 

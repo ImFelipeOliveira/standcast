@@ -26,23 +26,25 @@ O app pede estas permissões:
 
 Depois da instalação, o GitHub leva você para `https://app.standcast.app/setup?installation_id=<id>`. Entre com o GitHub quando pedir. Uma instalação que ainda abre `https://api.standcast.app/setup` é redirecionada para lá, e o `installation_id` é mantido. Se a página disser "Esta instalação ainda está sendo processada", deixe-a aberta: ela verifica de novo sozinha a cada 3 segundos, até 20 vezes, e vai para a página de setup assim que a instalação fica pronta. Depois disso, **Atualizar a página** verifica de novo.
 
-Qualquer membro da organização que entrar pode abrir a página de setup. Só admins podem conectar ou reconectar o Slack e o Linear e vincular espaços do Google Chat, e só admins veem as seções **API keys** e **Webhooks**. Admin é quem é admin da organização no GitHub, ou o dono da conta, numa conta pessoal.
+Qualquer membro da organização que entrar pode abrir a página de setup. Só admins podem conectar ou reconectar o Slack, o Linear e o Jira e vincular espaços do Google Chat, e só admins veem as seções **API keys** e **Webhooks**. Admin é quem é admin da organização no GitHub, ou o dono da conta, numa conta pessoal.
 
-No topo fica o cartão **Primeiros passos**, uma lista de cinco passos nesta ordem:
+No topo fica o cartão **Primeiros passos**, uma lista de até seis passos nesta ordem:
 
 1. **Instale o GitHub App**
 2. **Conecte o Slack ou o Google Chat**
 3. **Crie o standcast.yml**
 4. **Conecte o Linear**, listado só quando algum time usa `tracker.provider: linear`
-5. **Traga o seu time**
+5. **Conecte o Jira**, listado só quando algum time usa `tracker.provider: jira`
+6. **Traga o seu time**
 
-Um selo no cabeçalho conta os passos, por exemplo **2 de 3 etapas concluídas**. Ele conta todos os passos, menos **Traga o seu time**. A tela numera os passos em ordem, então sem o Linear **Traga o seu time** é o passo 4; o passo do Linear só aparece quando um time usa o Linear. Cada passo tem um selo: **Feito**, **Pendente**, **Requer atenção** ou **Próximo**. O primeiro passo que não está feito é o próximo: ele leva o selo **Próximo** e a sua ação, como **Conectar Slack**, **Criar standcast.yml com o modelo** ou **Conectar o Linear**. Quando todos os passos contados estão feitos, o título vira **Configuração concluída** e aparece o botão **Ocultar**. Ocultar o cartão vale só nesse navegador.
+Um selo no cabeçalho conta os passos, por exemplo **2 de 3 etapas concluídas**. Ele conta todos os passos, menos **Traga o seu time**. A tela numera os passos em ordem, então sem o Linear e o Jira **Traga o seu time** é o passo 4; os passos do Linear e do Jira só aparecem quando um time os usa. Cada passo tem um selo: **Feito**, **Pendente**, **Requer atenção** ou **Próximo**. O primeiro passo que não está feito é o próximo: ele leva o selo **Próximo** e a sua ação, como **Conectar Slack**, **Criar standcast.yml com o modelo**, **Conectar o Linear** ou **Conectar o Jira**. Quando todos os passos contados estão feitos, o título vira **Configuração concluída** e aparece o botão **Ocultar**. Ocultar o cartão vale só nesse navegador.
 
 Abaixo do cartão, a página tem uma seção para cada peça:
 
 - **GitHub App**: instalado na sua organização, com um aviso quando o Standcast perdeu o acesso ao repositório de configuração;
 - **Slack**: **Conectar Slack**, ou **Reconectar Slack** depois de conectado, para admins;
 - **Linear**: **Conectar o Linear**, ou **Reconectar o Linear** depois de conectado, para admins. Mostra **Opcional** quando nenhum time usa o Linear;
+- **Jira**: **Conectar o Jira**, ou **Reconectar o Jira** e **Desconectar o Jira** depois de conectado, para admins. Mostra **Opcional** quando nenhum time usa o Jira, e "O Jira não está disponível neste servidor." quando o servidor não tem app do Jira;
 - **Google Chat**: os espaços vinculados e, para admins, um campo **Código de vínculo** com **Vincular espaço**. Mostra **Opcional** até um espaço ser vinculado, e **Indisponível** quando o servidor não tem app do Google Chat;
 - **Arquivo standcast.yml**: o estado do arquivo e o repositório de onde ele vem. Quando ele não existe, um botão para criá-lo a partir de um modelo, e o próprio modelo. Quando existe, **Editar no GitHub**, mesmo com o arquivo inválido. Um arquivo válido mostra também um cartão por time, com o canal e os horários, e um inválido, uma tabela com os erros. Quando o arquivo está em um repositório público e tem overrides de identidade em `members`, um aviso pede para movê-lo para o `.github-private` ou remover os overrides.
 
@@ -90,9 +92,26 @@ Este passo só é listado em **Primeiros passos** quando algum time usa `tracker
 - Só um admin pode conectar ou reconectar o Linear. Enquanto o Linear não está conectado, ou parou de funcionar, os outros membros veem "Só um admin pode conectar ou reconectar o Linear."
 - Se o acesso ao Linear for revogado, a etapa mostra o selo **Requer atenção**, "O Linear parou de funcionar", `A conexão com o workspace <workspace> parou de funcionar. Reconecte o Linear.` e **Reconectar o Linear**. Até lá, os recursos do Linear pausam em silêncio: os rascunhos ficam sem cards, os impedimentos de card vão para os gestores e as sugestões de card ficam como estão.
 - Reconectar um workspace diferente apaga as ligações com o Linear da instalação. As pessoas são ligadas de novo quando entram e sempre que o `standcast.yml` muda.
-- A página avisa "Este time usa o Linear, mas o Linear ainda não está conectado a esta instalação." quando um time tem `tracker.provider: linear` e o Linear não está conectado. Para `tracker.provider: jira`, mostra "A integração com o Jira ainda não está disponível."
+- A página avisa "Este time usa o Linear, mas o Linear ainda não está conectado a esta instalação." quando um time tem `tracker.provider: linear` e o Linear não está conectado.
 
 Depois, defina o tracker de cada time no `standcast.yml`. Veja [`tracker`](/pt-BR/admin/configuration#tracker) e [Mapeamento de identidades](/pt-BR/admin/configuration#mapeamento-de-identidades). O que o Standcast lê está em [Privacidade](/pt-BR/privacy#linear).
+
+## Conecte o Jira (opcional)
+
+Este passo só é listado em **Primeiros passos** quando algum time usa `tracker.provider: jira`. Ele precisa de um servidor com um app do Jira registrado (veja [docs/jira-app.md](https://github.com/ImFelipeOliveira/standcast/blob/main/docs/jira-app.md)). Sem ele, o cartão diz "O Jira não está disponível neste servidor." e mais nada muda. Pule o passo se os seus times não usam o Jira.
+
+1. Um admin clica em **Conectar o Jira** no cartão do Jira da seção **Conexões** da Configuração e aprova o app na tela de consentimento da Atlassian. As permissões são só de leitura: issues do Jira, usuários do Jira e o id da própria conta que entrou.
+2. Quando o consentimento cobre mais de um site do Jira, o Standcast pergunta qual usar: "Escolha o site do Jira que o Standcast deve usar." Escolha um site, por exemplo `acme` (`acme.atlassian.net`). Um site por instalação.
+3. O cartão passa a mostrar `Conectado a <site> (<host>).`, com **Reconectar o Jira** e **Desconectar o Jira**. Desconectar pergunta antes ("Desconectar o Jira?"): o Standcast para de ler o Jira e apaga as contas do Jira vinculadas às pessoas, então os times que usam o Jira ficam sem as issues na daily até você conectar o Jira de novo.
+
+- Conecte com uma conta que consiga ver os projetos dos times e tenha a permissão **Browse users and groups** (ver usuários e grupos), como um admin ou uma conta de serviço. O Standcast precisa dessa permissão para ligar as pessoas à conta da Atlassian pelo e-mail.
+- Essa conta é vinculada automaticamente, porque sempre enxerga o próprio e-mail. Ela não deve usar **Vincular minha conta do Jira** nem `standcast link jira`. Se usar e o Jira passar a aparecer como desconectado, reconecte.
+- Use uma conta da Atlassian diferente para cada organização do Standcast. Uma mesma conta conectada a duas organizações pode fazer cada uma desconectar a outra.
+- Só um admin pode conectar, reconectar ou desconectar o Jira. Os outros membros veem "Só um admin pode conectar, reconectar ou desconectar o Jira."
+- Se a Atlassian deixar de aceitar a conexão, o cartão mostra **Requer atenção**, "O Jira parou de funcionar", `A conexão com <site> parou de funcionar. Reconecte o Jira.` e a data em que o Standcast apaga os vínculos do Jira se ele continuar desconectado: 14 dias depois que a conexão quebrou. Até lá, os recursos do Jira pausam em silêncio: os rascunhos ficam sem issues do Jira e os impedimentos de issue vão para os gestores.
+- A página avisa "Este time usa o Jira, mas o Jira ainda não está conectado a esta instalação." quando um time tem `tracker.provider: jira` e o Jira não está conectado, e "Este time usa o Jira, mas o Jira não está disponível neste servidor." quando o servidor não tem app do Jira.
+
+As pessoas são ligadas à conta da Atlassian pelo e-mail, depois por `members.<login>.jira` no `standcast.yml`, depois pela própria pessoa vinculando a conta. Veja [Mapeamento de identidades](/pt-BR/admin/configuration#mapeamento-de-identidades) e [Jira](/pt-BR/members/getting-started#jira). O que o Standcast lê está em [Privacidade](/pt-BR/privacy#jira).
 
 ## 5. Traga o seu time
 
@@ -131,4 +150,5 @@ Quando um push em qualquer branch do repositório `.github-private` ou `.github`
 - Peça a cada membro para seguir o guia [Escreva sua primeira daily](/pt-BR/members/getting-started). As pessoas são ligadas ao usuário do Slack quando entram, então elas devem entrar depois que o Slack estiver conectado.
 - No Google Chat, peça a cada membro para clicar em **Vincular minha conta** embaixo do consolidado do time ou mencionar o app no espaço. Entrar antes é opcional.
 - Se você usa o Linear, peça a cada membro para entrar depois que o Linear estiver conectado, para o usuário dele no Linear ser ligado.
+- Se você usa o Jira, as pessoas são ligadas pelo e-mail depois que o Jira é conectado. Quem o Standcast não conseguir ligar roda `standcast link jira` ou clica em **Vincular minha conta do Jira** na página da conta. A aba **Pessoas e vínculos** mostra quem está vinculado.
 - Crie [API keys](/pt-BR/admin/api-keys) ou [webhooks](/pt-BR/admin/webhooks) se outros sistemas precisarem dos dados.

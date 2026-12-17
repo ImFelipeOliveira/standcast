@@ -1,6 +1,6 @@
 # How it works
 
-> From your work to one team digest. Standcast drafts your daily from GitHub and Linear, you confirm it in your AI agent or the terminal, and each team gets one digest in Slack or Google Chat at the time it chose. [Jira, ClickUp and others are coming.](https://standcast.app/#integrations)
+> From your work to one team digest. Standcast drafts your daily from GitHub and Linear or Jira, you confirm it in your AI agent or the terminal, and each team gets one digest in Slack or Google Chat at the time it chose. [ClickUp and others are coming.](https://standcast.app/#integrations)
 
 ## A day with Standcast
 
@@ -15,8 +15,8 @@ Set two times in standcast.yml. Standcast runs the rest. This team has `remind_a
 
 Collects, consolidates and delivers. You only write.
 
-- **A draft from real work.** Pull requests opened, merged and reviewed, commits by repository, and Linear cards that started or finished. Monday covers the weekend.
-- **Blockers reach who can help.** A blocker that links a pull request goes to its reviewers, then CODEOWNERS, then the team managers. A Linear card goes to the owner of the blocking card.
+- **A draft from real work.** Pull requests opened, merged and reviewed, commits by repository, and Linear cards and Jira issues that started or finished. Monday covers the weekend.
+- **Blockers reach who can help.** A blocker that links a pull request goes to its reviewers, then CODEOWNERS, then the team managers. A Linear card or Jira issue goes to the owner of the blocking card.
 - **Nothing sent without you.** The MCP submit tool needs `confirmed: true`, which the agent passes only after you approve the text.
 - **Several teams, one daily.** Write once and appear in every team digest you belong to, each in its own time zone and workdays.
 - **Managers read from their agent.** Team digests, dailies and blockers for the last 90 days, through MCP read tools. Confirmed content only.

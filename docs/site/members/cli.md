@@ -24,7 +24,7 @@ Revokes the session on the server and deletes the local credentials file. It pri
 
 ### `standcast whoami`
 
-Prints your login and organizations from the saved credentials, plus `links`: your links (Slack, Google Chat, Linear) in each organization. `links` is left out when the API does not answer.
+Prints your login and organizations from the saved credentials, plus `links`: your links (Slack, Google Chat, Linear, Jira) in each organization. `links` is left out when the API does not answer.
 
 ```json
 {"login":"alice","orgs":[{"installationId":12345678,"login":"acme"}]}
@@ -71,8 +71,8 @@ Prints the draft of your daily for the organization:
 - `date`: the standup date this daily will count for.
 - `since`: the start of the activity window.
 - `teams`: your teams in this organization.
-- `activity`: up to 50 items, newest first. `kind` is `pr_opened`, `pr_merged`, `pr_deployed`, `review`, `commits`, `card_started`, `card_moved` or `card_done`. Commits are grouped per repository, with `count`. `pr_deployed` is your pull request reaching the staging or production branch of your team's production report, with `branch` and `environment` (`staging` or `production`). `card_moved` is your card changing state, with `state` and, when Linear has it, `previousState`. For cards, `repo` is the Linear team key and `url` is the card link, which you can use as the link of a blocker.
-- `suggestions`: possible blockers Standcast noticed for you, each `{ id, kind, ref, since }`. `kind` is `pr_no_review` (your pull request without review), `ci_failing` (checks failing on it for 24 hours) or `card_stale` (one of your Linear cards in progress for `card_stale_days`). Only you see them. See [`standcast suggestion`](#standcast-suggestion).
+- `activity`: up to 50 items, newest first. `kind` is `pr_opened`, `pr_merged`, `pr_deployed`, `review`, `commits`, `card_started`, `card_moved` or `card_done`. Commits are grouped per repository, with `count`. `pr_deployed` is your pull request reaching the staging or production branch of your team's production report, with `branch` and `environment` (`staging` or `production`). `card_moved` is your card changing state, with `state` and, when Linear has it, `previousState`. For Jira issues, only `card_started` and `card_done` appear, from the status category and the time it changed; there is no `card_moved`. For cards, `repo` is the Linear team key or the Jira project key and `url` is the card or issue link, which you can use as the link of a blocker.
+- `suggestions`: possible blockers Standcast noticed for you, each `{ id, kind, ref, since }`. `kind` is `pr_no_review` (your pull request without review), `ci_failing` (checks failing on it for 24 hours) or `card_stale` (one of your Linear cards or Jira issues in progress for `card_stale_days`). Only you see them. See [`standcast suggestion`](#standcast-suggestion).
 
 #### Planned against done and pending
 
@@ -253,6 +253,14 @@ standcast away cancel <id>
 - Use `--org <login>` when you belong to more than one organization.
 - Dates are `YYYY-MM-DD`. The output is JSON, on stdout.
 - An invalid period gives `error invalid_away_period`, and an overlap gives `error away_overlap`.
+
+### `standcast link jira`
+
+Links your Atlassian account to your Jira team when Standcast cannot find you by email. It prints the URL `<api>/connect/jira/me?org=<login>` and opens your browser, where you sign in to the web app and to Atlassian. Pass `--org <login>` for the organization, or leave it out when you have only one. Standcast reads only your account id and discards the Atlassian tokens at once. The account that connected Jira for the organization is already linked and should not run this: if Jira then shows as disconnected, an admin reconnects it. Any other argument than `jira` prints `Usage: standcast link jira [--org <login>]`.
+
+```sh
+standcast link jira --org acme
+```
 
 ### `standcast mcp`
 

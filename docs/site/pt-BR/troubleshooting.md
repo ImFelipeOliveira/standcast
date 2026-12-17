@@ -72,6 +72,17 @@ A página de setup diz que a conexão com o seu workspace do Linear "parou de fu
 3. **Você está ligado ao seu usuário no Linear.** O Standcast usa `members.<seu-login>.linear` (um e-mail) ou, sem ele, o seu e-mail principal verificado do GitHub. Se o seu e-mail no Linear é outro, peça ao admin para definir `members.<seu-login>.linear`. As ligações são feitas quando você entra depois que o Linear foi conectado, e a `/daily` procura de novo a cada rascunho, então a próxima `/daily` pega assim que os e-mails baterem.
 4. **O card mudou na janela.** Só aparecem os cards seus que foram para em andamento, ou foram concluídos, desde a sua última daily. Cards de outro workspace do Linear nunca são lidos.
 
+## A página de setup diz que a conexão com o Jira parou de funcionar
+
+O cartão do Jira diz "O Jira parou de funcionar" e mostra a data em que o Standcast apaga os vínculos do Jira. A Atlassian parou de aceitar a conexão, em geral porque o acesso foi revogado ou a conta que conectou o Jira perdeu permissões. Peça a um admin para clicar em **Reconectar o Jira**. Até lá, os recursos do Jira pausam em silêncio: os rascunhos ficam sem issues do Jira e os impedimentos de issue vão para os gestores. Se o Jira não for reconectado, o Standcast apaga os vínculos do Jira 14 dias depois que a conexão quebrou, e as pessoas precisam ser ligadas de novo ou vincular as próprias contas. O mesmo pode acontecer com a outra organização quando uma mesma conta da Atlassian foi conectada a duas organizações do Standcast: use uma conta diferente para cada uma. Também pode acontecer depois que a conta que conectou o Jira usou **Vincular minha conta do Jira** ou `standcast link jira`: essa conta já está vinculada, então reconecte o Jira e não vincule de novo.
+
+## As minhas issues do Jira não aparecem no rascunho
+
+1. **O Jira está conectado.** Veja a página de setup. "O Jira não está disponível neste servidor." quer dizer que o servidor não tem app do Jira; fale com quem o administra. Se ela diz que o Jira parou de funcionar, peça a um admin para reconectar.
+2. **O seu primeiro time usa o Jira.** As issues vêm do tracker do seu primeiro time no `standcast.yml`, o primeiro que lista você. Confira `tracker: { provider: jira, team: ENG }` nesse time, onde `team` é a chave do projeto no Jira. Ela limita as issues a esse projeto.
+3. **Você está ligado à sua conta da Atlassian.** O Standcast liga você pelo e-mail, o que exige que a conta que conectou o Jira tenha a permissão **Browse users and groups** e que o seu e-mail seja visível para ela. Senão, rode `standcast link jira` ou clique em **Vincular minha conta do Jira** na página da sua conta. A aba **Pessoas e vínculos** mostra o seu vínculo e de onde ele veio. Um admin também pode definir `members.<seu-login>.jira` com o seu account id da Atlassian, que então vale mais que o e-mail e que o seu próprio vínculo.
+4. **A issue mudou de categoria de status na janela.** Só aparecem as issues atribuídas a você que foram para em andamento, ou para concluído, desde a sua última daily. Uma mudança entre dois status da mesma categoria não aparece.
+
 ## O consolidado não chegou
 
 Abra a página de setup e confira, nesta ordem:

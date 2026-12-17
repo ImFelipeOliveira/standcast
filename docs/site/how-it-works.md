@@ -17,8 +17,9 @@ Alice runs `/daily` in Claude Code. The skill asks Standcast for a draft. Standc
 - commits she authored, grouped by repository;
 - her pull requests that reached the staging or production branch of her team's [production report](/admin/production-report), when the report is on: `pr_deployed`, with the `branch` and the `environment`;
 - her own Linear cards, when the organization connected Linear: `card_started` when a card moved to in progress, `card_done` when it was completed and `card_moved` when it changed state in another way, such as from in progress to in review, with the new `state` and the `previousState`.
+- her own Jira issues, when the organization connected Jira: `card_started` when the status category of an issue changed to in progress and `card_done` when it changed to done. Standcast reads the status category and the time it changed, not the history, so a move between two statuses of the same category, such as In Progress to In Review, is not shown.
 
-The window starts when she sent her last daily, if that was on or after the previous workday. Otherwise it starts at midnight of the previous workday. On Monday, the previous workday is Friday, so the weekend is covered. The cards use the same window. The draft has up to 50 items in total, newest first. If Linear fails, the draft still comes back with the GitHub activity.
+The window starts when she sent her last daily, if that was on or after the previous workday. Otherwise it starts at midnight of the previous workday. On Monday, the previous workday is Friday, so the weekend is covered. The cards use the same window. The draft has up to 50 items in total, newest first. If Linear or Jira fails, the draft still comes back with the GitHub activity.
 
 Alice edits yesterday, writes today and one blocker, asks for a review on her migration as a support request, and confirms. Standcast stores the daily for today's date and posts it right away to `#daily-backend` as its own message, in this order: what she did yesterday, with the dates it covers (on Monday, Friday to Sunday), her focus for today with the date, blockers and support requests. An empty section says so, such as "No blockers.", and each link goes on its own line under its item, after 🔗. In Google Chat a blank line separates the sections. She can send it again: the last version is stored, goes to the webhooks and counts in the digest, but nothing new is posted in the channel that day.
 
@@ -60,17 +61,17 @@ Each new blocker in a submitted daily is sent once by direct message to whoever 
 
 1. The people picked in the blocker's `mentions`, when there are any. The rest of this list is skipped.
 2. A pull request link in your own organization goes to the requested reviewers and the members of requested teams. With none of those, it goes to the CODEOWNERS of the files changed in the pull request, at its base branch, with teams expanded to their members.
-3. A card link in the connected Linear workspace goes to the people it depends on, in this order:
-   1. the assignees of the cards that block it ("blocked by");
+3. A card link in the connected Linear workspace, or an issue link on the connected Jira site, goes to the people it depends on, in this order:
+   1. the assignees of the cards that block it ("blocked by"; in Jira, the issues linked as blocking it);
    2. otherwise, the card's own assignee;
-   3. otherwise, its creator;
+   3. otherwise, its creator (its reporter, in Jira);
    4. otherwise, the managers of the author's first team.
 4. Anything else goes to the managers of the author's first team.
 
 Rules:
 
 - The author never receives their own blocker, and at most 5 people get it.
-- For cards, only people linked to Standcast are considered, and cards from another Linear workspace are never read: they go to the managers. If Linear is not connected or its access was revoked, a card blocker goes to the managers.
+- For cards, only people linked to Standcast are considered, and cards from another Linear workspace or Jira site are never read: they go to the managers. If Linear or Jira is not connected or its access was revoked, a card blocker goes to the managers.
 - If none of the people picked or found has a chat identity, the blocker goes to the managers; if only some of them have one, only those get it, and the managers do not. Without people picked, a pull request GitHub could not read also sends it to the managers.
 - Pull requests from other organizations are not read, and go to the managers.
 - A blocker with a link is identified by the link, so rewording it, changing the people picked or sending the daily again does not send it again. Without a link, the text identifies it. At most 10 different blockers per daily are routed.
@@ -117,9 +118,9 @@ Standcast can notice blockers you may have missed. There are three signals:
 
 - your own open pull request, not a draft, with no review for `pr_review_hours` (default 48) since it was ready for review;
 - failing CI on the head commit of your pull request for 24 hours;
-- one of your Linear cards (`card_stale`) in progress for `signals.card_stale_days` (default 5) days or more, counting from when it was started.
+- one of your Linear cards or Jira issues (`card_stale`) in progress for `signals.card_stale_days` (default 5) days or more, counting from when it was started.
 
-They are checked about an hour before `remind_at`, and, for pull request suggestions, also in real time when a pull request, review or check suite changes. Card suggestions are only checked by the daily scan. Only people who have signed in at least once get them. If your Linear link goes away, your pending card suggestions are resolved.
+They are checked about an hour before `remind_at`, and, for pull request suggestions, also in real time when a pull request, review or check suite changes. Card suggestions are only checked by the daily scan. Only people who have signed in at least once get them. If your Linear or Jira link goes away, your pending card suggestions are resolved.
 
 A suggestion shows only to you, in your draft. It never appears in the digest, the organization or manager tools, webhooks or the setup page. Your manager sees a blocker only after you put it in your daily. With `signals.direct_message: true` (default `false`) you also get a direct message, once per suggestion.
 

@@ -19,13 +19,13 @@ Nothing else to install and no restart. The plugin starts the MCP server with a 
 
 The first time, if you are not signed in yet or your account had no organization with Standcast, `/daily` shows a GitHub link and a code, and your browser opens. Authorize Standcast; `/daily` waits for you and goes on. The credentials are saved in the same place as `standcast login`.
 
-`/daily` then lists the links your account is missing (Slack, Google Chat, Linear), one line each with what to do. It never blocks the daily. See [Write your first daily](/members/getting-started#_2-run-daily).
+`/daily` then lists the links your account is missing (Slack, Google Chat, Linear, Jira), one line each with what to do. For Jira it tells you to run `standcast link jira`, which opens your browser to link your Atlassian account. It never blocks the daily. See [Write your first daily](/members/getting-started#_2-run-daily).
 
 ## Use
 
 Type `/daily`, or ask for it in your words: "my daily", "standup", "what did I do yesterday". The skill:
 
-1. Gets the draft of yesterday from your GitHub activity, your cards if Linear is connected, and your local Claude Code sessions. If you belong to more than one organization, it asks which one.
+1. Gets the draft of yesterday from your GitHub activity, your cards or issues if Linear or Jira is connected, and your local Claude Code sessions. If you belong to more than one organization, it asks which one.
 2. Opens with what you planned in your previous daily, if it is at most 7 days old, and whether each item moved. It says "moved" and what happened, "no activity found", or "unknown" and asks you. What counts is your own commits and reviews on the pull request, the pull request merged or closed, a state change of the card, or your own comment on the card, from the start of the day of your previous daily. This list is shown only to you and is never copied into your daily. A planned item that did not move can still become a focus item for today when you pick it again.
 3. Shows yesterday as a short summary, at most 5 lines grouped by project or theme, and lets you correct, remove or add items. It may add things that really happened in this Claude Code session.
 4. If the draft has suggested blockers, such as your pull request waiting for review, failing checks or a card in progress for days, asks about each one. If it is a real blocker, it goes into your blockers with its link; if not, the skill ignores it and it does not come back unless the signal changes. It never adds a suggestion without your answer, and suggestions are visible only to you.
@@ -37,7 +37,7 @@ Type `/daily`, or ask for it in your words: "my daily", "standup", "what did I d
 10. Shows the final daily, with the people you picked next to each item, and asks for your explicit confirmation.
 11. Sends it, and tells you if it was sent after the digest.
 
-If GitHub or Linear does not answer, you still get your draft. The skill says in one line which source was unavailable and goes on with the rest. Only cards assigned to you count.
+If GitHub, Linear or Jira does not answer, you still get your draft. The skill says in one line which source was unavailable and goes on with the rest. Only cards and issues assigned to you count.
 
 It uses the MCP tools when they are available, and falls back to the `standcast` CLI otherwise.
 

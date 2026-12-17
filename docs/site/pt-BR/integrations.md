@@ -12,6 +12,10 @@ A origem do rascunho: pull requests abertos, mergeados e revisados, e commits, d
 
 Tracker opcional. Um admin conecta um workspace do Linear na página de setup, só leitura. Os seus cards que começaram ou terminaram aparecem no rascunho. Um impedimento ligado a um card vai para quem é dono do card que bloqueia, depois para o responsável pelo card, para quem o criou ou para os gestores do time. Um card parado em andamento pode virar uma sugestão que só você vê. Veja [Instalar](/pt-BR/admin/install#_4-conecte-o-linear-opcional).
 
+### Jira
+
+Tracker opcional, para o Jira Cloud. Um admin conecta um site do Jira na seção **Conexões** da Configuração do [app web](/pt-BR/admin/web-app), só leitura, pelo login da Atlassian. As suas issues do projeto Jira do time que começaram ou terminaram aparecem no rascunho, pela categoria do status e pelo horário em que ela mudou. Um impedimento ligado a uma issue vai para quem é responsável pelas issues que bloqueiam, depois para o responsável pela issue, para quem a reportou ou para os gestores do time. Uma issue parada em andamento pode virar uma sugestão que só você vê. O Standcast nunca escreve no Jira. Veja [Conecte o Jira](/pt-BR/admin/install#conecte-o-jira-opcional) e [Privacidade](/pt-BR/privacy#jira).
+
 ### Slack
 
 Cada daily e um consolidado por time no canal definido no `standcast.yml`, um lembrete por dia e mensagens diretas para impedimentos encaminhados. Veja [Slack](/pt-BR/admin/slack).
@@ -26,7 +30,6 @@ Ainda não estão conectados. O Standcast não lê nada deles.
 
 | Nome | Papel | Notas |
 | --- | --- | --- |
-| Jira | Tracker | `tracker.provider: jira` já é aceito no `standcast.yml`. A página de setup avisa que a integração ainda não está disponível, e mais nada acontece. |
 | ClickUp | Tracker | O mesmo papel do Linear: cards no rascunho e impedimentos de card. |
 | Asana | Tracker | O mesmo papel do Linear. |
 | GitHub Projects | Tracker | O mesmo papel do Linear. |
