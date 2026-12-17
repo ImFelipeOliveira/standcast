@@ -194,7 +194,7 @@ teams:
     expect(people.find((p) => p.login === 'erin')?.teams).toEqual(['Platform']);
   });
 
-  test('a Jira team shows no tracker link because Jira is not integrated yet', async () => {
+  test('the People list shows Jira links', async () => {
     const { app, alice } = await harness();
     const parsed = parseConfig(`
 teams:
@@ -216,7 +216,9 @@ members:
       login: string;
       tracker: unknown[];
     }[];
-    expect(people.find((p) => p.login === 'alice')?.tracker).toEqual([]);
+    expect(people.find((p) => p.login === 'alice')?.tracker).toEqual([
+      { provider: 'jira', status: 'linked', source: 'config' },
+    ]);
   });
 
   test('people and links is admin only', async () => {

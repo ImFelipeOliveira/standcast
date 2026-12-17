@@ -291,7 +291,10 @@ const ptBR = {
     'Time {team}: o espaço {reference} do Google Chat não foi encontrado. Confira o nome do espaço e adicione o app do Standcast a ele.',
   'setup.teams.spaceNotMember':
     'Time {team}: o app do Standcast não está no espaço {reference} do Google Chat. Adicione o app do Standcast ao espaço.',
-  'setup.tracker.jiraComingSoon': 'A integração com o Jira ainda não está disponível.',
+  'setup.tracker.jiraNotConnected':
+    'Este time usa o Jira, mas o Jira ainda não está conectado a esta instalação.',
+  'setup.tracker.jiraUnavailable':
+    'Este time usa o Jira, mas o Jira não está disponível neste servidor.',
   'setup.tracker.notConnected':
     'Este time usa o Linear, mas o Linear ainda não está conectado a esta instalação.',
   'suggestion.dm.title': 'Sugestões só para você',
@@ -618,7 +621,9 @@ const en = {
     'Team {team}: the Google Chat space {reference} was not found. Check the space name, and add the Standcast app to the space.',
   'setup.teams.spaceNotMember':
     'Team {team}: the Standcast app is not in the Google Chat space {reference}. Add the Standcast app to the space.',
-  'setup.tracker.jiraComingSoon': 'The Jira integration is not available yet.',
+  'setup.tracker.jiraNotConnected':
+    'This team uses Jira, but Jira is not connected to this installation yet.',
+  'setup.tracker.jiraUnavailable': 'This team uses Jira, but Jira is not available on this server.',
   'setup.tracker.notConnected':
     'This team uses Linear, but Linear is not connected to this installation yet.',
   'suggestion.dm.title': 'Suggestions just for you',

@@ -243,7 +243,10 @@ export const ptBR = {
   'setup.linear.adminOnly': 'Só um admin pode conectar ou reconectar o Linear.',
   'setup.tracker.notConnected':
     'Este time usa o Linear, mas o Linear ainda não está conectado a esta instalação.',
-  'setup.tracker.jiraComingSoon': 'A integração com o Jira ainda não está disponível.',
+  'setup.tracker.jiraNotConnected':
+    'Este time usa o Jira, mas o Jira ainda não está conectado a esta instalação.',
+  'setup.tracker.jiraUnavailable':
+    'Este time usa o Jira, mas o Jira não está disponível neste servidor.',
   'setup.config.title': 'Arquivo standcast.yml',
   'setup.config.description':
     'Times, horários e canais vêm do standcast.yml no repositório {repo}.',
@@ -542,6 +545,7 @@ export const ptBR = {
   'people.missing': 'Sem vínculo',
   'people.source.config': 'pelo standcast.yml',
   'people.source.identity': 'pelo login',
+  'people.source.self': 'vinculado pela própria pessoa',
   'people.cliConnected': 'conectada',
   'people.cliNone': 'não conectada',
   'people.managerOf': 'gestor de {team}',

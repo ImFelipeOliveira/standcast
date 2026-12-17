@@ -17,17 +17,19 @@ const PROVIDER_LABELS: Record<Provider, string> = {
   slack: 'Slack',
   'google-chat': 'Google Chat',
   linear: 'Linear',
+  jira: 'Jira',
 };
 
-const SOURCE_LABELS: Record<'config' | 'identity', MessageKey> = {
+const SOURCE_LABELS: Record<'config' | 'identity' | 'self', MessageKey> = {
   config: 'people.source.config',
   identity: 'people.source.identity',
+  self: 'people.source.self',
 };
 
 type Link = {
   provider: Provider;
   status: 'linked' | 'missing';
-  source: 'config' | 'identity' | null;
+  source: 'config' | 'identity' | 'self' | null;
 };
 
 function LinkCell({ links }: { links: Link[] }) {

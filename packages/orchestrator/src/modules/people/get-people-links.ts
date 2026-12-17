@@ -3,13 +3,16 @@ import {
   memberOverrides,
   type ResolvedTeam,
   type StandcastConfig,
+  type TrackerProvider,
 } from '@standcast/core';
 import {
   getInstallationMemberIds,
+  type IdentitySource,
   listMemberIdentities,
   listMemberIdsWithActiveCliSession,
   type MemberRow,
   operationalConfig,
+  type Provider,
 } from '@standcast/db';
 import type { Deps } from '../../deps';
 import { resolveTeams } from '../../teams';
@@ -17,10 +20,14 @@ import type { MembershipCheck } from '../access/org-context';
 import { requireAdmin } from '../access/require-admin';
 
 export type LinkStatus = 'linked' | 'missing';
-export type LinkSource = 'config' | 'identity' | null;
+export type LinkSource = 'config' | 'identity' | 'self' | null;
 
 export type PersonChatLink = { provider: ChatProvider; status: LinkStatus; source: LinkSource };
-export type PersonTrackerLink = { provider: 'linear'; status: LinkStatus; source: LinkSource };
+export type PersonTrackerLink = {
+  provider: TrackerProvider;
+  status: LinkStatus;
+  source: LinkSource;
+};
 
 export type PersonLinks = {
   login: string;
@@ -35,24 +42,32 @@ export type PeopleLinks = { people: PersonLinks[] };
 
 const CHAT_OVERRIDE = { slack: 'slack', 'google-chat': 'googleChat' } as const;
 
-function linearLink(override: boolean, identity: boolean): PersonTrackerLink {
-  if (override) return { provider: 'linear', status: 'linked', source: 'config' };
-  if (identity) return { provider: 'linear', status: 'linked', source: 'identity' };
-  return { provider: 'linear', status: 'missing', source: null };
+export type IdentityOf = (provider: Provider) => { source: IdentitySource | null } | null;
+
+function trackerLink(
+  provider: TrackerProvider,
+  override: boolean,
+  identity: { source: IdentitySource | null } | null,
+): PersonTrackerLink {
+  if (override) return { provider, status: 'linked', source: 'config' };
+  if (!identity) return { provider, status: 'missing', source: null };
+  return { provider, status: 'linked', source: identity.source === 'self' ? 'self' : 'identity' };
 }
 
 export function personLinks(
   config: StandcastConfig,
   teams: readonly ResolvedTeam[],
   login: string,
-  hasIdentity: (provider: ChatProvider | 'linear') => boolean,
+  identityOf: IdentityOf,
 ): Omit<PersonLinks, 'cli'> {
   const overrides = memberOverrides(config, login);
   const inTeams = teams.filter((team) => team.memberLogins.includes(login));
   const managed = teams.filter((team) => team.managerLogins.includes(login));
   const related = [...new Set([...inTeams, ...managed])];
   const providers = [...new Set(related.map((team) => team.chat.provider))].sort();
-  const linear = related.some((team) => team.tracker?.provider === 'linear');
+  const trackers = [
+    ...new Set(related.flatMap((team) => (team.tracker ? [team.tracker.provider] : []))),
+  ].sort();
   return {
     login,
     teams: inTeams.map((team) => team.name).sort((a, b) => a.localeCompare(b)),
@@ -61,11 +76,13 @@ export function personLinks(
       if (overrides[CHAT_OVERRIDE[provider]]) {
         return { provider, status: 'linked' as const, source: 'config' as const };
       }
-      return hasIdentity(provider)
+      return identityOf(provider)
         ? { provider, status: 'linked' as const, source: 'identity' as const }
         : { provider, status: 'missing' as const, source: null };
     }),
-    tracker: linear ? [linearLink(overrides.linear !== undefined, hasIdentity('linear'))] : [],
+    tracker: trackers.map((provider) =>
+      trackerLink(provider, overrides[provider] !== undefined, identityOf(provider)),
+    ),
   };
 }
 
@@ -89,13 +106,13 @@ export async function getPeopleLinks(
     listMemberIdentities(deps.db, installation.id, ids),
     listMemberIdsWithActiveCliSession(deps.db, installation.id, ids, deps.now()),
   ]);
-  const linked = new Set(identities.map((row) => `${row.memberId}:${row.provider}`));
+  const linked = new Map(identities.map((row) => [`${row.memberId}:${row.provider}`, row]));
   return {
     people: logins.map((login) => {
       const row = byLogin.get(login);
       return {
         ...personLinks(config, teams, login, (provider) =>
-          row ? linked.has(`${row.id}:${provider}`) : false,
+          row ? (linked.get(`${row.id}:${provider}`) ?? null) : null,
         ),
         cli: row ? cli.has(row.id) : false,
       };

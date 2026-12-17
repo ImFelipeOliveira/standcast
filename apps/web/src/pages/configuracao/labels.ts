@@ -105,7 +105,8 @@ export function failureReason(t: Translate, error: string): FailureReason {
 
 export const TRACKER_NOTICES: Record<TrackerNotice, MessageKey> = {
   linear_not_connected: 'setup.tracker.notConnected',
-  jira_coming_soon: 'setup.tracker.jiraComingSoon',
+  jira_not_connected: 'setup.tracker.jiraNotConnected',
+  jira_unavailable: 'setup.tracker.jiraUnavailable',
 };
 
 export const CONFIG_NOTICES: Record<ConfigNotice, MessageKey> = {

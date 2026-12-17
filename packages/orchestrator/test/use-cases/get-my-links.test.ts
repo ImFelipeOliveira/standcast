@@ -1,8 +1,13 @@
 import { describe, expect, spyOn, test } from 'bun:test';
-import { saveConnection, setIdentity, setMemberInstallations } from '@standcast/db';
+import {
+  saveConnection,
+  setIdentity,
+  setMemberInstallations,
+  writeJiraIdentity,
+} from '@standcast/db';
 import { db, useCleanDb } from '../../../db/test/setup';
 import { createMembershipCheck, type DomainError, getMyLinks } from '../../src';
-import { config, fakeDeps, INST, seedMember, seedOrg } from './fakes';
+import { config, fakeDeps, fakeJira, INST, seedMember, seedOrg } from './fakes';
 
 useCleanDb();
 
@@ -36,6 +41,32 @@ async function linkedMember() {
   const member = await seedMember();
   await setMemberInstallations(db, member.id, [INST]);
   return member;
+}
+
+const ACCOUNT = '712020:aaaa-1111-alice';
+
+const withJira = (members = '[alice, bob]', extra = '') => {
+  const base = config(members, extra);
+  return {
+    ...base,
+    teams: base.teams.map((team) => ({
+      ...team,
+      tracker: { provider: 'jira' as const, team: 'ENG' },
+    })),
+  };
+};
+
+async function connectJira() {
+  await saveConnection(
+    db,
+    INST,
+    'jira',
+    'cloud-1',
+    JSON.stringify({ accessToken: 'at', refreshToken: 'rt', expiresAt: null }),
+    KEY,
+    'Acme',
+    'acme.atlassian.net',
+  );
 }
 
 const mine = (
@@ -126,5 +157,83 @@ describe('getMyLinks', () => {
     const links = await mine(deps, member);
     expect(links.chat).toEqual([{ provider: 'slack', status: 'linked', source: 'config' }]);
     expect(links.tracker).toEqual([{ provider: 'linear', status: 'linked', source: 'config' }]);
+  });
+
+  test("a Jira team shows the person's Jira link and its source", async () => {
+    await seedOrg(withJira());
+    const member = await linkedMember();
+    const { deps } = fakeDeps();
+    const jira = async () => (await mine(deps, member)).tracker;
+    expect(await jira()).toEqual([{ provider: 'jira', status: 'missing', source: null }]);
+    await connectJira();
+    const write = (source: 'email' | 'self') =>
+      writeJiraIdentity(db, {
+        installationId: INST,
+        memberId: member.id,
+        accountId: ACCOUNT,
+        source,
+      });
+    await write('self');
+    expect(await jira()).toEqual([{ provider: 'jira', status: 'linked', source: 'self' }]);
+    await write('email');
+    expect(await jira()).toEqual([{ provider: 'jira', status: 'linked', source: 'self' }]);
+  });
+
+  test('a Jira identity from the directory reports the identity source, a config override reports config', async () => {
+    await seedOrg(withJira());
+    await connectJira();
+    const member = await linkedMember();
+    const { deps } = fakeDeps();
+    await writeJiraIdentity(db, {
+      installationId: INST,
+      memberId: member.id,
+      accountId: ACCOUNT,
+      source: 'email',
+    });
+    expect((await mine(deps, member)).tracker).toEqual([
+      { provider: 'jira', status: 'linked', source: 'identity' },
+    ]);
+    await seedOrg(withJira('[alice, bob]', `members:\n  alice:\n    jira: ${ACCOUNT}`));
+    expect((await mine(deps, member)).tracker).toEqual([
+      { provider: 'jira', status: 'linked', source: 'config' },
+    ]);
+  });
+
+  test('a person in a Linear team and a Jira team has both tracker links', async () => {
+    const base = config('[alice, bob]');
+    const [alpha] = base.teams;
+    if (!alpha) throw new Error('expected a team');
+    await seedOrg({
+      ...base,
+      teams: [
+        { ...alpha, tracker: { provider: 'linear' as const, team: 'ENG' } },
+        { ...alpha, name: 'Beta', tracker: { provider: 'jira' as const, team: 'WEB' } },
+      ],
+    });
+    const member = await linkedMember();
+    const { deps } = fakeDeps();
+    expect((await mine(deps, member)).tracker).toEqual([
+      { provider: 'jira', status: 'missing', source: null },
+      { provider: 'linear', status: 'missing', source: null },
+    ]);
+  });
+
+  test('a missing Jira link is looked up inline when Jira is connected', async () => {
+    await seedOrg(withJira());
+    await connectJira();
+    const member = await linkedMember();
+    const { deps } = fakeDeps();
+    deps.jira = fakeJira((call) =>
+      call.url.pathname.endsWith('/user/search')
+        ? {
+            body: JSON.stringify([
+              { accountId: ACCOUNT, emailAddress: 'alice@acme.com', accountType: 'atlassian' },
+            ]),
+          }
+        : {},
+    ).deps;
+    expect((await mine(deps, member)).tracker).toEqual([
+      { provider: 'jira', status: 'linked', source: 'identity' },
+    ]);
   });
 });

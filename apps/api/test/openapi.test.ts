@@ -186,6 +186,17 @@ describe('internal openapi document', () => {
     }
   });
 
+  test('links accept the jira provider and the self source', async () => {
+    const { app } = createTestApp();
+    const token = await loginToken(app);
+    const doc = (await (
+      await app.request('/openapi.internal.json', { headers: { authorization: `Bearer ${token}` } })
+    ).json()) as { components: { schemas: Record<string, unknown> } };
+    const text = JSON.stringify(doc.components.schemas.MyLinks);
+    expect(text).toContain('"enum":["linear","jira"]');
+    expect(text).toContain('"enum":["identity","config","self"');
+  });
+
   test('every internal operation documents its errors and examples', async () => {
     const { app } = createTestApp();
     const token = await loginToken(app);

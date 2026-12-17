@@ -239,7 +239,9 @@ export const en: Record<MessageKey, string> = {
   'setup.linear.adminOnly': 'Only an admin can connect or reconnect Linear.',
   'setup.tracker.notConnected':
     'This team uses Linear, but Linear is not connected to this installation yet.',
-  'setup.tracker.jiraComingSoon': 'The Jira integration is not available yet.',
+  'setup.tracker.jiraNotConnected':
+    'This team uses Jira, but Jira is not connected to this installation yet.',
+  'setup.tracker.jiraUnavailable': 'This team uses Jira, but Jira is not available on this server.',
   'setup.config.title': 'standcast.yml file',
   'setup.config.description':
     'Teams, times and channels come from standcast.yml in the {repo} repository.',
@@ -533,6 +535,7 @@ export const en: Record<MessageKey, string> = {
   'people.missing': 'Not linked',
   'people.source.config': 'from standcast.yml',
   'people.source.identity': 'from sign-in',
+  'people.source.self': 'linked by the person',
   'people.cliConnected': 'connected',
   'people.cliNone': 'not connected',
   'people.managerOf': 'manager of {team}',

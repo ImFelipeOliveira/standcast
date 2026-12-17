@@ -332,7 +332,7 @@ export const DRAFT_EXAMPLE = {
 };
 
 const LinkStatusSchema = z.enum(['linked', 'missing']);
-const LinkSourceSchema = z.enum(['identity', 'config']).nullable();
+const LinkSourceSchema = z.enum(['identity', 'config', 'self']).nullable();
 
 export const MyLinksSchema = z
   .object({
@@ -348,7 +348,7 @@ export const MyLinksSchema = z
     ),
     tracker: z.array(
       z.object({
-        provider: z.literal('linear'),
+        provider: z.enum(['linear', 'jira']),
         status: LinkStatusSchema,
         source: LinkSourceSchema,
       }),

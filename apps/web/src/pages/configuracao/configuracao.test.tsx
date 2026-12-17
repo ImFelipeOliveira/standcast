@@ -34,6 +34,7 @@ function baseStatus(overrides: Partial<SetupStatus> = {}): SetupStatus {
     slack: { connected: true, workspace: 'acme-hq' },
     googleChat: { available: false, spaces: [] },
     linear: { connected: false },
+    jira: { available: false },
     trackerNotices: [],
     teamNotices: [],
     configNotices: [],
