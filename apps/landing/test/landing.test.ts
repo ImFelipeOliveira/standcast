@@ -557,7 +557,7 @@ describe('landing', () => {
     for (const page of pagesOf('home')) {
       const html = read(page.file);
       expect(html, page.file).toContain('<h3>Jira</h3>');
-      const chips = block(html, '<ul class="chips">', '</ul>');
+      const chips = block(html, /<ul class="chips">/, '</ul>');
       expect(chips, page.file).not.toContain('Jira');
       expect(chips, page.file).toContain('ClickUp');
     }
