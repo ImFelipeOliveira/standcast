@@ -616,7 +616,7 @@ export const en: Record<MessageKey, string> = {
   'editor.note.linear':
     'Linear cards reach the draft when the Linear account uses the GitHub email. If it differs, set members.<login>.linear to the Linear email.',
   'editor.note.jira':
-    'Jira is not integrated yet: the team is in the file, but cards do not reach the draft.',
+    'Jira issues reach the draft once an admin connects Jira. team is the project key. Set members.<login>.jira to an Atlassian account id only when the person is not found by email or by linking their own account.',
   'editor.note.alert': 'Blockers open for {days} days post one alert in the channel, only once.',
   'editor.validationFailed': 'Could not validate',
   'editor.alertTag': 'Alert',

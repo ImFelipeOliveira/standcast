@@ -105,6 +105,17 @@ describe('standcast.yml editor', () => {
     expect(slack).toContain('U0123ABCD');
   });
 
+  test('the Jira note describes the integration that exists', () => {
+    const team = draft.teams[0] as ConfigDraft['teams'][number];
+    const html = render(
+      { ok: true },
+      { ...draft, teams: [{ ...team, tracker: { provider: 'jira', team: 'ENG' } }] },
+    );
+    expect(html).toContain('members.&lt;login&gt;.jira');
+    expect(html).toContain('chave do projeto');
+    expect(html).not.toContain('ainda não está integrado');
+  });
+
   test('every note tag follows the interface language', () => {
     applyLang('en');
     const html = render({ ok: true });

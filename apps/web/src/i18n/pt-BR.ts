@@ -627,7 +627,7 @@ export const ptBR = {
   'editor.note.linear':
     'Cards do Linear entram no rascunho quando a conta do Linear usa o e-mail do GitHub. Se for diferente, informe em members.<login>.linear o e-mail do Linear.',
   'editor.note.jira':
-    'O Jira ainda não está integrado: o time aparece no arquivo, mas os cards não entram no rascunho.',
+    'As issues do Jira entram no rascunho quando um admin conecta o Jira. team é a chave do projeto. Informe members.<login>.jira com o account id da Atlassian só se a pessoa não for achada pelo e-mail nem vincular a própria conta.',
   'editor.note.alert':
     'Impedimentos abertos há {days} dias geram um alerta no canal, uma única vez.',
   'editor.validationFailed': 'Não foi possível validar',
