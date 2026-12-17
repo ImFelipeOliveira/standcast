@@ -10,6 +10,8 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+### 0.25.1 — 2026-12-17
+
 - In clients that say they support forms but never show them, such as the Claude desktop app, sending a daily no longer always fails with `not_confirmed`. When the confirmation form comes back unconfirmed faster than a person could answer, nothing is sent, and your agent confirms the daily with you in the chat for the rest of the session.
 
 ### 0.25.0 — 2026-12-16
