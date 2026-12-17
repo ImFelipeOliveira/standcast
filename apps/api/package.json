@@ -7,7 +7,7 @@
   "types": "src/app.ts",
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",
-    "@octokit/webhooks": "^14.2.0",
+    "@octokit/webhooks": "^14.4.0",
     "@scalar/hono-api-reference": "^0.12.26",
     "@standcast/core": "workspace:*",
     "@standcast/db": "workspace:*",
