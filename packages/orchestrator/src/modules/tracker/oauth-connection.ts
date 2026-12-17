@@ -55,8 +55,11 @@ function parseTokens(secret: string): OAuthTokens | null {
 function needsRefresh(
   tokens: OAuthTokens,
   now: Date,
-): tokens is OAuthTokens & { refreshToken: string; expiresAt: string } {
-  if (tokens.refreshToken === null || tokens.expiresAt === null) return false;
+  force = false,
+): tokens is OAuthTokens & { refreshToken: string } {
+  if (tokens.refreshToken === null) return false;
+  if (force) return true;
+  if (tokens.expiresAt === null) return false;
   return Date.parse(tokens.expiresAt) - now.getTime() <= REFRESH_WINDOW_MS;
 }
 
@@ -108,6 +111,7 @@ async function refreshConnection(
   provider: OAuthProvider,
   installationId: number,
   stale: ConnectionSnapshot,
+  force = false,
 ): Promise<ConnectionSnapshot | null> {
   let used = stale.ciphertext;
   let rotatedAccessToken: string | null = null;
@@ -120,9 +124,10 @@ async function refreshConnection(
       deps.encryptionKey,
       async (secret, ciphertext) => {
         used = ciphertext;
+        if (force && ciphertext !== stale.ciphertext) return null;
         const tokens = parseTokens(secret);
         if (!tokens) throw new UnreadableConnection(provider.name);
-        if (!needsRefresh(tokens, deps.now())) return null;
+        if (!needsRefresh(tokens, deps.now(), force)) return null;
         const next = await provider.refresh(tokens.refreshToken);
         rotatedAccessToken = next.accessToken;
         return JSON.stringify({ ...next, refreshToken: next.refreshToken ?? tokens.refreshToken });
@@ -138,6 +143,7 @@ async function refreshConnection(
     logError(`${provider.name} token refresh failed`, error, {
       installationId: String(installationId),
     });
+    if (force) return null;
     const current = await stillValid(deps, provider, installationId);
     if (current) return current;
     throw error;
@@ -181,6 +187,11 @@ export async function openOAuthConnection(
     externalId,
     externalName,
     externalKey: access.externalKey,
-    invalidate: () => markConnectionInvalid(deps.db, installationId, provider.name, ciphertext),
+    invalidate: async () => {
+      if (access.tokens.refreshToken === null) {
+        return markConnectionInvalid(deps.db, installationId, provider.name, ciphertext);
+      }
+      await refreshConnection(deps, provider, installationId, connection, true);
+    },
   };
 }

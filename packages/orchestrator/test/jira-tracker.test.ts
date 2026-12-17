@@ -1,9 +1,23 @@
 import { describe, expect, test } from 'bun:test';
 import { parseConfig, type Ref, type StandcastConfig } from '@standcast/core';
-import { getConnection, saveConnection, setIdentity, upsertMember } from '@standcast/db';
+import {
+  getConnection,
+  rotateConnectionSecret,
+  saveConnection,
+  setIdentity,
+  upsertMember,
+} from '@standcast/db';
+import type { JiraTokens } from '@standcast/jira';
 import { db, useCleanDb } from '../../db/test/setup';
 import { PRIORITY_CACHE_MS, type ProjectTracker, sitePriorities } from '../src';
-import { fakeDeps, fakeJira, INST, seedOrg } from './use-cases/fakes';
+import {
+  fakeDeps,
+  fakeJira,
+  INST,
+  type JiraCall,
+  type JiraReply,
+  seedOrg,
+} from './use-cases/fakes';
 
 useCleanDb();
 
@@ -13,6 +27,13 @@ const BRUNO = 'acct-bruno-0002';
 const CHRIS = 'acct-chris-0003';
 const NOW = new Date('2026-12-01T12:00:00Z');
 const URL_42 = 'https://acme.atlassian.net/browse/ENG-42';
+const EXPIRES = new Date(NOW.getTime() + 60 * 60 * 1000);
+const AFTER_EXPIRY = new Date(EXPIRES.getTime() + 1000);
+const REFRESHABLE: JiraTokens = {
+  accessToken: 'jira_at_1',
+  refreshToken: 'jira_rt_1',
+  expiresAt: EXPIRES.toISOString(),
+};
 
 function jiraConfig(extra = '') {
   const parsed = parseConfig(`
@@ -43,6 +64,7 @@ async function setup(
   cloudId: string,
   reply: Parameters<typeof fakeJira>[0] = {},
   cfg: StandcastConfig = jiraConfig(),
+  tokens: JiraTokens = { accessToken: 'jira_at_1', refreshToken: null, expiresAt: null },
 ) {
   await seedOrg(cfg);
   await saveConnection(
@@ -50,7 +72,7 @@ async function setup(
     INST,
     'jira',
     cloudId,
-    JSON.stringify({ accessToken: 'jira_at_1', refreshToken: null, expiresAt: null }),
+    JSON.stringify(tokens),
     KEY,
     'Acme',
     'acme.atlassian.net',
@@ -69,6 +91,20 @@ async function setup(
 
 const searches = (calls: { url: URL }[]) =>
   calls.filter((c) => c.url.pathname.endsWith('/search/jql'));
+
+const tokenCalls = (calls: { url: URL }[]) =>
+  calls.filter((c) => c.url.pathname === '/oauth/token');
+
+const invalidatedAt = async () => (await getConnection(db, INST, 'jira', KEY))?.invalidatedAt;
+
+const rotating = (call: JiraCall): JiraReply => {
+  if (call.url.pathname === '/oauth/token') {
+    return json({ access_token: 'jira_at_2', refresh_token: 'jira_rt_2' });
+  }
+  return call.headers.get('authorization') === 'Bearer jira_at_1'
+    ? { status: 401 }
+    : json({ issues: [] });
+};
 
 describe('jira tracker', () => {
   test('a person without a Jira link gets no issues and Jira is not called', async () => {
@@ -173,11 +209,47 @@ members:
   });
 
   test('an expired grant invalidates the connection', async () => {
-    const s = await setup('cloud-t6', { status: 401 });
+    const s = await setup(
+      'cloud-t6',
+      (call) =>
+        call.url.pathname === '/oauth/token'
+          ? json({ error: 'invalid_grant' }, 400)
+          : { status: 401 },
+      jiraConfig(),
+      REFRESHABLE,
+    );
     const tracker = await s.build();
     await expect(tracker.listStaleInProgress('alice')).rejects.toThrow();
-    expect((await getConnection(db, INST, 'jira', KEY))?.invalidatedAt).toBeInstanceOf(Date);
+    expect(tokenCalls(s.jira.calls)).toHaveLength(1);
+    expect(await invalidatedAt()).toBeInstanceOf(Date);
     expect(await (await s.build()).cardText('ENG-1')).toBeNull();
+  });
+
+  test('a 401 after the token expired refreshes it once and keeps the connection', async () => {
+    const s = await setup('cloud-t9', rotating, jiraConfig(), REFRESHABLE);
+    const tracker = await s.build();
+    s.setNow(AFTER_EXPIRY);
+    await expect(tracker.listStaleInProgress('alice')).rejects.toThrow();
+    expect(await invalidatedAt()).toBeNull();
+    expect(tokenCalls(s.jira.calls)).toHaveLength(1);
+    const next = await s.build();
+    expect(await next.listStaleInProgress('alice')).toEqual({ cards: [], truncated: false });
+    expect(s.jira.calls.at(-1)?.headers.get('authorization')).toBe('Bearer jira_at_2');
+    expect(tokenCalls(s.jira.calls)).toHaveLength(1);
+  });
+
+  test('a 401 after another process rotated the token neither refreshes nor invalidates', async () => {
+    const s = await setup('cloud-t10', rotating, jiraConfig(), REFRESHABLE);
+    const tracker = await s.build();
+    await rotateConnectionSecret(db, INST, 'jira', KEY, async () =>
+      JSON.stringify({ accessToken: 'jira_at_3', refreshToken: 'jira_rt_3', expiresAt: null }),
+    );
+    s.setNow(AFTER_EXPIRY);
+    await expect(tracker.listStaleInProgress('alice')).rejects.toThrow();
+    expect(await invalidatedAt()).toBeNull();
+    expect(tokenCalls(s.jira.calls)).toEqual([]);
+    await (await s.build()).listStaleInProgress('alice');
+    expect(s.jira.calls.at(-1)?.headers.get('authorization')).toBe('Bearer jira_at_3');
   });
 
   test('card text of another project is not read', async () => {

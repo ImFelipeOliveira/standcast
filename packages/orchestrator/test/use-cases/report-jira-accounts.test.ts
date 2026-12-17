@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import {
+  getConnection,
   getInstallation,
   listJiraIdentities,
   saveConnection,
@@ -160,18 +161,38 @@ describe('reportInstallationAccounts', () => {
     expect(fake.calls).toEqual([]);
   });
 
-  test('an auth error invalidates the connection and keeps the due date', async () => {
+  test('an auth error whose refresh is rejected invalidates the connection and keeps the due date', async () => {
     const fake = reporter();
     const inner = fake.deps.fetch as typeof fetch;
     const { deps } = await setup(fake);
-    fake.deps.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).includes('report-accounts')
-        ? new Response('{}', { status: 401 })
-        : inner(input, init)) as typeof fetch;
+    fake.deps.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('report-accounts')) return new Response('{}', { status: 401 });
+      if (String(input).endsWith('/oauth/token')) {
+        return Response.json({ error: 'invalid_grant' }, { status: 400 });
+      }
+      return inner(input, init);
+    }) as typeof fetch;
     await person('alice', 1, ALICE, NOW);
     expect(await reportInstallationAccounts(deps, INST)).toBe('skipped');
     expect(await dueAt()).toBeNull();
+    expect((await getConnection(db, INST, 'jira', KEY))?.invalidatedAt).toBeInstanceOf(Date);
     expect(await reportInstallationAccounts(deps, INST)).toBe('skipped');
+  });
+
+  test('an auth error with a token that refreshes keeps the connection for the next run', async () => {
+    const fake = fakeJira((call): JiraReply => {
+      if (call.url.pathname === '/oauth/token') {
+        return { body: JSON.stringify({ access_token: 'at-2', refresh_token: 'rt-2' }) };
+      }
+      if (call.headers.get('authorization') === 'Bearer at') return { status: 401 };
+      return { body: JSON.stringify({ accounts: [] }) };
+    });
+    const { deps } = await setup(fake);
+    await person('alice', 1, ALICE, NOW);
+    expect(await reportInstallationAccounts(deps, INST)).toBe('skipped');
+    expect((await getConnection(db, INST, 'jira', KEY))?.invalidatedAt).toBeNull();
+    expect(await dueAt()).toBeNull();
+    expect(await reportInstallationAccounts(deps, INST)).toBe('reported');
   });
 });
 

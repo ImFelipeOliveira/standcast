@@ -266,21 +266,35 @@ describe('linearClientFor', () => {
     expect((await getConnection(db, INST, 'linear', KEY))?.invalidatedAt).toBeInstanceOf(Date);
   });
 
-  test('invalidate marks the connection that was used', async () => {
-    const { deps } = await setup();
+  test('invalidate refreshes the token once and keeps the connection', async () => {
+    const { deps, linear } = await setup();
     const access = await linearClientFor(deps, INST);
     if (!access) throw new Error('expected access');
     await access.invalidate();
+    await access.invalidate();
+    expect((await getConnection(db, INST, 'linear', KEY))?.invalidatedAt).toBeNull();
+    expect(linear.calls.refreshes).toHaveLength(1);
+    expect(await savedTokens()).toEqual(linear.state.refreshed);
+  });
+
+  test('invalidate marks the connection that was used when its refresh is rejected', async () => {
+    const { deps, linear } = await setup();
+    linear.state.refreshError = new LinearAuthError('linear oauth http 400');
+    const access = await linearClientFor(deps, INST);
+    if (!access) throw new Error('expected access');
+    await access.invalidate();
+    expect(linear.calls.refreshes).toHaveLength(1);
     expect((await getConnection(db, INST, 'linear', KEY))?.invalidatedAt).toBeInstanceOf(Date);
     expect(await linearClientFor(deps, INST)).toBeNull();
   });
 
   test('invalidate after a reconnect keeps the fresh connection valid', async () => {
-    const { deps } = await setup();
+    const { deps, linear } = await setup();
     const access = await linearClientFor(deps, INST);
     if (!access) throw new Error('expected access');
     await saveConnection(db, INST, 'linear', 'org-1', JSON.stringify(stored), KEY, 'Acme', 'acme');
     await access.invalidate();
+    expect(linear.calls.refreshes).toEqual([]);
     expect((await getConnection(db, INST, 'linear', KEY))?.invalidatedAt).toBeNull();
     expect(await linearClientFor(deps, INST)).not.toBeNull();
   });
