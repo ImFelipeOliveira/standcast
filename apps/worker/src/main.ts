@@ -37,6 +37,7 @@ import {
   POST_DAILY_JOB,
   PRUNE_DATA_JOB,
   RECORD_PRODUCTION_PUSH_JOB,
+  REPORT_JIRA_ACCOUNTS_JOB,
   RESOLVE_CHECK_SUITE_JOB,
   ROUTE_BLOCKER_JOB,
   SCAN_MEMBER_SIGNALS_JOB,
@@ -59,6 +60,7 @@ import { notifyBetaRequestJob } from './jobs/notify-beta-request';
 import { postDailyJob } from './jobs/post-daily';
 import { pruneDataJob } from './jobs/prune-data';
 import { recordProductionPushJob } from './jobs/record-production-push';
+import { reportJiraAccountsJob } from './jobs/report-jira-accounts';
 import { resolveCheckSuiteJob } from './jobs/resolve-check-suite';
 import { routeBlockerJob } from './jobs/route-blocker';
 import { scanMemberSignalsJob } from './jobs/scan-member-signals';
@@ -173,9 +175,11 @@ await queue.work(DELIVER_WEBHOOK_JOB, deliverWebhookJob(deps), plain);
 await queue.work('requeue-webhooks', requeueWebhooksJob(deps), plain);
 await queue.work(NOTIFY_BETA_REQUEST_JOB, notifyBetaRequestJob(deps), plain);
 await queue.work(PRUNE_DATA_JOB, pruneDataJob(deps), plain);
+await queue.work(REPORT_JIRA_ACCOUNTS_JOB, reportJiraAccountsJob(deps), plain);
 await queue.schedule('tick', '* * * * *');
 await queue.schedule('requeue-webhooks', '*/5 * * * *');
 await queue.schedule(PRUNE_DATA_JOB, '17 3 * * *');
+await queue.schedule(REPORT_JIRA_ACCOUNTS_JOB, '29 4 * * *');
 
 async function shutdown(): Promise<void> {
   await queue.stop();

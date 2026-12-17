@@ -1,5 +1,12 @@
 import { eq, inArray } from 'drizzle-orm';
-import { deliveries, productionReports, sessions, suggestions } from '../src/schema';
+import {
+  connections,
+  deliveries,
+  memberIdentities,
+  productionReports,
+  sessions,
+  suggestions,
+} from '../src/schema';
 import { db } from './setup';
 
 export type AgedSession = {
@@ -43,4 +50,19 @@ export async function ageDeliveries(subjects: string[], updatedAt: Date): Promis
 
 export async function ageProductionReport(date: string, createdAt: Date): Promise<void> {
   await db.update(productionReports).set({ createdAt }).where(eq(productionReports.date, date));
+}
+
+export async function ageIdentity(memberId: string, updatedAt: Date): Promise<void> {
+  await db
+    .update(memberIdentities)
+    .set({ updatedAt })
+    .where(eq(memberIdentities.memberId, memberId));
+}
+
+export async function getReportDueAt(installationId: number): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: connections.reportDueAt })
+    .from(connections)
+    .where(eq(connections.installationId, installationId));
+  return row?.at ?? null;
 }
