@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.25.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.25.0...standcast-v0.25.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **mcp:** ask whether to still send when the form was answered too fast ([8d60703](https://github.com/ImFelipeOliveira/standcast/commit/8d6070388b07cbde47d37d85be23a11bd6624edc))
+* **mcp:** confirm in the chat when the client never shows the confirmation form ([8b08137](https://github.com/ImFelipeOliveira/standcast/commit/8b0813725427aa6ea7dad872f714c393951969e0))
+* **mcp:** confirm in the chat when the client never shows the confirmation form ([#292](https://github.com/ImFelipeOliveira/standcast/issues/292)) ([ec0a7ac](https://github.com/ImFelipeOliveira/standcast/commit/ec0a7ac82f254447bebfa47834bcd94a78fe1315))
+* **mcp:** require a new confirmation after a form answered too fast ([f9bf013](https://github.com/ImFelipeOliveira/standcast/commit/f9bf013f0b6a2a061927db9ae4a953e95a50e51e))
+
 ## [0.25.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.24.1...standcast-v0.25.0) (2026-12-16)
 
 
