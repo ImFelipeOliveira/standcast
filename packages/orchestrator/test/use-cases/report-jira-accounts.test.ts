@@ -124,11 +124,31 @@ describe('reportInstallationAccounts', () => {
     await person('alice', 1, ALICE, NOW);
     const info = spyOn(console, 'info').mockImplementation(() => {});
     await reportInstallationAccounts(deps, INST);
+    expect(info.mock.calls).toEqual([
+      ['jira accounts closed', { installationId: String(INST), closed: '2' }],
+    ]);
     expect(JSON.stringify(info.mock.calls)).not.toContain(ALICE);
     info.mockRestore();
     expect(await listJiraIdentities(db, INST)).toEqual([]);
     const installation = await getInstallation(db, INST);
     expect(installation?.config?.members.bob?.jira).toBeUndefined();
+  });
+
+  test('closed accounts are counted in the log even when a later batch is rate-limited', async () => {
+    const { deps } = await setup(reporter((n) => (n === 0 ? { closed: [ALICE] } : 'limit')));
+    const at = new Date('2026-10-01T10:00:00Z');
+    for (let i = 0; i < 91; i++) {
+      await person(`user${i}`, 100 + i, `712020:acct-${String(i).padStart(3, '0')}`, at);
+    }
+    const info = spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      expect(await reportInstallationAccounts(deps, INST)).toBe('rate_limited');
+      expect(info.mock.calls).toEqual([
+        ['jira accounts closed', { installationId: String(INST), closed: '1' }],
+      ]);
+    } finally {
+      info.mockRestore();
+    }
   });
 
   test('an updated account is linked again by email', async () => {

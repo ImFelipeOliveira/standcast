@@ -74,12 +74,13 @@ export async function reportInstallationAccounts(
       return 'skipped';
     }
     throw error;
-  }
-  if (closedCount > 0) {
-    console.info('jira accounts closed', {
-      installationId: String(installationId),
-      closed: String(closedCount),
-    });
+  } finally {
+    if (closedCount > 0) {
+      console.info('jira accounts closed', {
+        installationId: String(installationId),
+        closed: String(closedCount),
+      });
+    }
   }
   const days = cycleDays || DEFAULT_CYCLE_DAYS;
   await setReportDueAt(
