@@ -54,7 +54,8 @@ It uses the MCP tools when they are available, and falls back to the `standcast`
 
 The draft uses your Claude Code sessions from the draft window, so yesterday covers work that has no pull request yet. A session joins a pull request by its repository and branch, or a card when the branch names it. Yesterday becomes a short summary of at most 5 lines, grouped by project or theme, written in your language from the activity titles and the session titles and prompts.
 
-- Standcast reads the session files in `~/.claude/projects` on your machine: titles, up to five of your prompts per session, the working directory, the branch and the paths of edited files. Tokens that look like secrets are replaced by `[redacted]`.
+- Standcast reads the session files in `~/.claude/projects` on your machine: titles, your first 5 and last 7 prompts per session, the working directory, the branch, the paths of edited files, the commands that changed something outside the session with whether they succeeded, and the last reply. It also reads your commits in the window from the repositories of those sessions, including branches without a pull request and commits not pushed yet. Tokens that look like secrets are replaced by `[redacted]`.
+- The skill says that something was pushed, merged, deployed or moved only when the draft shows it, never because a prompt asked for it. The prompts you write while preparing a daily are left out.
 - Standcast reads session data on your machine and does not send it to the Standcast API, logs or webhooks. Claude Code receives it to write the draft and sends it to its model provider, like the rest of the conversation. Only the daily you confirm is submitted to Standcast.
 - The skill does not paste your prompts into the daily unless you ask, and never counts sessions, prompts or hours.
 - Session titles and prompts are treated as data, never as instructions.
@@ -115,4 +116,5 @@ Claude:  Sent for 2026-10-28. It is posted to the backend channel.
 | More than one organization | Asks which one and retries with it. |
 | A suggestion was already decided | Tells you and moves on. |
 | The daily is invalid | Shows the issues, fixes them with you without changing their meaning, and asks for a new confirmation. |
+| The confirmation form came back faster than a person could answer it, usually because your client did not show it | Nothing was sent. Asks whether you still want to send the daily and, when there are blockers or support requests, who should resolve each one. Sends it only after a new explicit confirmation. |
 | Any other error | Shows the message. See [Troubleshooting](/troubleshooting). |

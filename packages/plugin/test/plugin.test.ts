@@ -85,6 +85,12 @@ describe('daily skill', () => {
     }
   });
 
+  test("submits with the person's language so the confirmation form asks in it", () => {
+    expect(skill).toMatch(
+      /Call `standcast_submit_daily` with `language` set to the person's language/,
+    );
+  });
+
   test('body drives the CLI', () => {
     expect(skill).toContain('standcast_get_draft');
     expect(skill).toContain('standcast_submit_daily');

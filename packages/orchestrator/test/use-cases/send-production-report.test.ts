@@ -7,26 +7,28 @@ import {
   TextModelError,
 } from '@standcast/core';
 import {
-  claimDelivery,
   getDelivery,
+  getLlmApiKey,
   getProductionReport,
   getTeamReport,
+  listFailedTeamDeliveries,
   markDeliverySent,
+  markLlmKeyRejected,
   RECORD_STATEMENT_TIMEOUT_MS,
   recordProductionPullRequests,
   saveConnection,
   saveProductionReport,
+  upsertLlmSettings,
   upsertTeamReport,
 } from '@standcast/db';
 import type { PullRequestText } from '@standcast/github';
 import { db, useCleanDb } from '../../../db/test/setup';
 import {
+  DESCRIBE_ATTEMPTS,
+  DESCRIBE_CONCURRENCY,
   enqueueProductionReportsIfDue,
   nullTracker,
-  POST_REPORT_ITEM_JOB,
-  type PostReportItemJob,
-  postReportItem,
-  REPLY_SPACING_MS,
+  ReportItemFailed,
   runTick,
   SEND_PRODUCTION_REPORT_JOB,
   sendProductionReport,
@@ -60,12 +62,15 @@ const pr = (number: number, title: string, over: Partial<PullRequestText> = {}) 
   body: '',
   labels: [],
   headRef: `branch-${number}`,
+  baseRef: 'main',
+  fromFork: false,
   ...over,
 });
 
 type Pull = {
   text: PullRequestText;
   author?: string;
+  repository?: string;
   branch?: string;
   reachedAt?: string;
   recordedAt?: string;
@@ -76,7 +81,7 @@ const record = (pulls: Pull[]) =>
     db,
     INST,
     pulls.map((p) => ({
-      repository: 'api',
+      repository: p.repository ?? 'api',
       number: p.text.number,
       url: p.text.url,
       authorLogin: p.author ?? 'alice',
@@ -127,6 +132,23 @@ function rewriter(
   return { calls, textModel };
 }
 
+const longPulls = Array.from({ length: 30 }, (_, i) => ({
+  text: pr(i + 1, `feat: ${(i < 15 ? 'a' : 'b').repeat(100)} ${i}`),
+}));
+
+const titleOf = (user: string) => /^Pull request: (.*)$/m.exec(user)?.[1] ?? '';
+
+const titleModel: TextModel = {
+  completeJson: async ({ user }) => {
+    const title = titleOf(user);
+    return JSON.stringify({
+      kind: /^fix/i.test(title) ? 'fixed' : 'new',
+      title: title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, ''),
+      summary: 'A short summary.',
+    });
+  },
+};
+
 async function setup(
   pulls: Pull[],
   opts: FakeOptions & { cfg?: StandcastConfig; report?: Parameters<typeof enableReport>[0] } = {},
@@ -138,6 +160,7 @@ async function setup(
   const fake = fakeDeps({
     production: { getPullRequestText: async (_o, _owner, _repo, n) => texts.get(n) ?? null },
     ...opts,
+    textModel: opts.textModel === undefined ? titleModel : opts.textModel,
   });
   const chat = fakeChat();
   fake.deps.chatFor = async () => chat.chat;
@@ -146,11 +169,6 @@ async function setup(
 }
 
 const storedItems = async () => (await getProductionReport(db, INST, 'Alpha', DATE))?.items ?? [];
-
-const replyJobs = (queue: { enqueued: { name: string; data: object; startAfter?: Date }[] }) =>
-  queue.enqueued
-    .filter((j) => j.name === POST_REPORT_ITEM_JOB)
-    .map((j) => ({ data: j.data as PostReportItemJob, startAfter: j.startAfter }));
 
 describe('enqueueProductionReportsIfDue', () => {
   test('tick enqueues once when weekday and time are due in the team time zone', async () => {
@@ -212,6 +230,38 @@ describe('enqueueProductionReportsIfDue', () => {
     const sent = fakeDeps();
     await enqueueProductionReportsIfDue(sent.deps, { id: INST, config: config() }, NOW);
     expect(sent.queue.enqueued).toEqual([]);
+  });
+
+  async function failedForLackOfKey() {
+    const { deps, queue } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
+    await sendProductionReport(deps, job);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_unavailable');
+    const saveKey = (apiKey: string) =>
+      upsertLlmSettings(
+        db,
+        { installationId: INST, provider: 'deepseek', model: 'deepseek-chat', apiKey },
+        deps.encryptionKey,
+      );
+    const tick = async () => {
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, NOW);
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB);
+    };
+    return { deps, saveKey, tick };
+  }
+
+  test('a report that failed for lack of a key is not enqueued again while there is no usable key', async () => {
+    const { deps, saveKey, tick } = await failedForLackOfKey();
+    expect(await tick()).toEqual([]);
+    await saveKey('sk-rejected-0001');
+    const stored = await getLlmApiKey(db, INST, deps.encryptionKey);
+    await markLlmKeyRejected(db, INST, NOW, stored?.keyCiphertext ?? '');
+    expect(await tick()).toEqual([]);
+  });
+
+  test('a report that failed for lack of a key is enqueued once a key is saved', async () => {
+    const { saveKey, tick } = await failedForLackOfKey();
+    await saveKey('sk-valid-0001');
+    expect(await tick()).toEqual([{ name: SEND_PRODUCTION_REPORT_JOB, data: job }]);
   });
 });
 
@@ -317,6 +367,222 @@ describe('sendProductionReport', () => {
     ]);
   });
 
+  test('a pull request whose head branch is the base of another pull request in the window is left out as a promotion', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'feat: export', { headRef: 'feature/export', baseRef: 'dev' }) },
+        { text: pr(2, 'Release dev', { headRef: 'dev', baseRef: 'main' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(1);
+    const items = await storedItems();
+    expect(items).toHaveLength(1);
+    expect(items[0]?.links.map((l) => l.label)).toEqual(['api#1']);
+  });
+
+  test('a promotion is found through a pull request that is itself dropped as internal', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'chore: bump', { headRef: 'bump', baseRef: 'dev' }) },
+        { text: pr(2, 'Release dev', { headRef: 'dev', baseRef: 'main' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(0);
+    expect(await storedItems()).toEqual([]);
+  });
+
+  test('a pull request merged straight into the production branch is not a promotion', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'feature/export', baseRef: 'main' }) },
+      { text: pr(2, 'feat: pix', { headRef: 'feature/pix', baseRef: 'main' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test("a pull request from a fork's main into main is reported", async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'main', baseRef: 'main', fromFork: true }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([['api#1']]);
+  });
+
+  test('a head branch that is a base only in another repository is not a promotion', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'dev', baseRef: 'main' }) },
+      { text: pr(2, 'feat: pix', { headRef: 'feature/pix', baseRef: 'dev' }), repository: 'web' },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('pull requests with the same ticket key in branch or title become one item even when the tracker has no card', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'fix: login', { headRef: 'fix/eng-7-login' }) },
+        { text: pr(2, 'ENG-7 retry login', { headRef: 'feature/retry' }) },
+        { text: pr(3, 'feat: unrelated') },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(2);
+    const both = model.calls.find((c) => c.includes('login') && c.includes('retry login'));
+    expect(both).toBeDefined();
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+      ['api#3'],
+    ]);
+  });
+
+  test('pull requests with the same title become one item', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'Feat/onboarding', { headRef: 'feature/a' }) },
+        { text: pr(2, 'feat/Onboarding', { headRef: 'feature/b' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(1);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
+  test('patch branches in two repositories do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'alice-patch-1' }) },
+      {
+        text: pr(2, 'feat: import', {
+          headRef: 'bob-patch-1',
+          url: 'https://github.com/acme/web/pull/2',
+        }),
+        repository: 'web',
+      },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('an encoding name in two titles does not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'Export CSV in UTF-8', { headRef: 'feature/export' }) },
+      { text: pr(2, 'Import UTF-8 files', { headRef: 'feature/import' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('dated hotfix branches do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'fix: receipt total', { headRef: 'hotfix-2026-12-10' }) },
+      { text: pr(2, 'fix: login retry', { headRef: 'hotfix-2026-12-14' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('dated branches with a prefix that is not a ticket word do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'fix: receipt total', { headRef: 'deploy-2026-12-10' }) },
+      { text: pr(2, 'fix: login retry', { headRef: 'deploy-2026-12-14' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('a ticket key before a suffix that starts with a digit groups without a card', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: two-factor sign-in', { headRef: 'feature/eng-7-2fa' }) },
+      { text: pr(2, 'feat: login screen', { headRef: 'feature/eng-7-login' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
+  test('monthly branches do not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'fix: receipt total', { headRef: 'deploy-2026-11' }) },
+      { text: pr(2, 'fix: login retry', { headRef: 'deploy-2026-12' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('a four-digit ticket key that is not a year groups before a month-like suffix', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { headRef: 'eng-1234-12-x' }) },
+      { text: pr(2, 'feat: import', { headRef: 'eng-1234-12-y' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
+  test('a ticket numbered like a year groups before a suffix that starts with a digit', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: two factor', { headRef: 'feature/eng-2026-2fa' }) },
+      { text: pr(2, 'feat: login screen', { headRef: 'feature/eng-2026-login' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'api#2'],
+    ]);
+  });
+
+  test('a ticket key at the end of a branch groups across repositories', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: login page', { headRef: 'feature/login-eng-7' }) },
+      {
+        text: pr(2, 'feat: login screen', {
+          headRef: 'feature/eng-7-login',
+          url: 'https://github.com/acme/web/pull/2',
+        }),
+        repository: 'web',
+      },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'web#2'],
+    ]);
+  });
+
+  test('pull requests titled only with a prefix do not group', async () => {
+    const model = rewriter();
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'feat:', { headRef: 'feature/a' }) },
+        { text: pr(2, 'feat:', { headRef: 'feature/b' }) },
+      ],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(2);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
+  test('a ticket key only in the body does not group', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export', { body: 'Relates to ENG-9' }) },
+      { text: pr(2, 'feat: pix', { body: 'Relates to ENG-9' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(2);
+  });
+
   test('a feature and its revert in the same window both disappear', async () => {
     const { deps } = await setup([
       { text: pr(1, 'feat: export') },
@@ -403,6 +669,7 @@ describe('sendProductionReport', () => {
         kind: 'new',
         environment: 'production',
         title: 'import',
+        summary: 'A short summary.',
         liveSince: '2026-11-24T12:00:00.000Z',
         links: [{ label: 'api#11', url: 'https://github.com/acme/api/pull/11' }],
       },
@@ -414,6 +681,31 @@ describe('sendProductionReport', () => {
         links: [{ label: 'api#10', url: 'https://github.com/acme/api/pull/10' }],
       },
     ]);
+  });
+
+  test('a window with only a revert of an earlier reported item needs no model', async () => {
+    const { deps, posted } = await setup(
+      [{ text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#9' }) }],
+      { textModel: null },
+    );
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [
+        {
+          kind: 'new',
+          title: 'Export to CSV',
+          liveSince: '2026-11-18T12:00:00.000Z',
+          links: [{ label: 'api#9', url: 'https://github.com/acme/api/pull/9' }],
+        },
+      ],
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.kind)).toEqual(['removed']);
+    expect(posted).toHaveLength(1);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
   });
 
   test('a revert of a revert in the same window removes nothing and both reverts drop', async () => {
@@ -463,41 +755,27 @@ describe('sendProductionReport', () => {
     expect(posted).toEqual([]);
   });
 
-  test('main message posted once, then one reply job per item with spaced startAfter and the chunk thread', async () => {
-    const { deps, queue, posted } = await setup([
-      { text: pr(1, 'feat: export') },
-      { text: pr(2, 'fix: import crash') },
-    ]);
+  test('every chunk is posted in order and no reply job is enqueued', async () => {
+    const { deps, queue, posted } = await setup(longPulls);
     await sendProductionReport(deps, job);
     await sendProductionReport(deps, job);
-    expect(posted).toHaveLength(1);
+    expect(posted).toHaveLength(2);
     expect(posted[0]?.channel).toBe('#reports');
     expect(posted[0]?.msg.fallbackText).toContain('Live in production · Alpha');
-    const jobs = replyJobs(queue);
-    expect(jobs.map((j) => j.data.index)).toEqual([0, 1]);
-    expect(jobs.map((j) => j.data.thread)).toEqual([
-      { channel: 'C1', id: '1.0' },
-      { channel: 'C1', id: '1.0' },
-    ]);
-    expect(jobs[0]?.startAfter?.getTime()).toBe(NOW.getTime());
-    expect((jobs[1]?.startAfter?.getTime() ?? 0) - (jobs[0]?.startAfter?.getTime() ?? 0)).toBe(
-      REPLY_SPACING_MS,
-    );
-    expect((await getDelivery(db, reportKey))?.ref).toEqual({ channel: 'C1', id: '1.0' });
+    expect(posted[0]?.msg.fallbackText).toContain('a'.repeat(100));
+    expect(posted[1]?.msg.fallbackText).toContain('b'.repeat(100));
+    expect(queue.enqueued.filter((j) => j.name === 'post-report-item')).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.ref).toEqual({ channel: 'C1', id: '2.0' });
   });
 
   test('cutoff moves to the window end once every chunk is posted', async () => {
-    const { deps, queue, posted, hooks, failWith, setNow } = await setup([
-      { text: pr(1, `feat: ${'a'.repeat(1500)}`) },
-      { text: pr(2, `feat: ${'b'.repeat(1500)}`) },
-    ]);
+    const { deps, posted, hooks, failWith, setNow } = await setup(longPulls);
     hooks.afterSend = async () => {
       failWith(new ChatDeliveryError('ratelimited', 'slow down'));
     };
     await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ChatDeliveryError);
     expect(posted).toHaveLength(1);
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
-    expect(replyJobs(queue)).toEqual([]);
 
     hooks.afterSend = undefined;
     failWith(null);
@@ -505,10 +783,6 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(posted).toHaveLength(2);
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
-    expect(replyJobs(queue).map((j) => [j.data.index, j.data.thread])).toEqual([
-      [0, { channel: 'C1', id: '1.0' }],
-      [1, { channel: 'C1', id: '2.0' }],
-    ]);
   });
 
   test('empty window posts nothing, completes the delivery and moves the cutoff', async () => {
@@ -541,17 +815,109 @@ describe('sendProductionReport', () => {
     expect(posted[1]?.msg.fallbackText).not.toContain('Second');
   });
 
-  test('a rejected key leaves the report raw', async () => {
+  test('without a model the delivery fails with report_llm_unavailable, nothing is posted, nothing is stored and the cutoff stays', async () => {
+    const { deps, posted } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
+    await sendProductionReport(deps, job);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    const row = await getDelivery(db, reportKey);
+    expect(row?.status).toBe('failed');
+    expect(row?.error).toBe('report_llm_unavailable');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
+  });
+
+  test('without a model the skip is logged with the team name', async () => {
+    const { deps } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      await sendProductionReport(deps, job);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(logged.find((l) => l[0] === 'production report skipped: no model')?.[1]).toMatchObject({
+      team: 'Alpha',
+    });
+  });
+
+  test('a rejected key during the build fails the delivery with report_llm_unavailable and no further item is sent to the model', async () => {
     const model = rewriter(() => {
       throw new TextModelError('rejected_key', 'bad key');
     });
-    const { deps, posted } = await setup(
-      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
-      { textModel: model.textModel },
-    );
+    const pulls = Array.from({ length: 6 }, (_, i) => ({ text: pr(i + 1, `feat: item ${i}`) }));
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
     await sendProductionReport(deps, job);
-    expect((await storedItems()).map((i) => i.title)).toEqual(['export', 'import']);
+    expect(model.calls.length).toBeLessThanOrEqual(DESCRIBE_CONCURRENCY);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_unavailable');
+  });
+
+  test('an item that keeps failing fails the delivery with the error and saves nothing, so a retry rebuilds it', async () => {
+    let broken = true;
+    const model = rewriter((user) => {
+      if (broken) throw new TextModelError('timeout', 'slow');
+      return JSON.stringify({ kind: 'new', title: titleOf(user) });
+    });
+    const sources = DESCRIBE_CONCURRENCY * 2;
+    const pulls = Array.from({ length: sources }, (_, i) => ({
+      text: pr(i + 1, `feat: item ${i}`),
+    }));
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    expect(model.calls.length).toBeLessThanOrEqual(DESCRIBE_CONCURRENCY * DESCRIBE_ATTEMPTS);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('failed');
+    broken = false;
+    await sendProductionReport(deps, job);
+    expect(await storedItems()).toHaveLength(sources);
     expect(posted).toHaveLength(1);
+  });
+
+  test('once one item fails, the other lanes send no new item to the model', async () => {
+    const model = rewriter((user) => {
+      if (titleOf(user) === 'feat: item 0') throw new TextModelError('timeout', 'slow');
+      return JSON.stringify({ kind: 'new', title: titleOf(user) });
+    });
+    const sources = DESCRIBE_CONCURRENCY * DESCRIBE_ATTEMPTS * 3;
+    const pulls = Array.from({ length: sources }, (_, i) => ({
+      text: pr(i + 1, `feat: item ${i}`),
+    }));
+    const { deps } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    expect(model.calls.length).toBeLessThan(sources);
+  });
+
+  test('a model that keeps failing names the error code and the pull request in the delivery', async () => {
+    let answer = (): string => {
+      throw new TextModelError('timeout', 'slow');
+    };
+    const model = rewriter(() => answer());
+    const { deps, posted } = await setup([{ text: pr(12, 'feat: export') }], {
+      textModel: model.textModel,
+    });
+    const timedOut = await sendProductionReport(deps, job).catch((e: unknown) => e);
+    expect(timedOut).toBeInstanceOf(ReportItemFailed);
+    expect(timedOut).toMatchObject({ code: 'timeout', pullRequest: 'api#12' });
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: timeout api#12');
+
+    answer = () => 'not json SECRET-MARKER';
+    const unreadable = await sendProductionReport(deps, job).catch((e: unknown) => e);
+    const failed = 'report_llm_failed: bad_response api#12';
+    expect((await getDelivery(db, reportKey))?.error).toBe(failed);
+    expect((unreadable as Error).message).toBe(failed);
+    expect(posted).toEqual([]);
+  });
+
+  test('an empty window needs no model', async () => {
+    const { deps, posted } = await setup([], { textModel: null });
+    await sendProductionReport(deps, job);
+    expect(posted).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
   });
 
   test('a GitHub failure on one pull request fails the delivery and saves nothing, so a retry rebuilds it', async () => {
@@ -769,7 +1135,7 @@ teams:
   });
 
   test('a retry splits the stored report the same way after the environments setting changes', async () => {
-    const { deps, posted, queue, hooks, failWith } = await setup([], { report: BOTH });
+    const { deps, posted, hooks, failWith } = await setup([], { report: BOTH });
     const name = (i: number) => `Item ${String(i).padStart(2, '0')} ${'x'.repeat(90)}`;
     await saveProductionReport(db, INST, {
       teamName: 'Alpha',
@@ -796,14 +1162,8 @@ teams:
     await sendProductionReport(deps, job);
     expect(posted).toHaveLength(2);
 
-    const jobs = replyJobs(queue).map((j) => j.data);
-    expect(jobs.map((j) => j.index).sort((a, b) => a - b)).toEqual(
-      Array.from({ length: 30 }, (_, i) => i),
-    );
-    for (const { index, thread } of jobs) {
-      const message = posted[thread.id === '1.0' ? 0 : 1]?.msg.fallbackText;
-      expect(message).toContain(name(index));
-    }
+    const text = posted.map((p) => p.msg.fallbackText).join('\n');
+    for (let i = 0; i < 30; i++) expect(text.split(name(i))).toHaveLength(2);
   });
 
   test('staging only reads only the staging branch', async () => {
@@ -836,54 +1196,238 @@ teams:
     expect(incomplete).toHaveLength(1);
     expect((await storedItems()).map((i) => i.environment)).toEqual(['staging', 'production']);
   });
+
+  const UNREADABLE = 'not json SECRET-MARKER';
+  const written = (user: string) => titleModel.completeJson({ system: '', user });
+  const itemKey = (number: number) => ({
+    ...job,
+    kind: 'production_report_item' as const,
+    subject: `https://github.com/acme/api/pull/${number}`,
+  });
+  const itemFailures = async () =>
+    (await listFailedTeamDeliveries(db, INST, 50)).filter(
+      (f) => f.kind === 'production_report_item',
+    );
+
+  async function errorsLogged(run: () => Promise<unknown>): Promise<unknown[][]> {
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      await run();
+    } finally {
+      spy.mockRestore();
+    }
+    return logged;
+  }
+
+  async function expectSecondLeftOut(fail: () => string, code: string) {
+    const model = rewriter((user) => (user.includes('RAW-TITLE-MARKER') ? fail() : written(user)));
+    const { deps, posted } = await setup(
+      [
+        { text: pr(1, 'feat: export') },
+        { text: pr(2, 'feat: RAW-TITLE-MARKER') },
+        { text: pr(3, 'feat: import') },
+      ],
+      { textModel: model.textModel },
+    );
+    const logged = await errorsLogged(() => sendProductionReport(deps, job));
+    expect((await storedItems()).map((i) => i.title)).toStrictEqual(['export', 'import']);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.msg.fallbackText).toContain('export');
+    expect(posted[0]?.msg.fallbackText).toContain('import');
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    const row = await getDelivery(db, itemKey(2));
+    expect(row).toMatchObject({ status: 'failed', error: `report_item_skipped: ${code} api#2` });
+    expect(logged.find((l) => l[0] === 'production report item skipped')?.[1]).toMatchObject({
+      team: 'Alpha',
+      code,
+      pullRequest: 'api#2',
+    });
+    const seen = JSON.stringify([row, posted, logged]);
+    expect(seen).not.toContain('SECRET-MARKER');
+    expect(seen).not.toContain('RAW-TITLE-MARKER');
+  }
+
+  test('an item the model cannot write is left out and listed as a failed item', () =>
+    expectSecondLeftOut(() => UNREADABLE, 'bad_response'));
+
+  test('a 400 from DeepSeek on one item leaves that item out', () =>
+    expectSecondLeftOut(() => {
+      throw new TextModelError('rejected_input', 'text model rejected the request (400)');
+    }, 'rejected_input'));
+
+  test('a timeout on one item fails the report even after another item was left out', async () => {
+    let exportTries = 0;
+    let exportLeftOut = () => {};
+    const exportDone = new Promise<void>((resolve) => {
+      exportLeftOut = resolve;
+    });
+    const model = rewriter(async (user) => {
+      if (user.includes('export')) {
+        exportTries++;
+        if (exportTries === 3) exportLeftOut();
+        return UNREADABLE;
+      }
+      await exportDone;
+      throw new TextModelError('timeout', 'slow');
+    });
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    const logged = await errorsLogged(async () => {
+      await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    });
+    expect(model.calls.map(titleOf)).toEqual([
+      'feat: export',
+      'feat: import',
+      'feat: export',
+      'feat: export',
+      'feat: import',
+      'feat: import',
+    ]);
+    expect(logged.some((l) => l[0] === 'production report item skipped')).toBe(false);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: timeout api#2');
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
+    expect(await itemFailures()).toEqual([]);
+  });
+
+  test('a bug outside the reply fails the report instead of leaving the item out', async () => {
+    const broken = pr(2, 'feat: import', { labels: null as unknown as string[] });
+    const { deps, posted } = await setup([{ text: pr(1, 'feat: export') }, { text: broken }]);
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(TypeError);
+    expect((await getDelivery(db, reportKey))?.status).toBe('failed');
+    expect(await itemFailures()).toEqual([]);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+  });
+
+  test('when every item fails the report is not sent', async () => {
+    const model = rewriter(() => UNREADABLE);
+    const pulls = [1, 2, 3].map((n) => ({ text: pr(n, `feat: item ${n}`) }));
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: bad_response api#1');
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
+    expect(await itemFailures()).toEqual([]);
+  });
+
+  test('the model stops once DESCRIBE_CONCURRENCY items fail with none written', async () => {
+    const model = rewriter(() => UNREADABLE);
+    const sources = DESCRIBE_CONCURRENCY * DESCRIBE_ATTEMPTS * 3;
+    const pulls = Array.from({ length: sources }, (_, i) => ({
+      text: pr(i + 1, `feat: item ${i}`),
+    }));
+    const { deps, posted } = await setup(pulls, { textModel: model.textModel });
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ReportItemFailed);
+    expect(model.calls.length).toBeLessThanOrEqual(
+      (2 * DESCRIBE_CONCURRENCY - 1) * DESCRIBE_ATTEMPTS,
+    );
+    expect((await getDelivery(db, reportKey))?.error).toBe('report_llm_failed: bad_response api#1');
+    expect(await itemFailures()).toEqual([]);
+    expect(posted).toEqual([]);
+    expect(await storedItems()).toEqual([]);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
+  });
+
+  test('an item left out in one environment does not hold back the other', async () => {
+    const model = rewriter((user) => (user.includes('pix') ? UNREADABLE : written(user)));
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
+      { report: BOTH, textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['export', 'production'],
+    ]);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.msg.fallbackText).toContain('export');
+    expect(await getDelivery(db, itemKey(1))).toMatchObject({
+      status: 'failed',
+      error: 'report_item_skipped: bad_response api#1',
+    });
+  });
+
+  test('an item left out next to internal answers posts nothing and moves the cutoff', async () => {
+    const model = rewriter((user) =>
+      user.includes('import') ? UNREADABLE : '{"kind":"internal"}',
+    );
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    await sendProductionReport(deps, job);
+    expect(posted).toEqual([]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect(await getDelivery(db, itemKey(2))).toMatchObject({
+      status: 'failed',
+      error: 'report_item_skipped: bad_response api#2',
+    });
+  });
+
+  test('a retry that reuses the stored report does not list items again', async () => {
+    const model = rewriter((user) => (user.includes('import') ? UNREADABLE : written(user)));
+    const { deps, posted, failWith } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    failWith(new ChatDeliveryError('ratelimited', 'slow down'));
+    await expect(sendProductionReport(deps, job)).rejects.toBeInstanceOf(ChatDeliveryError);
+    const listed = await getDelivery(db, itemKey(2));
+    expect(listed?.status).toBe('failed');
+    const calls = model.calls.length;
+
+    failWith(null);
+    await sendProductionReport(deps, job);
+    expect(model.calls).toHaveLength(calls);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.msg.fallbackText).toContain('export');
+    expect((await getDelivery(db, itemKey(2)))?.updatedAt).toEqual(listed?.updatedAt);
+  });
+
+  test('a left-out item that cannot be listed saves no report, so the retry rebuilds the report and lists the item', async () => {
+    const model = rewriter((user) => (user.includes('import') ? UNREADABLE : written(user)));
+    const { deps, posted } = await setup(
+      [{ text: pr(1, 'feat: export') }, { text: pr(2, 'feat: import') }],
+      { textModel: model.textModel },
+    );
+    await db.execute(
+      "ALTER TABLE deliveries ADD CONSTRAINT item_rows_down CHECK (kind <> 'production_report_item')",
+    );
+    try {
+      await expect(sendProductionReport(deps, job)).rejects.toThrow();
+    } finally {
+      await db.execute('ALTER TABLE deliveries DROP CONSTRAINT item_rows_down');
+    }
+    expect(await getProductionReport(db, INST, 'Alpha', DATE)).toBeNull();
+    expect((await getDelivery(db, reportKey))?.status).toBe('failed');
+    expect(posted).toEqual([]);
+
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['export']);
+    expect(await getDelivery(db, itemKey(2))).toMatchObject({
+      status: 'failed',
+      error: 'report_item_skipped: bad_response api#2',
+    });
+    expect(posted).toHaveLength(1);
+  });
 });
 
-describe('postReportItem', () => {
-  test('reply job posts the stored item in the thread and a retry posts the same text', async () => {
-    let fields = '"whatChanges":"Export to CSV from the list"';
-    const model = rewriter(() => `{"kind":"new","title":"Export",${fields}}`);
-    const { deps, queue, replies, failWith } = await setup([{ text: pr(1, 'feat: export') }], {
-      textModel: model.textModel,
-    });
-    await sendProductionReport(deps, job);
-    const [reply] = replyJobs(queue);
-    if (!reply) throw new Error('no reply job');
-    fields = '"whatChanges":"Something else"';
-
-    failWith(new ChatDeliveryError('ratelimited', 'slow down'));
-    await expect(postReportItem(deps, reply.data)).rejects.toBeInstanceOf(ChatDeliveryError);
-    failWith(null);
-    await postReportItem(deps, reply.data);
-    await postReportItem(deps, reply.data);
-
-    expect(replies).toHaveLength(1);
-    expect(replies[0]?.ref).toEqual({ channel: 'C1', id: '1.0' });
-    const text = replies[0]?.msg.fallbackText ?? '';
-    expect(text).toContain('New · Export');
-    expect(text).toContain('What changes: Export to CSV from the list');
-    expect(text).toContain('https://github.com/acme/api/pull/1');
-    const key = { ...job, kind: 'production_report_item' as const, subject: '0' };
-    expect((await getDelivery(db, key))?.status).toBe('sent');
-  });
-
-  test('a reply whose delivery is in progress elsewhere throws so the job is retried', async () => {
-    const { deps, queue, replies } = await setup([{ text: pr(1, 'feat: export') }]);
-    await sendProductionReport(deps, job);
-    const [reply] = replyJobs(queue);
-    if (!reply) throw new Error('no reply job');
-    await claimDelivery(db, { ...job, kind: 'production_report_item', subject: '0' });
-    await expect(postReportItem(deps, reply.data)).rejects.toThrow(
-      'production_report_item_in_progress',
-    );
-    expect(replies).toEqual([]);
-  });
-
+describe('posted text', () => {
   test('no message contains an author login', async () => {
     const model = rewriter((user) => {
-      if (user.includes('import')) throw new TextModelError('timeout', 'slow');
-      return '{"kind":"new","title":"Export by @alice","whatChanges":"Thanks @alice and (@bob) for it"}';
+      if (user.includes('import')) return '{"kind":"fixed","title":"Import crash, thanks @bob"}';
+      return '{"kind":"new","title":"Export by @alice","summary":"Thanks @alice and (@bob) for it"}';
     });
-    const { deps, queue, posted, replies } = await setup(
+    const { deps, posted } = await setup(
       [
         { text: pr(1, 'feat: export', { body: 'by alice' }) },
         { text: pr(2, 'fix: import crash, thanks @bob'), author: 'bob' },
@@ -891,9 +1435,8 @@ describe('postReportItem', () => {
       { textModel: model.textModel },
     );
     await sendProductionReport(deps, job);
-    for (const reply of replyJobs(queue)) await postReportItem(deps, reply.data);
-    expect(replies).toHaveLength(2);
-    const allPostedText = JSON.stringify([...posted, ...replies]);
+    const allPostedText = JSON.stringify(posted);
+    expect(allPostedText).toContain('Export by');
     expect(allPostedText).not.toContain('alice');
     expect(allPostedText).not.toContain('bob');
   });

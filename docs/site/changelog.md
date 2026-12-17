@@ -10,6 +10,22 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+### 0.25.1 — 2026-12-17
+
+- In clients that say they support forms but never show them, such as the Claude desktop app, sending a daily no longer always fails with `not_confirmed`. When the confirmation form comes back unconfirmed faster than a person could answer, nothing is sent, and your agent confirms the daily with you in the chat for the rest of the session.
+
+### 0.25.0 — 2026-12-16
+
+- Production report: each item is now one line written for sales (a short title and, when DeepSeek writes one, an em dash and one or two sentences; removed items show only the title), with no thread replies. A DeepSeek key is now required: without one, or with a rejected key, the report is not sent and **Settings → Reports** says why. An item whose DeepSeek reply is unreadable or refused after 3 attempts is left out and listed under failed deliveries in **Settings → General**, as long as other items could be written; other DeepSeek errors, such as timeouts, stop the report, which is tried again. A promotion pull request (for example `dev` into `main`) is left out when its head branch is the base of another pull request in the same window and repository and it does not come from a fork, and pull requests for the same card, ticket or title become one item. See [Production report](/admin/production-report).
+- The draft no longer lists as yesterday's review a pull request you reviewed earlier and someone updated since your last daily. A review counts only when you submitted it in that time, at the time you submitted it.
+- Yesterday is built from more of your local work: the first 5 and last 7 prompts of each session instead of the first 5, the commands that changed something (push, merge, pull request commands, write API calls) with whether they succeeded, the last reply, and your commits per branch, including branches without a pull request and commits not pushed yet. The skill says something was pushed, merged or deployed only when the draft shows it, and leaves out the prompts you write while preparing a daily.
+- The CLI and the MCP server refuse to send a daily whose text or link titles look like a token or password, an email address, a Brazilian phone number, a CPF or a CNPJ, and name the item to rewrite.
+- The draft shows your pull requests that reached the staging or production branch of your team's production report since your last daily (`pr_deployed`), and your Linear cards that changed state in another way than starting or finishing, such as from in progress to in review (`card_moved`).
+
+### 0.24.1 — 2026-12-14
+
+- The confirmation form of your daily now asks in the language you use with your agent, instead of following your system's language (`LC_ALL` or `LANG`).
+
 ### 0.24.0 — 2026-12-11
 
 - When your agent supports forms (MCP elicitation), as Claude Code does, you pick who should resolve each blocker or support request from a list in the confirmation form, instead of answering with numbers or logins in the chat.

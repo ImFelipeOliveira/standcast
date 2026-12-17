@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createQueryClient, reportSettingsQuery } from '../../api/queries';
 import { applyLang } from '../../i18n';
+import { failureReason } from './labels';
 import {
   ChannelWarning,
   llmBody,
@@ -63,10 +64,45 @@ describe('reports tab', () => {
     const html = render(admin);
     expect(html).toContain('DeepSeek');
     expect(html).toContain('••••4321');
-    expect(html).toContain('Key rejected by DeepSeek');
-    expect(html).toContain('are sent to DeepSeek to write the report.');
+    expect(html).toContain('Key rejected by DeepSeek. Reports are not sent until you replace it.');
+    expect(html).toContain('are sent to DeepSeek to write each item.');
+    expect(html).not.toContain('Without a DeepSeek key');
     expect(html).toContain('old-team');
     expect(html).not.toContain('value="••');
+  });
+
+  test('without a saved key the DeepSeek card warns that reports are not sent', () => {
+    const html = render({ ...admin, llm: { manage: true, settings: null } });
+    expect(html).toContain('Without a DeepSeek key, reports are not sent.');
+    expect(html).not.toContain('Key rejected');
+  });
+
+  test('a report_llm_unavailable failure has its own reason', () => {
+    const reason = failureReason(
+      (key) => (key === 'setup.failure.report_llm_unavailable' ? 'mapped' : 'other'),
+      'report_llm_unavailable',
+    );
+    expect(reason.text).toBe('mapped');
+  });
+
+  test('a report_llm_failed failure has its own reason and keeps the error code and the pull request as detail', () => {
+    const reason = failureReason(
+      (key) => (key === 'setup.failure.report_llm_failed' ? 'mapped' : 'other'),
+      'report_llm_failed: timeout api#12',
+    );
+    expect(reason).toEqual({ code: 'report_llm_failed', text: 'mapped', detail: 'timeout api#12' });
+  });
+
+  test('a report_item_skipped failure has its own reason and keeps the error code and the pull request as detail', () => {
+    const reason = failureReason(
+      (key) => (key === 'setup.failure.report_item_skipped' ? 'mapped' : 'other'),
+      'report_item_skipped: bad_response api#2',
+    );
+    expect(reason).toEqual({
+      code: 'report_item_skipped',
+      text: 'mapped',
+      detail: 'bad_response api#2',
+    });
   });
 
   test('removing the key, a team report or an orphan report opens a confirmation first', () => {

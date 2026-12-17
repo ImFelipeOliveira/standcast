@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  AUTHOR_PULL_REQUESTS_REACHED_LIMIT,
   deleteProductionDataBefore,
   getLlmApiKey,
   getLlmSettings,
   getProductionReport,
   getTeamReport,
+  listAuthorPullRequestsReached,
+  listFailedTeamDeliveries,
   listProductionBranches,
   listProductionPullRequests,
   listProductionReportsSince,
@@ -293,6 +296,23 @@ describe('production report repo', () => {
     ]);
   });
 
+  test('listAuthorPullRequestsReached keeps only the given branches before the limit', async () => {
+    await seed();
+    await recordProductionPullRequests(db, INST, [
+      pr(1, T0),
+      ...Array.from({ length: AUTHOR_PULL_REQUESTS_REACHED_LIMIT }, (_, i) =>
+        pr(100 + i, new Date(T0.getTime() + (i + 1) * 60_000), 'release'),
+      ),
+    ]);
+    const rows = await listAuthorPullRequestsReached(db, {
+      installationId: INST,
+      authorLogin: 'dev',
+      since: T0,
+      branches: ['main'],
+    });
+    expect(rows.map((r) => [r.number, r.branch])).toEqual([[1, 'main']]);
+  });
+
   test('saveProductionReport never overwrites an existing report', async () => {
     await seed();
     const base = {
@@ -316,6 +336,20 @@ describe('production report repo', () => {
     expect(
       await listProductionReportsSince(db, INST, 'Sales', new Date('2099-01-01T00:00:00Z')),
     ).toHaveLength(0);
+  });
+
+  test('saveProductionReport writes skipped item rows only with the report it inserts', async () => {
+    await seed();
+    const report = { teamName: 'Sales', date: '2026-11-06', windowStart: T0, windowEnd: T1 };
+    const skipped = (n: number) => ({
+      subject: `https://github.com/acme/app/pull/${n}`,
+      error: `report_item_skipped: bad_response app#${n}`,
+    });
+    await saveProductionReport(db, INST, { ...report, items: [] }, [skipped(1)]);
+    await saveProductionReport(db, INST, { ...report, items: [] }, [skipped(2)]);
+    expect((await listFailedTeamDeliveries(db, INST, 10)).map((f) => [f.kind, f.error])).toEqual([
+      ['production_report_item', 'report_item_skipped: bad_response app#1'],
+    ]);
   });
 
   test('deleteProductionDataBefore removes old rows only', async () => {

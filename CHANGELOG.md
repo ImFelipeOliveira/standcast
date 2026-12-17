@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.25.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.25.0...standcast-v0.25.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **mcp:** ask whether to still send when the form was answered too fast ([8d60703](https://github.com/ImFelipeOliveira/standcast/commit/8d6070388b07cbde47d37d85be23a11bd6624edc))
+* **mcp:** confirm in the chat when the client never shows the confirmation form ([8b08137](https://github.com/ImFelipeOliveira/standcast/commit/8b0813725427aa6ea7dad872f714c393951969e0))
+* **mcp:** confirm in the chat when the client never shows the confirmation form ([#292](https://github.com/ImFelipeOliveira/standcast/issues/292)) ([ec0a7ac](https://github.com/ImFelipeOliveira/standcast/commit/ec0a7ac82f254447bebfa47834bcd94a78fe1315))
+* **mcp:** require a new confirmation after a form answered too fast ([f9bf013](https://github.com/ImFelipeOliveira/standcast/commit/f9bf013f0b6a2a061927db9ae4a953e95a50e51e))
+
+## [0.25.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.24.1...standcast-v0.25.0) (2026-12-16)
+
+
+### Features
+
+* **draft:** show card state changes and pull requests that reached staging or production ([#286](https://github.com/ImFelipeOliveira/standcast/issues/286)) ([eea0730](https://github.com/ImFelipeOliveira/standcast/commit/eea073033c1e42703f1a58ebc2dd58576ccd2170))
+* make the production report readable by sales ([#289](https://github.com/ImFelipeOliveira/standcast/issues/289)) ([fafbc5e](https://github.com/ImFelipeOliveira/standcast/commit/fafbc5eaf1f0bd81c2fc70aa4e61638043f17dd6))
+
+
+### Bug Fixes
+
+* **github:** count a draft review only when submitted in the window ([#285](https://github.com/ImFelipeOliveira/standcast/issues/285)) ([fb2861d](https://github.com/ImFelipeOliveira/standcast/commit/fb2861daf009c5f5132ab01465e708bfc779514e))
+
+## [0.24.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.24.0...standcast-v0.24.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **mcp:** ask the confirmation form in the person's language ([a026601](https://github.com/ImFelipeOliveira/standcast/commit/a026601a000a802b816d2bed52001353acd331b6))
+* **mcp:** ask the confirmation form in the person's language ([#283](https://github.com/ImFelipeOliveira/standcast/issues/283)) ([d61dba2](https://github.com/ImFelipeOliveira/standcast/commit/d61dba2a9d777e3faa07e08ee983049ff6ab8ed1))
+
 ## [0.24.0](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.23.0...standcast-v0.24.0) (2026-12-11)
 
 

@@ -1,12 +1,12 @@
 import { expect, spyOn, test } from 'bun:test';
 import { type TextModel, TextModelError, type TextModelRequest } from '@standcast/core';
 import {
+  DESCRIBE_ATTEMPTS,
   describeItem,
-  FIELD_MAX,
   type ItemSource,
   itemLinks,
   MAX_SOURCE_CHARS,
-  rawItem,
+  SUMMARY_MAX,
 } from '../src';
 
 const source: ItemSource = {
@@ -18,6 +18,8 @@ const source: ItemSource = {
       body: 'Totals were wrong. See ACME-12.',
       labels: ['bug'],
       headRef: 'x',
+      baseRef: 'main',
+      fromFork: false,
       repository: 'acme/api',
       reachedAt: new Date('2026-11-18T13:00:00.000Z'),
     },
@@ -43,18 +45,39 @@ function fake(answer: string | Error) {
   return { model, requests };
 }
 
-const ok = (o: object) => JSON.stringify({ kind: 'fixed', title: 'Receipt total fixed', ...o });
+const ok = (o: object) =>
+  JSON.stringify({
+    kind: 'fixed',
+    title: 'Receipt total fixed',
+    summary: 'Totals are right.',
+    ...o,
+  });
 
-test('valid answer becomes an item with links and live since from the source', async () => {
-  const { model } = fake(ok({ problem: 'Wrong total', whatChanges: 'ignored' }));
+test('valid answer becomes an item with title, summary, links and live since from the source', async () => {
+  const { model } = fake(ok({ summary: 'Receipts show the right total.' }));
   const item = await describeItem(model, source, 'en');
-  if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
+  if (item === 'internal') throw new Error('unexpected');
   expect(item.kind).toBe('fixed');
   expect(item.title).toBe('Receipt total fixed');
+  expect(item.summary).toBe('Receipts show the right total.');
   expect(item.links).toEqual(itemLinks(source));
-  expect(item.liveSince).toBe(rawItem(source).liveSince);
-  expect(item.problem).toBe('Wrong total');
-  expect(item.whatChanges).toBeUndefined();
+  expect(item.liveSince).toBe('2026-11-18T13:00:00.000Z');
+});
+
+test('unknown keys in the reply are ignored', async () => {
+  const { model } = fake(JSON.stringify({ kind: 'new', title: 'T', summary: 'S', whoFor: 'x' }));
+  const item = await describeItem(model, source, 'en');
+  if (item === 'internal') throw new Error('unexpected');
+  expect(item.summary).toBe('S');
+  expect(item).not.toHaveProperty('whoFor');
+});
+
+test('the prompt is written for sales and asks for title and summary', async () => {
+  const { model, requests } = fake(ok({}));
+  await describeItem(model, source, 'pt-BR');
+  expect(requests[0]?.system).toContain('sales');
+  expect(requests[0]?.system).toContain('"summary"');
+  expect(requests[0]?.system).toContain('Write in pt-BR');
 });
 
 test('the prompt marks source text as data and names the language', async () => {
@@ -82,96 +105,82 @@ test('source text is cut at MAX_SOURCE_CHARS', async () => {
   expect(inner.length).toBeLessThanOrEqual(MAX_SOURCE_CHARS + 2);
 });
 
-test('non JSON, unknown kind or missing title falls back to the raw item', async () => {
+function flaky(failures: number, error: Error) {
+  let calls = 0;
+  const model: TextModel = {
+    completeJson: async () => {
+      calls++;
+      if (calls <= failures) throw error;
+      return ok({});
+    },
+  };
+  return { model, calls: () => calls };
+}
+
+test('a failed attempt is retried and the third failure throws the last error', async () => {
+  expect(DESCRIBE_ATTEMPTS).toBe(3);
+  const timeout = new TextModelError('timeout', 't');
+  const recovering = flaky(2, timeout);
+  const item = await describeItem(recovering.model, source, 'en');
+  expect(item).toMatchObject({ title: 'Receipt total fixed' });
+  expect(recovering.calls()).toBe(3);
+  const failing = flaky(99, timeout);
+  await expect(describeItem(failing.model, source, 'en')).rejects.toBe(timeout);
+  expect(failing.calls()).toBe(3);
+});
+
+test('an invalid reply or an empty title counts as a failed attempt', async () => {
   for (const answer of [
     'nope',
     JSON.stringify({ kind: 'huge', title: 'x' }),
     JSON.stringify({ kind: 'new' }),
-    JSON.stringify({ kind: 'new', title: 'x', extra: 1 }),
+    JSON.stringify({ kind: 'new', title: '  ' }),
   ]) {
-    expect(await describeItem(fake(answer).model, source, 'en')).toEqual(rawItem(source));
+    let calls = 0;
+    const model: TextModel = {
+      completeJson: async () => {
+        calls++;
+        return calls < 3 ? answer : ok({});
+      },
+    };
+    expect(await describeItem(model, source, 'en')).toMatchObject({ title: 'Receipt total fixed' });
+    expect(calls).toBe(3);
+    const always = fake(answer);
+    await expect(describeItem(always.model, source, 'en')).rejects.toBeDefined();
+    expect(always.requests).toHaveLength(3);
   }
-  expect(await describeItem(null, source, 'en')).toEqual(rawItem(source));
+});
+
+test('a reply that never parses throws a bad_response error without the reply text', async () => {
+  const always = fake('not json SECRET-MARKER');
+  const error = await describeItem(always.model, source, 'en').catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(TextModelError);
+  expect((error as TextModelError).code).toBe('bad_response');
+  expect((error as TextModelError).message).not.toContain('SECRET-MARKER');
+  expect(always.requests).toHaveLength(DESCRIBE_ATTEMPTS);
+});
+
+test('a rejected key throws at once without a retry', async () => {
+  const rejected = new TextModelError('rejected_key', 'k');
+  const failing = flaky(99, rejected);
+  await expect(describeItem(failing.model, source, 'en')).rejects.toBe(rejected);
+  expect(failing.calls()).toBe(1);
+});
+
+test('an error outside the reply is rethrown at once', async () => {
+  const broken = structuredClone(source);
+  broken.pullRequests[0].reachedAt = new Date(Number.NaN);
+  const { model, requests } = fake(ok({}));
+  const error = await describeItem(model, broken, 'en').catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(RangeError);
+  expect(error).not.toBeInstanceOf(TextModelError);
+  expect(requests).toHaveLength(1);
 });
 
 test('internal answer returns internal', async () => {
   expect(
     await describeItem(fake(JSON.stringify({ kind: 'internal', title: 'x' })).model, source, 'en'),
   ).toBe('internal');
-});
-
-test('a ticket is kept only as a source URL that is not already a link', async () => {
-  const zendesk = 'https://acme.zendesk.com/tickets/123';
-  const withUrl = structuredClone(source);
-  withUrl.pullRequests[0].body = `Support ${zendesk}`;
-  const ticket = async (value: string, s: ItemSource) =>
-    describeItem(fake(ok({ ticket: value })).model, s, 'en');
-  expect(await ticket(zendesk, withUrl)).toHaveProperty('ticket', zendesk);
-  expect(await ticket('ACME-12', source)).not.toHaveProperty('ticket');
-  expect(await ticket(zendesk, source)).not.toHaveProperty('ticket');
-  expect(await ticket(source.card?.url ?? '', source)).not.toHaveProperty('ticket');
-});
-
-test('a ticket URL with a long numeric id is kept intact', async () => {
-  const intercom = 'https://app.intercom.com/a/inbox/acme/inbox/conversation/215463729384756';
-  const withUrl = structuredClone(source);
-  withUrl.pullRequests[0].body = `Reported in ${intercom}`;
-  const item = await describeItem(fake(ok({ ticket: intercom })).model, withUrl, 'en');
-  expect(item).toHaveProperty('ticket', intercom);
-});
-
-test('a ticket URL is dropped when its query or fragment carries contact data or it has userinfo', async () => {
-  const base = 'https://acme.zendesk.com/tickets/215463729384756';
-  const tickets = {
-    [`${base}?tab=messages`]: true,
-    [`${base}?phone=11912345678`]: false,
-    [`${base}?phone=%2B55%2011%2091234-5678`]: false,
-    [`${base}#ana@x.com`]: false,
-    [`${base}?q=%E0%A4%A`]: false,
-    [`${base}?phone=55+11+91234+5678`]: false,
-    'https://acme.zendesk.com/requesters/ana%40cliente.com': false,
-    'https://agent:secret@localhost:8080/tickets/1': false,
-  };
-  const withUrls = structuredClone(source);
-  withUrls.pullRequests[0].body = Object.keys(tickets).join('\n');
-  for (const [ticket, kept] of Object.entries(tickets)) {
-    const item = await describeItem(fake(ok({ ticket })).model, withUrls, 'en');
-    if (kept) expect(item).toHaveProperty('ticket', ticket);
-    else expect(item).not.toHaveProperty('ticket');
-  }
-});
-
-test('a ticket must be a whole source URL, not a prefix of one', async () => {
-  const withUrl = structuredClone(source);
-  withUrl.pullRequests[0].body = 'See https://acme.zendesk.com/tickets/12345.';
-  const ticket = async (value: string) =>
-    describeItem(fake(ok({ ticket: value })).model, withUrl, 'en');
-  expect(await ticket('https://acme.zendesk.com/tickets/123')).not.toHaveProperty('ticket');
-  expect(await ticket('https://acme.zendesk.com/tickets/12345')).toHaveProperty(
-    'ticket',
-    'https://acme.zendesk.com/tickets/12345',
-  );
-});
-
-test('a ticket URL cut by the source limit is not taken for a shorter one', async () => {
-  const full = 'https://support.example/tickets/12345';
-  const cut = structuredClone(source);
-  cut.pullRequests[0].body = `${'x'.repeat(1464)} ${full}`;
-  const ticket = async (value: string) =>
-    describeItem(fake(ok({ ticket: value })).model, cut, 'en');
-  expect(await ticket('https://support.example/tickets/123')).not.toHaveProperty('ticket');
-  expect(await ticket(full)).toHaveProperty('ticket', full);
-});
-
-test('a ticket URL with an email or longer than FIELD_MAX is dropped, not cut', async () => {
-  const withEmail = 'https://acme.zendesk.com/tickets?requester=ana@cliente.com';
-  const long = `https://acme.zendesk.com/tickets/${'1'.repeat(FIELD_MAX)}`;
-  const withUrls = structuredClone(source);
-  withUrls.pullRequests[0].body = `See ${withEmail} and ${long}`;
-  for (const ticket of [withEmail, long]) {
-    const item = await describeItem(fake(ok({ ticket })).model, withUrls, 'en');
-    expect(item).not.toHaveProperty('ticket');
-  }
 });
 
 test('source text cannot close the source tag', async () => {
@@ -192,15 +201,10 @@ test('a very long pull request body never drops the card', async () => {
   expect(requests[0]?.user).toContain('Receipt total');
 });
 
-test('emails and phones are stripped from every field', async () => {
+test('emails and phones are stripped from title and summary', async () => {
   const item = await describeItem(
-    fake(
-      ok({
-        title: 'Fix for a@b.com',
-        problem: 'Call +55 11 91234-5678 now',
-        customerAction: 'mail x@y.io',
-      }),
-    ).model,
+    fake(ok({ title: 'Fix for a@b.com', summary: 'Call +55 11 91234-5678 now, mail x@y.io' }))
+      .model,
     source,
     'en',
   );
@@ -209,23 +213,33 @@ test('emails and phones are stripped from every field', async () => {
   expect(text).not.toContain('91234');
 });
 
-test('fields over FIELD_MAX are cut, empty fields are omitted', async () => {
+test('a reply whose summary contains a URL comes out without it', async () => {
+  const { model, requests } = fake(
+    ok({
+      title: 'Receipt total fixed https://acme.test/x',
+      summary: 'Totals are right. See HTTPS://acme.test/receipts?id=123 for details.',
+    }),
+  );
+  const item = await describeItem(model, source, 'en');
+  if (item === 'internal') throw new Error('unexpected');
+  expect(item.title).toBe('Receipt total fixed');
+  expect(item.summary).toBe('Totals are right. See for details.');
+  expect(requests[0]?.system).toContain(
+    "Never include people's names, usernames or @mentions.\nNever include links or URLs.",
+  );
+});
+
+test('summary over SUMMARY_MAX is cut and an empty summary is omitted', async () => {
   const item = await describeItem(
-    fake(ok({ problem: 'p'.repeat(FIELD_MAX * 2), whoWasAffected: '  ' })).model,
+    fake(ok({ summary: 's'.repeat(SUMMARY_MAX * 2) })).model,
     source,
     'en',
   );
-  if (typeof item === 'string' || 'error' in item) throw new Error('unexpected');
-  expect(item.problem?.length).toBe(FIELD_MAX);
-  expect(item).not.toHaveProperty('whoWasAffected');
-});
-
-test('timeout falls back to raw; rejected_key returns the error', async () => {
-  expect(await describeItem(fake(new TextModelError('timeout', 't')).model, source, 'en')).toEqual(
-    rawItem(source),
+  if (item === 'internal') throw new Error('unexpected');
+  expect(item.summary?.length).toBe(SUMMARY_MAX);
+  expect(await describeItem(fake(ok({ summary: '  ' })).model, source, 'en')).not.toHaveProperty(
+    'summary',
   );
-  const rejected = new TextModelError('rejected_key', 'k');
-  expect(await describeItem(fake(rejected).model, source, 'en')).toEqual({ error: rejected });
 });
 
 test('an invalid model reply is logged by error name only', async () => {
@@ -234,19 +248,18 @@ test('an invalid model reply is logged by error name only', async () => {
     logged.push(args);
   });
   try {
-    await describeItem(fake('Totals were wrong').model, source, 'en');
+    await describeItem(fake('Totals were wrong').model, source, 'en').catch(() => null);
     await describeItem(
       fake(JSON.stringify({ kind: 'huge', title: 'Totals were wrong' })).model,
       source,
       'en',
-    );
+    ).catch(() => null);
   } finally {
     spy.mockRestore();
   }
-  expect(logged.map((l) => l[0])).toEqual([
-    'production report model reply invalid',
-    'production report model reply invalid',
-  ]);
+  expect(logged.map((l) => l[0])).toEqual(
+    Array(2 * DESCRIBE_ATTEMPTS).fill('production report model reply invalid'),
+  );
   const text = JSON.stringify(logged);
   expect(text).toContain('SyntaxError');
   expect(text).toContain('ZodError');
@@ -263,12 +276,14 @@ test('a model failure other than rejected_key is logged with its code and name o
       fake(new TextModelError('timeout', 'Totals were wrong')).model,
       source,
       'en',
+    ).catch(() => null);
+    await describeItem(fake(new TextModelError('rejected_key', 'k')).model, source, 'en').catch(
+      () => null,
     );
-    await describeItem(fake(new TextModelError('rejected_key', 'k')).model, source, 'en');
   } finally {
     spy.mockRestore();
   }
-  expect(logged).toHaveLength(1);
+  expect(logged).toHaveLength(DESCRIBE_ATTEMPTS);
   expect(logged[0]?.[0]).toBe('production report model failed');
   const text = JSON.stringify(logged);
   expect(text).toContain('timeout');

@@ -4,6 +4,20 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.25.1 — 2026-12-17
+
+- No public API changes.
+
+
+## 0.25.0 — 2026-12-16
+
+- CLI and MCP: in `standcast draft --sessions` and `standcast_get_draft`, each `work` item has `commits` (the person's local commits per repository and branch, with `count`, `unpushed` (`null` when unknown), `subjects` and `at`), and each session has `actions`, `lastReply` and `recap`. `standcast submit` exits with code `4`, and `standcast_submit_daily` fails with `invalid_input`, when an item's text or link title looks like it carries a token or password, an email address, a Brazilian phone number, a CPF or a CNPJ; the message names the field, such as `yesterday.0.text` or `yesterday.0.ref.title`.
+- `GET /v1/draft`: `activity` items can have the kinds `pr_deployed` (with `branch` and `environment`, `staging` or `production`) and `card_moved` (with `state` and, when Linear has it, `previousState`). Clients that switch on `kind` should ignore kinds they do not know.
+
+## 0.24.1 — 2026-12-14
+
+- MCP: `standcast_submit_daily` accepts an optional `language` (a BCP 47 tag such as `pt-BR`), the language the confirmation form asks in. Without it, the form follows `STANDCAST_LANG`, then `LC_ALL`, then `LANG`, then English, as before.
+
 ## 0.24.0 — 2026-12-11
 
 - MCP: when the client supports elicitation, the confirmation form of `standcast_submit_daily` has one multi-select list of people per blocker and support request, and the picks there replace the `mentions` the agent sent. `standcast_list_people` returns `pickInForm`, `true` when that form asks for the mentions.

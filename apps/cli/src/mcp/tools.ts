@@ -9,6 +9,7 @@ import {
   type Item,
   type Language,
   MENTIONS_MAX,
+  negotiateLanguage,
   stripUnsafeChars,
   t,
 } from '@standcast/core';
@@ -33,6 +34,7 @@ import { canOpen, DeviceFlowError } from '../device-flow';
 import { type Draft, draftWithWork } from '../draft/with-sessions';
 import { type Ctx, EXIT, ExitError, type Io } from '../io';
 import { cliLanguage } from '../language';
+import { describeSensitive, findSensitive } from '../sensitive';
 import { linksPerOrg, requireBoundCredentials, requireCredentials, resolveOrg } from '../session';
 import { deviceMessage, finishSignIn, type StartedSignIn, startSignIn } from '../sign-in';
 
@@ -140,6 +142,7 @@ const draftOut = z.looseObject({
         title: z.string(),
         refs: z.array(z.unknown()),
         activity: z.array(z.unknown()),
+        commits: z.array(z.unknown()),
         sessions: z.array(z.unknown()),
       }),
     )
@@ -279,6 +282,18 @@ export function dailySummary(lang: Language, daily: DailySubmission, date: strin
 }
 
 export const ELICITATION_TIMEOUT_MS = 10 * 60 * 1000;
+export const FASTEST_FORM_ANSWER_MS = 1000;
+
+const FORM_NOT_SHOWN_RULE =
+  'the client answered the confirmation form faster than a person could, so the person probably never saw it. Nothing was sent. Tell the person and ask whether they still want to send this daily: if they saw the form and declined, do not send it. From now on the person confirms in the chat: when blockers or support is not empty, call standcast_list_people again and ask the person who should resolve each item. Then show the final daily again and call again with confirmed: true only after the person confirmed it again in the chat, mentions included. An earlier confirmation does not count.';
+
+const unseenForms = new WeakSet<McpServer>();
+
+function asksInForm(server: McpServer): boolean {
+  return (
+    Boolean(server.server.getClientCapabilities()?.elicitation?.form) && !unseenForms.has(server)
+  );
+}
 
 type Session = { token: string; apiUrl: string; org: string };
 
@@ -291,6 +306,13 @@ function validDaily(daily: DailySubmissionInput): DailySubmission {
           .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
           .join('; ');
     throw new ToolError('invalid_input', `the daily is invalid. Nothing was sent. ${issues}`);
+  }
+  const sensitive = describeSensitive('en', findSensitive(parsed.data));
+  if (sensitive.length > 0) {
+    throw new ToolError(
+      'invalid_input',
+      `the daily is invalid. Nothing was sent. ${sensitive.join('; ')}`,
+    );
   }
   return parsed.data;
 }
@@ -360,7 +382,7 @@ async function confirmSubmission(
   daily: DailySubmission,
   confirmed: true | undefined,
 ): Promise<{ confirmation: DailyConfirmation; daily: DailySubmission; shownDate?: string }> {
-  if (!server.server.getClientCapabilities()?.elicitation?.form) {
+  if (!asksInForm(server)) {
     if (confirmed !== true) throw new ToolError('confirmation_required', CONFIRMATION_RULE);
     return { confirmation: 'agent', daily };
   }
@@ -369,6 +391,7 @@ async function confirmSubmission(
     mentionablePeople(s, daily),
   ]);
   const picking = people.length > 0;
+  const askedAt = Date.now();
   const answer = await server.server.elicitInput(
     {
       mode: 'form',
@@ -390,6 +413,10 @@ async function confirmSubmission(
     { timeout: ELICITATION_TIMEOUT_MS },
   );
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
+    if (Date.now() - askedAt < FASTEST_FORM_ANSWER_MS) {
+      unseenForms.add(server);
+      throw new ToolError('confirmation_form_not_shown', FORM_NOT_SHOWN_RULE);
+    }
     throw new ToolError('not_confirmed', 'the person did not confirm the daily. Nothing was sent.');
   }
   return {
@@ -548,14 +575,14 @@ export function registerTools(server: McpServer, io: Io): void {
     {
       title: 'Get the daily draft',
       description:
-        "Builds the draft of yesterday's work from the person's GitHub and Linear activity and, unless includeSessions is false, the person's local AI sessions (Claude Code), read on this machine and never sent to Standcast. work groups activity and sessions into work items: build yesterday as a short summary of at most 5 lines, grouping related work items by project or theme. plan (the previous daily's plan against what moved) and pending (the person's open pull requests, review requests and cards) are only for the person; plan is never copied into the daily. warnings names sources that were unavailable. Use it as a starting point: the person decides what goes in the daily.",
+        "Builds the draft of yesterday's work from the person's GitHub and Linear activity and, unless includeSessions is false, the person's local AI sessions (Claude Code), read on this machine and never sent to Standcast. work groups activity, the person's local commits per branch (read from the repositories of their sessions and the working directory) and sessions, with the actions each session ran and whether they succeeded, into work items: build yesterday as a short summary of at most 5 lines, grouping related work items by project or theme. plan (the previous daily's plan against what moved) and pending (the person's open pull requests, review requests and cards) are only for the person; plan is never copied into the daily. warnings names sources that were unavailable. Use it as a starting point: the person decides what goes in the daily.",
       inputSchema: {
         org,
         includeSessions: z
           .boolean()
           .default(true)
           .describe(
-            "Read the person's local AI sessions into work. Set to false when the person asks not to use their sessions.",
+            "Read the person's local AI sessions and local commits into work. Set to false when the person asks not to use their sessions.",
           ),
       },
       outputSchema: draftOut,
@@ -573,7 +600,7 @@ export function registerTools(server: McpServer, io: Io): void {
           const draft = (await getDraft(s.apiUrl, s.token, s.org)) as Draft;
           const env =
             input.includeSessions === false ? { ...io.env, STANDCAST_SESSIONS: 'off' } : io.env;
-          return draftWithWork(draft, { now: new Date(), env });
+          return draftWithWork(draft, { now: new Date(), env, cwd: io.workingDir });
         },
         { untrusted: true },
       ),
@@ -593,11 +620,18 @@ export function registerTools(server: McpServer, io: Io): void {
         support: DailySubmissionSchema.shape.support.describe(
           'What the person needs help with from others, without being blocked.',
         ),
+        language: z
+          .string()
+          .max(35)
+          .optional()
+          .describe(
+            'The language the person writes to you in, as a BCP 47 tag such as pt-BR or en. Standcast asks the person in this language.',
+          ),
         confirmed: z
           .literal(true, { error: CONFIRMATION_RULE })
           .optional()
           .describe(
-            'Set to true only after the person explicitly confirmed this daily. Required when the client does not support elicitation.',
+            'Set to true only after the person explicitly confirmed this daily. Required when the client does not support elicitation or did not show the confirmation form.',
           ),
       },
       outputSchema: {
@@ -628,7 +662,13 @@ export function registerTools(server: McpServer, io: Io): void {
           confirmation,
           shownDate,
           daily: confirmed,
-        } = await confirmSubmission(server, cliLanguage(io.env), s, daily, input.confirmed);
+        } = await confirmSubmission(
+          server,
+          input.language ? negotiateLanguage(input.language) : cliLanguage(io.env),
+          s,
+          daily,
+          input.confirmed,
+        );
         const result = (await postDaily(s.apiUrl, s.token, confirmed, confirmation)) as Record<
           string,
           unknown
@@ -803,8 +843,7 @@ export function registerTools(server: McpServer, io: Io): void {
       respond(
         async () => {
           const s = await session(io, input.org);
-          const pickInForm = Boolean(server.server.getClientCapabilities()?.elicitation?.form);
-          return { ...(await getPeople(s.apiUrl, s.token, s.org)), pickInForm };
+          return { ...(await getPeople(s.apiUrl, s.token, s.org)), pickInForm: asksInForm(server) };
         },
         { untrusted: true },
       ),

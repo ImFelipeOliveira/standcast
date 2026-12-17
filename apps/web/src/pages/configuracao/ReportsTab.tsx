@@ -213,6 +213,7 @@ function LlmCard({
         <CardTitle>{t('report.llm.title')}</CardTitle>
         <CardDescription>{t('report.llm.notice')}</CardDescription>
       </CardHeader>
+      {settings ? null : <Alert variant="warn">{t('report.llm.missing')}</Alert>}
       {settings?.rejected ? <Alert variant="destructive">{t('report.llm.rejected')}</Alert> : null}
       <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
         <div className="flex flex-col gap-1.5">

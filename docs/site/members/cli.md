@@ -71,7 +71,7 @@ Prints the draft of your daily for the organization:
 - `date`: the standup date this daily will count for.
 - `since`: the start of the activity window.
 - `teams`: your teams in this organization.
-- `activity`: up to 50 items, newest first. `kind` is `pr_opened`, `pr_merged`, `review`, `commits`, `card_started` or `card_done`. Commits are grouped per repository, with `count`. For cards, `repo` is the Linear team key and `url` is the card link, which you can use as the link of a blocker.
+- `activity`: up to 50 items, newest first. `kind` is `pr_opened`, `pr_merged`, `pr_deployed`, `review`, `commits`, `card_started`, `card_moved` or `card_done`. Commits are grouped per repository, with `count`. `pr_deployed` is your pull request reaching the staging or production branch of your team's production report, with `branch` and `environment` (`staging` or `production`). `card_moved` is your card changing state, with `state` and, when Linear has it, `previousState`. For cards, `repo` is the Linear team key and `url` is the card link, which you can use as the link of a blocker.
 - `suggestions`: possible blockers Standcast noticed for you, each `{ id, kind, ref, since }`. `kind` is `pr_no_review` (your pull request without review), `ci_failing` (checks failing on it for 24 hours) or `card_stale` (one of your Linear cards in progress for `card_stale_days`). Only you see them. See [`standcast suggestion`](#standcast-suggestion).
 
 #### Planned against done and pending
@@ -112,7 +112,7 @@ The draft also has `plan`, `pending` and `warnings`, computed when you run the c
 
 - `plan`: the "today" items of your previous daily, when it is at most 7 days old; otherwise `null`. `status` is `moved`, `not_moved` or `unknown`, and `evidence` says what was found (`commit`, `review`, `merged`, `closed`, `state_changed` or `comment`). What counts is your own commits and reviews on the pull request, the pull request merged or closed, a state change of the card, or your own comment on the card, from the start of the day of your previous daily.
 - `pending`: what is waiting on you. `kind` is `own_pr` (a pull request you opened), `review_requested` (your review is requested directly, not through a team) or `card` (assigned to you, in progress, or not started with urgent or high `priority`). Pull requests have `draft`, `reviewDecision` and `checks`. `truncated` is `true` when the list may be incomplete.
-- `warnings`: the sources that did not answer, each `{ source, code }`. The rest of the draft still comes back.
+- `warnings`: the sources that did not answer, each `{ source, code }`. The rest of the draft still comes back. With `--sessions`, `local_commits` means git could not read one of your repositories; the commits from the others still come back.
 - Only you see them. They are not stored, not in the digest and not visible to managers or in the organization API.
 
 #### With your AI sessions
@@ -140,8 +140,16 @@ standcast draft --sessions
           "startedAt": "2026-10-27T14:05:00.000Z",
           "endedAt": "2026-10-27T17:40:00.000Z",
           "prompts": ["Add a rate limit per API key on the public routes"],
-          "files": ["src/rate-limit.ts"]
+          "files": ["src/rate-limit.ts"],
+          "actions": [
+            { "at": "2026-10-27T17:30:00.000Z", "kind": "push", "what": "git push origin feat/rate-limit", "ok": true }
+          ],
+          "lastReply": "Pushed. The pull request is open.",
+          "recap": false
         }
+      ],
+      "commits": [
+        { "repo": "acme/api", "branch": "feat/rate-limit", "count": 3, "unpushed": 0, "subjects": ["Add the rate limit"], "at": "2026-10-27T17:20:00.000Z" }
       ]
     }
   ]
@@ -149,9 +157,10 @@ standcast draft --sessions
 ```
 
 - The sessions come from `~/.claude/projects`, or `STANDCAST_CLAUDE_DIR`. A session joins a pull request by its repository and branch, and a card when the branch names it; otherwise it gets its own entry, named after the project.
-- Each session keeps up to five of your prompts, cut to 300 characters, and up to 20 edited file paths. Tokens that look like secrets are replaced by `[redacted]`.
+- Each session keeps your first 5 and last 7 prompts, cut to 300 characters, up to 20 edited file paths, up to 20 `actions` (`push`, `merge`, `pull_request`, `api`, `http`, `skill` or `tool`, with `ok` `true` when it succeeded, `false` when it failed and `null` when its own result is unknown, because it was piped, followed by other commands, never answered, or is a `curl` write run without `--fail`), the `lastReply` of the assistant, cut to 500 characters, and `recap`, `true` when the session ran a daily; the prompts asked while writing the daily are left out until it is submitted, or until the session edits a file or runs one of these actions, which counts as going back to work. Tokens that look like secrets are replaced by `[redacted]`.
+- `commits` lists your commits in the window per repository and branch, read from the repositories of the sessions and the current folder, with `unpushed` for the ones this machine has not seen on a remote (they may have been pushed from another machine), or `null` when that is unknown, for example after the remote branch was deleted. A branch joins its pull request and its sessions; without a pull request it gets its own entry, `branch:<repo>#<branch>`.
 - The CLI reads the files on your machine. Session data is never sent to the Standcast API, logs or webhooks: only the daily you submit leaves your machine.
-- `STANDCAST_SESSIONS=off` turns it off: `work` is then built from your activity only. Without `--sessions`, the output is the same as before.
+- `STANDCAST_SESSIONS=off` turns it off, sessions and commits: `work` is then built from your activity only. Without `--sessions`, the output is the same as before.
 
 ### `standcast people`
 
