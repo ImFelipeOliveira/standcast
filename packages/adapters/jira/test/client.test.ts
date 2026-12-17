@@ -53,6 +53,16 @@ test("400 answers carry Jira's messages", async () => {
   expect(err.messages).toEqual(['bad jql']);
 });
 
+test('400 messages stay out of the error message', async () => {
+  const jiraMessage = "The value '712020:aaaa-1111-alice' does not exist for the field 'assignee'.";
+  const f = fakeFetch({ status: 400, body: JSON.stringify({ errorMessages: [jiraMessage] }) });
+  const client = createJiraClient({ accessToken: 't', baseUrl, fetch: f.fetch });
+  const err = await client.post('/search/jql', {}).catch((e) => e);
+  expect(err.messages).toEqual([jiraMessage]);
+  expect(err.message).toBe('jira bad request');
+  expect(err.message).not.toContain('712020:aaaa-1111-alice');
+});
+
 test('404 is a not found error', async () => {
   const f = fakeFetch({ status: 404 });
   const client = createJiraClient({ accessToken: 't', baseUrl, fetch: f.fetch });

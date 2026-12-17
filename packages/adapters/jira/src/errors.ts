@@ -25,7 +25,7 @@ export class JiraNotFoundError extends Error {
 
 export class JiraQueryError extends Error {
   constructor(public messages: string[]) {
-    super(messages.length > 0 ? messages.join('; ').slice(0, 300) : 'jira bad request');
+    super('jira bad request');
     this.name = 'JiraQueryError';
   }
 }
