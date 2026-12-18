@@ -228,6 +228,34 @@ members:
   });
 });
 
+describe('/v1/app/me/links', () => {
+  const mine = (app: App, user: User, query: string) =>
+    app.request(`/v1/app/me/links${query}`, { headers: { cookie: user.cookie, origin: APP } });
+
+  test('a member reads their own links with the web session', async () => {
+    const { app, bob } = await harness();
+    const res = await mine(app, bob, '?org=acme');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      login: 'bob',
+      teams: ['Alpha', 'Beta'],
+      email: null,
+      chat: [
+        { provider: 'google-chat', status: 'missing', source: null },
+        { provider: 'slack', status: 'linked', source: 'identity' },
+      ],
+      tracker: [{ provider: 'linear', status: 'missing', source: null }],
+    });
+  });
+
+  test('without org is 422 invalid_request', async () => {
+    const { app, bob } = await harness();
+    const res = await mine(app, bob, '');
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.code).toBe('invalid_request');
+  });
+});
+
 describe('/v1/app webhook redelivery', () => {
   async function delivery(status: 'failed' | 'delivered', installationId = INST, active = true) {
     const endpoint = await insertWebhookEndpoint(

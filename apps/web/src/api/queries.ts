@@ -94,7 +94,7 @@ export function useOrgContext(installationId: number) {
 export function myLinksQuery(org: string) {
   return queryOptions({
     queryKey: ['me', 'links', org],
-    queryFn: () => apiGet<MyLinks>(`/v1/me/links?org=${encodeURIComponent(org)}`),
+    queryFn: () => apiGet<MyLinks>(`/v1/app/me/links?org=${encodeURIComponent(org)}`),
   });
 }
 

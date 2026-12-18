@@ -13,6 +13,7 @@ import {
   disableWebhookEndpoint,
   disconnectJira,
   getEditableConfig,
+  getMyLinks,
   getOrgBlockers,
   getOrgContext,
   getPeopleLinks,
@@ -169,6 +170,12 @@ export function appRoutes(deps: Deps, options: { getClientIp: GetClientIp }): Ho
       },
       200,
     );
+  });
+
+  app.get('/v1/app/me/links', async (c) => {
+    const org = c.req.query('org');
+    if (!org) throw new DomainError('invalid_request', 'org is required');
+    return c.json(await getMyLinks(deps, isMember, c.get('member'), org), 200);
   });
 
   app.post('/v1/app/logout', async (c) => {
