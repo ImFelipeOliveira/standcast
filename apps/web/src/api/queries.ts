@@ -4,6 +4,7 @@ import type {
   ChatLinkResult,
   ConfigValidation,
   EditableConfig,
+  MyLinks,
   OrgBlockers,
   PeopleLinks,
   ReportSettings,
@@ -88,6 +89,17 @@ export function useSession() {
 
 export function useOrgContext(installationId: number) {
   return useQuery(orgContextQuery(installationId));
+}
+
+export function myLinksQuery(org: string) {
+  return queryOptions({
+    queryKey: ['me', 'links', org],
+    queryFn: () => apiGet<MyLinks>(`/v1/app/me/links?org=${encodeURIComponent(org)}`),
+  });
+}
+
+export function useMyLinks(org: string, enabled = true) {
+  return useQuery({ ...myLinksQuery(org), enabled });
 }
 
 export function useSetupStatus(installationId: number) {

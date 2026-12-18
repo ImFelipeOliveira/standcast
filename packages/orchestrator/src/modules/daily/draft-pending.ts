@@ -1,7 +1,7 @@
 import type { Pending } from '@standcast/core';
 import type { Deps } from '../../deps';
 import type { OrgContext } from '../access/org-context';
-import type { ProjectTracker } from '../linear/project-tracker';
+import { type ProjectTracker, trackerSource } from '../tracker';
 import { type DraftWarn, fromSource } from './draft-warnings';
 
 const EMPTY: Pending = { items: [], truncated: false };
@@ -18,7 +18,9 @@ export async function loadPending(
       const octokit = await deps.github.installationOctokit(ctx.installationId);
       return deps.github.listPendingPullRequests(octokit, ctx.owner, login);
     }),
-    fromSource('linear_pending', ctx, warn, EMPTY, () => tracker.listAssignedOpen(login)),
+    fromSource(trackerSource(ctx.mine[0], 'pending'), ctx, warn, EMPTY, () =>
+      tracker.listAssignedOpen(login),
+    ),
   ]);
   return {
     items: [...pulls.items, ...cards.items],

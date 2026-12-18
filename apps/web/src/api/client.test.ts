@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { QueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   apiGet,
@@ -11,6 +12,7 @@ import {
   safeNext,
 } from './client';
 import { cancelAwayRequest, markAwayRequest } from './mutations';
+import { myLinksQuery } from './queries';
 
 const originalFetch = globalThis.fetch;
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -296,5 +298,14 @@ describe('api client', () => {
     const post = calls.find((call) => call.init.method === 'POST');
     expect(post?.url).toBe(`${apiUrl}/v1/app/orgs/11/away`);
     expect(post?.init.body).toBe(JSON.stringify({ until: '2026-12-05', login: 'bia' }));
+  });
+
+  test('my links are read with the web session', async () => {
+    stubWindow('/orgs/11/account');
+    const calls = stubFetch(() =>
+      json(200, { login: 'ana', teams: [], email: null, chat: [], tracker: [] }),
+    );
+    await new QueryClient().fetchQuery(myLinksQuery('acme'));
+    expect(calls.map((call) => call.url)).toEqual([`${apiUrl}/v1/app/me/links?org=acme`]);
   });
 });

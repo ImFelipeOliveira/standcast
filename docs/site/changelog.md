@@ -10,6 +10,12 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
+- Jira Cloud integration. An admin connects one Jira site from Settings, read-only, through Atlassian sign-in, and picks the site when the consent covers several. Teams set `tracker: { provider: jira, team: <PROJECT KEY> }`. Your own Jira issues that started or finished reach the draft, the suggestions (an issue in progress for `card_stale_days`), the blockers (issue links, routed to the assignees of the blocking issues) and the production report. Standcast never writes to Jira. Jira is optional on a server: without `JIRA_CLIENT_ID` and `JIRA_CLIENT_SECRET`, the card says it is not available and nothing else changes. See [Integrations](/integrations) and [Connect Jira](/admin/install#connect-jira-optional).
+- Each person's Atlassian account comes from `members.<login>.jira` in `standcast.yml` when it is set, otherwise from the account they linked themselves with `standcast link jira` or **Link my Jira account**, otherwise from a match by email (the account that connected Jira needs **Browse users and groups**). The People tab shows the source of each link. The `/daily` skill tells a person who is not found in Jira to run `standcast link jira`.
+- Standcast reports the stored Atlassian account ids to Atlassian every cycle (7 days by default) and deletes an installation's Jira links 14 days after its connection broke. See [Privacy](/privacy#jira).
+- The production report sends the summary, description and labels of a linked Jira issue to DeepSeek, as it already does for Linear cards. The privacy page now says so for Linear too.
+- The landing page, the documentation and the link preview image list Jira as available.
+
 ### 0.25.1 — 2026-12-17
 
 - In clients that say they support forms but never show them, such as the Claude desktop app, sending a daily no longer always fails with `not_confirmed`. When the confirmation form comes back unconfirmed faster than a person could answer, nothing is sent, and your agent confirms the daily with you in the chat for the rest of the session.

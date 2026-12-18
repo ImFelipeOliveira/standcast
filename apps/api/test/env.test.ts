@@ -147,4 +147,20 @@ describe('parseEnv', () => {
       );
     }
   });
+
+  test('Jira credentials are optional but come together', () => {
+    const both = { JIRA_CLIENT_ID: 'jid', JIRA_CLIENT_SECRET: 'jsecret' };
+    expect(parseEnv({ ...base, ...both })).toMatchObject(both);
+    for (const empty of [{}, { JIRA_CLIENT_ID: '', JIRA_CLIENT_SECRET: '' }]) {
+      const env = parseEnv({ ...base, ...empty });
+      expect(env.JIRA_CLIENT_ID).toBeUndefined();
+      expect(env.JIRA_CLIENT_SECRET).toBeUndefined();
+    }
+    expect(() => parseEnv({ ...base, JIRA_CLIENT_ID: 'jid' })).toThrow(
+      /JIRA_CLIENT_SECRET[\s\S]*is required when JIRA_CLIENT_ID is set/,
+    );
+    expect(() => parseEnv({ ...base, JIRA_CLIENT_SECRET: 'jsecret' })).toThrow(
+      /JIRA_CLIENT_ID[\s\S]*is required when JIRA_CLIENT_SECRET is set/,
+    );
+  });
 });

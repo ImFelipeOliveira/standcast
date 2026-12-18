@@ -17,7 +17,7 @@ import { ChatDeliveryError } from '@standcast/slack';
 import { suggestions } from '../../../db/src/schema';
 import { db, useCleanDb } from '../../../db/test/setup';
 import { nullTracker, scanMemberSignals } from '../../src';
-import { fakeChat, fakeDeps, INST, seedAway, seedMember, seedOrg } from './fakes';
+import { fakeChat, fakeDeps, fakeJira, INST, seedAway, seedMember, seedOrg } from './fakes';
 
 useCleanDb();
 
@@ -504,6 +504,56 @@ describe('scanMemberSignals', () => {
       ).toEqual([
         ['StaleInProgress', 'lin-alice', 'ENG'],
         ['StaleInProgress', 'lin-alice', 'ENG'],
+      ]);
+    });
+
+    test('a Jira issue in progress for too long becomes a card_stale suggestion', async () => {
+      const cfg = teamConfig(
+        false,
+        '[alice, bob]',
+        '    tracker: { provider: jira, team: ENG }',
+        5,
+      );
+      await seedOrg(cfg);
+      const alice = await seedMember('Alice', 1);
+      await setMemberInstallations(db, alice.id, [INST]);
+      await setIdentity(db, INST, alice.id, 'slack', 'UALICE');
+      await setIdentity(db, INST, alice.id, 'jira', 'acct-alice-0001');
+      await saveConnection(
+        db,
+        INST,
+        'jira',
+        'cloud-scan',
+        JSON.stringify({ accessToken: 'jira_at_1', refreshToken: null, expiresAt: null }),
+        new Uint8Array(32).fill(7),
+        'Acme',
+        'acme.atlassian.net',
+      );
+      const jira = fakeJira({
+        body: JSON.stringify({
+          issues: [
+            {
+              id: '10042',
+              key: 'ENG-42',
+              fields: {
+                summary: 'Flaky deploy',
+                statuscategorychangedate: ago(6 * 24).toISOString(),
+              },
+            },
+          ],
+        }),
+      });
+      const fake = fakeDeps({ snapshots: { alice: [] } });
+      fake.setNow(NOW);
+      fake.deps.jira = jira.deps;
+      fake.deps.chatFor = async () => fakeChat().chat;
+      await scanMemberSignals(fake.deps, { installationId: INST, login: 'Alice' });
+      const found = await listPendingSuggestions(db, INST, alice.id);
+      expect(found.map((p) => [p.kind, p.ref])).toEqual([
+        [
+          'card_stale',
+          { kind: 'card', url: 'https://acme.atlassian.net/browse/ENG-42', title: 'Flaky deploy' },
+        ],
       ]);
     });
 

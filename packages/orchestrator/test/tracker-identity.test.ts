@@ -10,7 +10,6 @@ import {
 import { LinearRateLimitError } from '@standcast/linear';
 import { db, useCleanDb } from '../../db/test/setup';
 import {
-  configPeople,
   enqueueLinkTrackerIdentities,
   LINK_TRACKER_BATCH,
   LINK_TRACKER_IDENTITIES_JOB,
@@ -22,6 +21,7 @@ import {
   loginForLinearUser,
   startSession,
 } from '../src';
+import { configPeople } from '../src/modules/tracker/tracker-support';
 import { config, fakeDeps, INST, seedMember, seedOrg } from './use-cases/fakes';
 
 useCleanDb();

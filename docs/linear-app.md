@@ -45,4 +45,4 @@ One Linear workspace per installation. Reconnecting a different workspace clears
 
 ## What Standcast reads
 
-The issue identifier, title, url, state type, started and completed dates, assignee, creator, the "blocks" relations and the team key, plus user emails to link people to their Linear user. It never reads descriptions or comments. See the [Privacy](site/privacy.md) page.
+The issue identifier, title, url, state type, started and completed dates, assignee, creator, the "blocks" relations and the team key, plus user emails to link people to their Linear user. It reads the title and description of a linked card only to write the production report, never the text of comments, and it never writes to Linear. See the [Privacy](site/privacy.md) page.

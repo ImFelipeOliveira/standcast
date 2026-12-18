@@ -1,21 +1,13 @@
-import {
-  type ConnectionSnapshot,
-  getConnectionSnapshot,
-  markConnectionInvalid,
-  rotateConnectionSecret,
-  updateConnectionDetails,
-} from '@standcast/db';
+import { type ConnectionSnapshot, updateConnectionDetails } from '@standcast/db';
 import {
   createLinearClient,
   getOrganization,
   LinearAuthError,
   type LinearClient,
-  type LinearTokens,
 } from '@standcast/linear';
 import type { Deps } from '../../deps';
 import { logError } from '../../log-error';
-
-const REFRESH_WINDOW_MS = 5 * 60 * 1000;
+import { openOAuthConnection } from '../tracker/oauth-connection';
 
 export type LinearAccessDeps = Pick<Deps, 'db' | 'encryptionKey' | 'linear' | 'now'> & {
   env: Pick<Deps['env'], 'linearClientId' | 'linearClientSecret'>;
@@ -26,77 +18,6 @@ export type LinearAccess = {
   organization: { id: string; urlKey: string };
   invalidate: () => Promise<void>;
 };
-
-const stringOrNull = (value: unknown): value is string | null =>
-  value === null || typeof value === 'string';
-
-function parseTokens(secret: string): LinearTokens | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(secret);
-  } catch {
-    return null;
-  }
-  if (typeof value !== 'object' || value === null) return null;
-  const { accessToken, refreshToken, expiresAt } = value as Record<string, unknown>;
-  if (typeof accessToken !== 'string' || accessToken === '') return null;
-  if (!stringOrNull(refreshToken) || !stringOrNull(expiresAt)) return null;
-  return { accessToken, refreshToken, expiresAt };
-}
-
-function needsRefresh(
-  tokens: LinearTokens,
-  now: Date,
-): tokens is LinearTokens & {
-  refreshToken: string;
-  expiresAt: string;
-} {
-  if (tokens.refreshToken === null || tokens.expiresAt === null) return false;
-  return Date.parse(tokens.expiresAt) - now.getTime() <= REFRESH_WINDOW_MS;
-}
-
-class UnreadableLinearConnection extends Error {
-  constructor() {
-    super('invalid stored linear connection');
-    this.name = 'UnreadableLinearConnection';
-  }
-}
-
-function readable(
-  connection: ConnectionSnapshot,
-): { tokens: LinearTokens; organization: LinearAccess['organization'] } | null {
-  const tokens = parseTokens(connection.secret);
-  if (!tokens || !connection.externalKey) return null;
-  return { tokens, organization: { id: connection.externalId, urlKey: connection.externalKey } };
-}
-
-async function invalidate(
-  deps: LinearAccessDeps,
-  installationId: number,
-  ciphertext: string,
-  label: string,
-  error: unknown,
-): Promise<null> {
-  logError(label, error, { installationId: String(installationId) });
-  await markConnectionInvalid(deps.db, installationId, 'linear', ciphertext);
-  return null;
-}
-
-async function stillValid(
-  deps: LinearAccessDeps,
-  installationId: number,
-): Promise<ConnectionSnapshot | null> {
-  const current = await getConnectionSnapshot(
-    deps.db,
-    installationId,
-    'linear',
-    deps.encryptionKey,
-  );
-  if (!current || current.invalidatedAt) return null;
-  const expiresAt = parseTokens(current.secret)?.expiresAt;
-  if (!expiresAt || Date.parse(expiresAt) <= deps.now().getTime()) return null;
-  return current;
-}
 
 async function healWorkspace(
   deps: LinearAccessDeps,
@@ -122,84 +43,33 @@ async function healWorkspace(
   }
 }
 
-async function refreshConnection(
-  deps: LinearAccessDeps,
-  installationId: number,
-  stale: ConnectionSnapshot,
-): Promise<ConnectionSnapshot | null> {
-  let used = stale.ciphertext;
-  let rotatedAccessToken: string | null = null;
-  let connection: ConnectionSnapshot | null;
-  try {
-    connection = await rotateConnectionSecret(
-      deps.db,
-      installationId,
-      'linear',
-      deps.encryptionKey,
-      async (secret, ciphertext) => {
-        used = ciphertext;
-        const tokens = parseTokens(secret);
-        if (!tokens) throw new UnreadableLinearConnection();
-        if (!needsRefresh(tokens, deps.now())) return null;
-        const next = await deps.linear.refreshToken(
-          {
-            clientId: deps.env.linearClientId,
-            clientSecret: deps.env.linearClientSecret,
-            refreshToken: tokens.refreshToken,
-          },
-          deps.linear.fetch,
-        );
-        rotatedAccessToken = next.accessToken;
-        return JSON.stringify({ ...next, refreshToken: next.refreshToken ?? tokens.refreshToken });
-      },
-    );
-  } catch (error) {
-    if (error instanceof UnreadableLinearConnection) {
-      return invalidate(deps, installationId, used, 'linear connection unreadable', error);
-    }
-    if (error instanceof LinearAuthError) {
-      return invalidate(deps, installationId, used, 'linear token refresh rejected', error);
-    }
-    logError('linear token refresh failed', error, { installationId: String(installationId) });
-    const current = await stillValid(deps, installationId);
-    if (current) return current;
-    throw error;
-  }
-  if (!connection || rotatedAccessToken === null) return connection;
-  if (parseTokens(connection.secret)?.accessToken !== rotatedAccessToken) return connection;
-  return healWorkspace(deps, installationId, connection, rotatedAccessToken);
-}
-
 export async function linearClientFor(
   deps: LinearAccessDeps,
   installationId: number,
 ): Promise<LinearAccess | null> {
-  let connection = await getConnectionSnapshot(
-    deps.db,
+  const connection = await openOAuthConnection(
+    deps,
+    {
+      name: 'linear',
+      refresh: (refreshToken) =>
+        deps.linear.refreshToken(
+          {
+            clientId: deps.env.linearClientId,
+            clientSecret: deps.env.linearClientSecret,
+            refreshToken,
+          },
+          deps.linear.fetch,
+        ),
+      isAuthError: (error) => error instanceof LinearAuthError,
+      afterRefresh: (stored, accessToken) =>
+        healWorkspace(deps, installationId, stored, accessToken),
+    },
     installationId,
-    'linear',
-    deps.encryptionKey,
   );
-  if (!connection || connection.invalidatedAt) return null;
-  let access = readable(connection);
-  if (access && needsRefresh(access.tokens, deps.now())) {
-    connection = await refreshConnection(deps, installationId, connection);
-    if (!connection) return null;
-    access = readable(connection);
-  }
-  if (!access) {
-    return invalidate(
-      deps,
-      installationId,
-      connection.ciphertext,
-      'linear connection unreadable',
-      new UnreadableLinearConnection(),
-    );
-  }
-  const { ciphertext } = connection;
+  if (!connection) return null;
   return {
-    client: createLinearClient(access.tokens.accessToken, deps.linear.fetch),
-    organization: access.organization,
-    invalidate: () => markConnectionInvalid(deps.db, installationId, 'linear', ciphertext),
+    client: createLinearClient(connection.tokens.accessToken, deps.linear.fetch),
+    organization: { id: connection.externalId, urlKey: connection.externalKey },
+    invalidate: connection.invalidate,
   };
 }

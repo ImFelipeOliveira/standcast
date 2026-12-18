@@ -13,6 +13,7 @@ import {
   type ApiKeySummary,
   getConnection,
   getConnectionInfo,
+  getPendingConnection,
   listApiKeys,
   listFailedPersonDeliveryGroups,
   listFailedTeamDeliveries,
@@ -21,6 +22,7 @@ import {
   type MemberRow,
   operationalConfig,
   type PersonFailureGroup,
+  type SiteChoice,
   type TeamFailure,
 } from '@standcast/db';
 import type { RepositorySelection } from '@standcast/github';
@@ -61,6 +63,18 @@ export type SetupStatus = {
   linear:
     | { connected: false }
     | { connected: true; workspace: string; urlKey: string; invalid: boolean };
+  jira:
+    | { available: false }
+    | { available: true; connected: false; choices: SiteChoice[] }
+    | {
+        available: true;
+        connected: true;
+        site: string;
+        host: string;
+        invalid: boolean;
+        invalidSince: string | null;
+        choices: SiteChoice[];
+      };
   trackerNotices: TrackerNotice[];
   teamNotices: TeamNotice[];
   configNotices: ConfigNotice[];
@@ -103,16 +117,20 @@ function configFileUrl(
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(configRepo.name)}/blob/${branch}/${CONFIG_FILE}`;
 }
 
-export type TrackerNotice = 'linear_not_connected' | 'jira_coming_soon';
+export type TrackerNotice = 'linear_not_connected' | 'jira_not_connected' | 'jira_unavailable';
 
 function trackerNotices(
   config: StandcastConfig | null,
   linear: SetupStatus['linear'],
+  jira: SetupStatus['jira'],
 ): TrackerNotice[] {
   const providers = new Set(config?.teams.map((team) => team.tracker?.provider) ?? []);
   const notices: TrackerNotice[] = [];
   if (providers.has('linear') && !linear.connected) notices.push('linear_not_connected');
-  if (providers.has('jira')) notices.push('jira_coming_soon');
+  if (providers.has('jira') && !jira.available) notices.push('jira_unavailable');
+  if (providers.has('jira') && jira.available && !jira.connected) {
+    notices.push('jira_not_connected');
+  }
   return notices;
 }
 
@@ -298,22 +316,27 @@ export async function getSetupStatus(
     operational,
   );
   const channelNoticesPromise = safeChannelNotices(deps, installation.id, operational);
+  const admin = await isInstallationAdmin(deps, installation.id, current).catch(() => false);
   const [
     configLocation,
     connection,
     linearConnection,
+    jiraConnection,
+    jiraPending,
     teamFailures,
     personFailures,
-    admin,
     linked,
     googleChatSpaces,
   ] = await Promise.all([
     findConfigRepo(deps, installation),
     getConnection(deps.db, installation.id, 'slack', deps.encryptionKey),
     getConnectionInfo(deps.db, installation.id, 'linear'),
+    deps.jira ? getConnectionInfo(deps.db, installation.id, 'jira') : null,
+    deps.jira && admin
+      ? getPendingConnection(deps.db, installation.id, 'jira', deps.encryptionKey, deps.now())
+      : null,
     listFailedTeamDeliveries(deps.db, installation.id, TEAM_FAILURE_LIMIT),
     listFailedPersonDeliveryGroups(deps.db, installation.id, PERSON_FAILURE_GROUP_LIMIT),
-    isInstallationAdmin(deps, installation.id, current).catch(() => false),
     listMemberInstallations(deps.db, current.id),
     listGoogleChatSpaces(deps.db, installation.id),
   ]);
@@ -344,6 +367,20 @@ export async function getSetupStatus(
         invalid: linearConnection.invalidatedAt !== null || !linearConnection.externalKey,
       }
     : { connected: false };
+  const choices = jiraPending?.choices ?? [];
+  const jira: SetupStatus['jira'] = !deps.jira
+    ? { available: false }
+    : jiraConnection
+      ? {
+          available: true,
+          connected: true,
+          site: jiraConnection.externalName ?? jiraConnection.externalId,
+          host: jiraConnection.externalKey ?? '',
+          invalid: jiraConnection.invalidatedAt !== null,
+          invalidSince: jiraConnection.invalidatedAt?.toISOString() ?? null,
+          choices,
+        }
+      : { available: true, connected: false, choices };
   const teamNotices = [...(await teamNoticesPromise), ...(await channelNoticesPromise)];
   return {
     installationId: installation.id,
@@ -361,7 +398,8 @@ export async function getSetupStatus(
       : { connected: false },
     googleChat: { available: deps.googleChatAvailable === true, spaces: googleChatSpaces },
     linear,
-    trackerNotices: trackerNotices(operational, linear),
+    jira,
+    trackerNotices: trackerNotices(operational, linear, jira),
     teamNotices,
     configNotices: configNotices(operational, configLocation),
     teams: setupTeams(operational),

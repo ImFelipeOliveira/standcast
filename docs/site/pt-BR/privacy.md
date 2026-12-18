@@ -58,7 +58,25 @@ Se um admin conectar o Linear, o Standcast usa um app OAuth que age como ele mes
 - para a pessoa que pede o rascunho, os cards atribuídos a ela que estão em andamento, ou não iniciados com prioridade urgente ou alta, com o nome do estado e a prioridade; e, para os cards dos itens de "hoje" da daily anterior dela, as datas das mudanças de estado do card e dos comentários da própria pessoa nele, nunca o texto dos comentários;
 - o e-mail dos usuários do Linear, só para ligar as pessoas ao usuário delas no Linear.
 
-Ele nunca lê descrições nem o texto de comentários, e nunca escreve no Linear. Cards de outro workspace nunca são lidos. Os cards de uma pessoa aparecem só no rascunho dela e nunca são usados para medir pessoas.
+Ele lê o título e a descrição de um card ligado só para escrever o [relatório de produção](/pt-BR/admin/production-report), e nunca o texto de comentários. Nunca escreve no Linear. Cards de outro workspace nunca são lidos. Os cards de uma pessoa aparecem só no rascunho dela e nunca são usados para medir pessoas.
+
+### Jira
+
+Se um admin conectar o Jira, o Standcast usa um app OAuth da Atlassian (3LO) com os escopos só de leitura `read:jira-work` e `read:jira-user`, para um site do Jira Cloud por instalação. Ele pede também `read:me` e `offline_access`, para ler o id da conta de quem entra e manter a conexão funcionando. Ele lê:
+
+- para quem pede o rascunho e para os sinais de issues: a chave da issue, o resumo, o nome e a categoria do status, o horário em que a categoria do status mudou e a prioridade;
+- os ids de conta do responsável e de quem reportou, só para saber de quem é a issue e quem avisar;
+- os links de bloqueio de uma issue, para encaminhar um impedimento;
+- o autor e a data dos comentários da própria pessoa nas issues dos itens de "hoje" da daily anterior dela, nunca o texto;
+- a descrição e as labels de uma issue, só para escrever o [relatório de produção](/pt-BR/admin/production-report).
+
+A Atlassian costuma esconder e-mails, e por isso algumas pessoas vinculam a própria conta (`standcast link jira` ou **Vincular minha conta do Jira**). A tela de consentimento da Atlassian para esse vínculo lista as mesmas permissões do Jira da conexão do admin, porque a Atlassian guarda uma autorização por app por conta. O Standcast lê só o id da conta e descarta os tokens na hora.
+
+- A conta que conecta o Jira precisa da permissão **Browse users and groups** (ver usuários e grupos), para o Standcast ligar as pessoas à conta da Atlassian pelo e-mail.
+- Use uma conta da Atlassian diferente para cada organização do Standcast. Conectar uma conta a duas organizações pode fazer cada uma desconectar a outra.
+- O Standcast informa à Atlassian os ids de conta que guarda a cada ciclo (7 dias por padrão), como a Atlassian exige.
+- Quando uma conexão quebra e não é refeita, o Standcast apaga os vínculos do Jira da instalação 14 dias depois.
+- Ele nunca escreve no Jira. As issues de uma pessoa aparecem só no rascunho dela e nunca são usadas para medir pessoas.
 
 ### Suas sessões de IA, na sua máquina
 
@@ -81,7 +99,7 @@ Antes de enviar uma daily, a CLI e o servidor MCP recusam a que tem, no texto ou
 
 ### Ainda não conectados <Badge type="info" text="em breve" />
 
-O Standcast ainda não se conecta ao Jira, ao ClickUp, ao Asana, ao GitHub Projects, ao Microsoft Teams nem ao Discord, então não lê nada deles. `tracker.provider: jira` é aceito no `standcast.yml` e a página de setup avisa que a integração não está disponível. Veja [Integrações](/pt-BR/integrations).
+O Standcast ainda não se conecta ao ClickUp, ao Asana, ao GitHub Projects, ao Microsoft Teams nem ao Discord, então não lê nada deles. Veja [Integrações](/pt-BR/integrations).
 
 ## O que o Standcast guarda
 
@@ -98,6 +116,9 @@ O Standcast ainda não se conecta ao Jira, ao ClickUp, ao Asana, ao GitHub Proje
 | Conexão com o Google Chat | Marca o Google Chat como conectado na instalação, com o nome do primeiro espaço vinculado | |
 | Conexão com o Linear | Id, nome e chave da URL do workspace e os tokens de acesso e de renovação | Tokens criptografados com AES-256-GCM |
 | Identidade no Linear | O id de usuário do Linear de cada pessoa, por instalação. O e-mail nunca é guardado | |
+| Conexão com o Jira | Id, nome e host do site e os tokens de acesso e de renovação | Tokens criptografados com AES-256-GCM |
+| Escolha do site do Jira | Guardada enquanto um admin escolhe o site depois de um consentimento que cobre vários sites: os tokens de acesso e de renovação e o id, o nome e o host de cada site. Ela vence em 10 minutos e é apagada quando um site é escolhido ou o Jira é desconectado, ou pela limpeza que roda uma vez por dia depois que ela vence | Tokens criptografados com AES-256-GCM |
+| Identidade no Jira | O id de conta da Atlassian de cada pessoa, por instalação, e se veio do e-mail ou da própria pessoa vinculando a conta. O e-mail nunca é guardado | |
 | Sessões | Um hash SHA-256 de cada token de sessão da CLI e da web, o tipo e quando foi criada e usada pela última vez | Só o hash; o token em si nunca é guardado |
 | Dailies | Data, horário do primeiro e do último envio, os itens de ontem, hoje, impedimentos e pedidos de apoio com os links, e os logins do GitHub escolhidos para resolver cada impedimento ou pedido de apoio (menções), e se quem confirmou foi a pessoa (`human`) ou o agente (`agent`) | |
 | Estados de impedimentos | Para cada impedimento que alguém listou: o texto e o link, o primeiro e o último dia em que apareceu, e quando foi resolvido e quem resolveu. Ficam guardados até o app ser desinstalado | |
@@ -157,6 +178,7 @@ Hoje o Standcast não apaga dailies de forma programada. Dailies e entregas de c
 - registros de entrega sobre uma pessoa (lembretes, impedimentos encaminhados, DMs de sugestão, marcadores de varredura e dailies publicadas): depois de 90 dias;
 - espaços do Google Chat que nunca foram vinculados: no dia seguinte ao vencimento do código de vínculo;
 - tokens de login do Google Chat: na primeira limpeza diária pelo menos 1 dia depois dos 15 minutos de validade, então até uns 2 dias depois;
+- vínculos do Jira: 14 dias depois que a conexão com o Jira quebrou e não foi refeita;
 - sugestões ignoradas e confirmadas são mantidas, para não voltarem;
 - contadores de limite de taxa: depois de uns 10 minutos.
 
@@ -164,8 +186,9 @@ As sessões da CLI param de funcionar depois de 90 dias sem uso, e as sessões d
 
 ## Remoção dos dados
 
-- **Desinstale o GitHub App.** O Standcast apaga a instalação e tudo o que pertence a ela: configuração, dailies, estados de impedimentos, entregas, conexão com o Slack e identidades, espaços vinculados do Google Chat, a conexão com o Google Chat e as identidades, API keys, endpoints de webhook e as entregas deles, e os períodos de férias.
+- **Desinstale o GitHub App.** O Standcast apaga a instalação e tudo o que pertence a ela: configuração, dailies, estados de impedimentos, entregas, conexão com o Slack e identidades, espaços vinculados do Google Chat, a conexão com o Google Chat e as identidades, a conexão com o Linear e as identidades, a conexão com o Jira, a escolha de site pendente e as identidades no Jira, API keys, endpoints de webhook e as entregas deles, e os períodos de férias.
 - **Remova o app de um espaço do Google Chat, ou desvincule o espaço.** O Standcast apaga esse espaço. Quando a organização fica sem nenhum espaço vinculado, ele também apaga a conexão com o Google Chat; as identidades no Google Chat ficam até você desinstalar o GitHub App. Um espaço que tem o app mas nunca foi vinculado é apagado depois que o código de vínculo expira, ou quando o app é removido dele.
+- **Desconecte o Jira.** Quando um admin desconecta o Jira na Configuração, o Standcast apaga a conexão com o Jira e os tokens dela, uma escolha de site ainda pendente e os vínculos do Jira de todas as pessoas da instalação. Os account ids definidos em `members.<login>.jira` continuam no `standcast.yml`, e na cópia que o Standcast guarda dele, até você removê-los.
 - **Saia.** O `standcast logout` revoga a sua sessão da CLI no servidor e apaga o arquivo local de credenciais.
 - **O seu cadastro de pessoa.** O seu id de usuário no GitHub, o login e os e-mails verificados não pertencem a uma instalação só, então desinstalar não os remove. Para apagá-los, mande um e-mail ao suporte.
 

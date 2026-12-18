@@ -9,7 +9,7 @@ O app está em português e inglês, com tema claro e escuro.
 A Configuração tem cinco abas: **Geral**, **Pessoas e vínculos**, **standcast.yml**, **API e webhooks** e **Reports**. Admins veem todas; os outros membros veem **Geral** e **Reports**. Juntas, elas mostram tudo o que o Standcast sabe sobre a organização:
 
 - a instalação do GitHub App;
-- as conexões com Slack e Linear, com o botão para conectar ou reconectar (só admins);
+- as conexões com Slack, Linear e Jira, com o botão para conectar ou reconectar (só admins). O Jira tem também **Desconectar o Jira** e, quando o consentimento cobre vários sites, a escolha do site;
 - o card do Google Chat: os espaços vinculados, cada um com o nome de exibição, o nome `spaces/...` e um botão **Copiar**. Admins colam um código de vínculo e clicam em **Vincular espaço**, e podem **Desvincular** um espaço depois de confirmar. Veja [Google Chat](/pt-BR/admin/google-chat);
 - o estado do `standcast.yml`: válido, inválido com os erros, ou ausente, com um link para criá-lo a partir de um modelo;
 - cada time, com os horários do lembrete e do consolidado, o canal e qualquer time do GitHub, canal do Slack ou espaço do Google Chat que o Standcast não encontra ou que não está vinculado;

@@ -4,6 +4,7 @@ import pkg from '../../../package.json';
 import { ApiError, issueText, NetworkError } from './api';
 import { away } from './commands/away';
 import { draft } from './commands/draft';
+import { link } from './commands/link';
 import { login } from './commands/login';
 import { logout } from './commands/logout';
 import { mcp } from './commands/mcp';
@@ -33,6 +34,7 @@ const COMMANDS: Record<string, (ctx: Ctx) => Promise<number>> = {
   people,
   submit,
   suggestion,
+  link,
   away,
   mcp,
 };

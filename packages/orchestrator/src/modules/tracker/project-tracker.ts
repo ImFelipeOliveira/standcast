@@ -5,17 +5,24 @@ import type {
   Pending,
   PlanLookupResult,
   Ref,
+  TrackerProvider,
 } from '@standcast/core';
-import type { LinearIssueText } from '@standcast/linear';
 
 export type CardOwners = { blockers: string[]; assignee: string | null; creator: string | null };
 
-export type CardText = LinearIssueText;
+export type CardText = {
+  identifier: string;
+  url: string;
+  title: string;
+  description: string;
+  labels: string[];
+};
 
 export type StaleCards = { cards: CardSnapshot[]; truncated: boolean };
 
 export interface ProjectTracker {
   readonly connected: boolean;
+  readonly provider: TrackerProvider | null;
   cardOwners(ref: Ref): Promise<CardOwners | null>;
   cardText(identifier: string, workspace?: string): Promise<CardText | null>;
   listActivity(login: string, since: Date): Promise<ActivityItem[]>;
@@ -30,6 +37,7 @@ export interface ProjectTracker {
 
 export const nullTracker: ProjectTracker = {
   connected: false,
+  provider: null,
   cardOwners: async () => null,
   cardText: async () => null,
   listActivity: async () => [],

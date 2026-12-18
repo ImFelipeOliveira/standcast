@@ -14,7 +14,7 @@ Só você vê:
 
 - Um pull request esperando review há dias
 - A CI falhando na sua branch há um dia
-- Um card do Linear parado em andamento
+- Um card do Linear ou uma issue do Jira parada em andamento
 
 Sem métricas de produtividade. Sem rankings. Sem contagem de commits. Nada enviado em nome de ninguém.
 
@@ -22,7 +22,7 @@ Sem métricas de produtividade. Sem rankings. Sem contagem de commits. Nada envi
 
 Só o que uma daily precisa. O que o Standcast lê, o que guarda, por quanto tempo e quem vê o quê estão na [página de privacidade da documentação](https://docs.standcast.app/pt-BR/privacy).
 
-- **Sem IA nos nossos servidores.** Nenhum LLM processa os seus dados nos servidores do Standcast. O rascunho vem da sua atividade no GitHub e no Linear, e o consolidado, do que as pessoas confirmaram.
+- **Sem IA nos nossos servidores.** Nenhum LLM processa os seus dados nos servidores do Standcast. O rascunho vem da sua atividade no GitHub e no Linear ou no Jira, e o consolidado, do que as pessoas confirmaram.
 - **O seu código continua seu.** O GitHub App lê pull requests, reviews, checks, metadados de commits, o standcast.yml e o CODEOWNERS. Ele nunca lê arquivos de código e nunca escreve nos seus repositórios.
 - **Sugestões ficam no seu rascunho.** Os impedimentos sugeridos aparecem só para você. Eles nunca chegam ao consolidado, à API, aos webhooks nem aos gestores. Gestores leem só conteúdo confirmado.
 

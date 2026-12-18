@@ -65,6 +65,13 @@ describe('daily skill', () => {
     expect(skill).toContain('card URL');
   });
 
+  test('the skill has a Jira link line', () => {
+    expect(skill).toContain(
+      'Standcast could not find you in Jira. Run standcast link jira to link your Atlassian account (it opens your browser), or ask an admin to add your account id under members in standcast.yml.',
+    );
+    expect(skill).toContain('Jira issues');
+  });
+
   test('asks for support requests after the blockers, in both flows', () => {
     expect(skill).toContain('need support from anyone');
     expect(skill).not.toContain('"support"');

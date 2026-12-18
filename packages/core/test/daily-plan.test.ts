@@ -113,6 +113,24 @@ describe('buildPlan', () => {
   });
 });
 
+describe('planTargets with Jira', () => {
+  test('two forms of one Jira issue make one plan target', () => {
+    const board =
+      'https://acme.atlassian.net/jira/software/projects/ENG/boards/3?selectedIssue=ENG-42';
+    const targets = planTargets(
+      [card('https://acme.atlassian.net/browse/ENG-42'), card(board)],
+      'acme',
+    );
+    expect(targets.cards).toEqual([
+      {
+        key: 'card:acme.atlassian.net/ENG-42',
+        identifier: 'ENG-42',
+        url: 'https://acme.atlassian.net/browse/ENG-42',
+      },
+    ]);
+  });
+});
+
 describe('buildPlan across Linear workspaces', () => {
   test('never applies one workspace result to the same identifier in another', () => {
     const acme = card('https://linear.app/acme/issue/ENG-12/x', 'acme');

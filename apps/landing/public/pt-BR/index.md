@@ -1,8 +1,8 @@
 # Standcast: a daily do seu time, escrita no seu agente de IA
 
-> Código aberto (MIT), grátis durante o beta público. GitHub, Linear, Slack e Google Chat hoje. Jira, ClickUp e outros vêm a seguir.
+> Código aberto (MIT), grátis durante o beta público. GitHub, Linear, Jira, Slack e Google Chat hoje. ClickUp e outros vêm a seguir.
 
-O Standcast é uma ferramenta de código aberto para a daily de times de software. Rode `/daily` no Claude Code, no Cursor ou no terminal. O Standcast rascunha o seu ontem a partir da sua atividade no GitHub e no Linear, você confirma e o seu time recebe um consolidado no Slack ou no Google Chat.
+O Standcast é uma ferramenta de código aberto para a daily de times de software. Rode `/daily` no Claude Code, no Cursor ou no terminal. O Standcast rascunha o seu ontem a partir da sua atividade no GitHub e no Linear ou no Jira, você confirma e o seu time recebe um consolidado no Slack ou no Google Chat.
 
 ```sh
 curl -fsSL https://standcast.app/install.sh | sh
@@ -33,8 +33,8 @@ Defina dois horários no standcast.yml. O Standcast cuida do resto. Este time te
 
 Coleta, consolida e entrega. Você só escreve.
 
-- **Um rascunho do trabalho real.** Pull requests abertos, mergeados e revisados, commits por repositório e cards do Linear que começaram ou terminaram. Na segunda, o rascunho cobre o fim de semana.
-- **Impedimentos chegam a quem pode ajudar.** Um impedimento com link para um pull request vai para os reviewers, depois para o CODEOWNERS, depois para os gestores do time. Um card do Linear vai para o responsável pelo card que está bloqueando.
+- **Um rascunho do trabalho real.** Pull requests abertos, mergeados e revisados, commits por repositório e cards do Linear e issues do Jira que começaram ou terminaram. Na segunda, o rascunho cobre o fim de semana.
+- **Impedimentos chegam a quem pode ajudar.** Um impedimento com link para um pull request vai para os reviewers, depois para o CODEOWNERS, depois para os gestores do time. Um card do Linear ou uma issue do Jira vai para o responsável pelo que está bloqueando.
 - **Nada sai sem você.** A tool de envio do MCP exige `confirmed: true`, que o agente só passa depois que você aprova o texto.
 - **Vários times, uma daily.** Escreva uma vez e apareça no consolidado de todos os seus times, cada um no próprio fuso horário e nos próprios dias úteis.
 - **Gestores leem pelo próprio agente.** Consolidados, dailies e impedimentos dos últimos 90 dias, pelas tools de leitura do MCP. Só conteúdo confirmado.
@@ -50,14 +50,15 @@ Escolha o que combina com o seu jeito de trabalhar: o plugin do Claude Code, qua
 
 ## Integrações
 
-O GitHub faz o rascunho. O chat recebe o consolidado. Um tracker acrescenta os seus cards. Cada time escolhe o próprio chat, e o Linear é opcional.
+O GitHub faz o rascunho. O chat recebe o consolidado. Um tracker acrescenta os seus cards. Cada time escolhe o próprio chat, e o tracker, Linear ou Jira, é opcional.
 
 - **GitHub** (rascunho). Pull requests, reviews e commits no rascunho. Uma organização instala o Standcast como GitHub App.
 - **Linear** (tracker opcional). Os seus cards aparecem no rascunho, e um impedimento de card vai para quem é dono do card que bloqueia.
+- **Jira** (tracker opcional). As suas issues do Jira Cloud aparecem no rascunho, e um impedimento de issue vai para quem é dono da issue que bloqueia. Só leitura.
 - **Slack** (chat). Um consolidado por time, dailies atrasadas na thread, um lembrete e mensagens diretas.
 - **Google Chat** (chat). O mesmo consolidado num espaço, pelo app do Standcast.
 
-Em breve: Jira, ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord. Ainda não conectados, então o Standcast não lê nada deles.
+Em breve: ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord. Ainda não conectados, então o Standcast não lê nada deles.
 
 ## Privacidade
 

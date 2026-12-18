@@ -26,8 +26,9 @@ import type { exchangeLinearCode, LinearFetch, refreshLinearToken } from '@stand
 import type { JobQueue } from '@standcast/queue';
 import type { EmailMessage } from '@standcast/resend';
 import type { exchangeSlackCode } from '@standcast/slack';
-import type { TrackerFor } from './modules/linear/linear-tracker';
+import type { JiraDeps } from './modules/jira';
 import type { TextModelFor } from './modules/report/text-model-for';
+import type { TrackerFor } from './modules/tracker';
 import type { SafeFetchOptions } from './safe-fetch';
 
 export type Deps = {
@@ -62,6 +63,7 @@ export type Deps = {
     refreshToken: typeof refreshLinearToken;
     fetch?: LinearFetch;
   };
+  jira: JiraDeps | null;
   chatFor: (installationId: number, provider: ChatProvider) => Promise<ChatChannel | null>;
   googleChatAvailable?: boolean;
   trackerFor: TrackerFor;
@@ -97,6 +99,7 @@ export type WorkerDeps = Pick<
   | 'webhookTransport'
   | 'trackerFor'
   | 'linear'
+  | 'jira'
 > & {
   email: EmailSender | null;
   githubProduction: {

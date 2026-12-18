@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Standcast: your daily standup, written in your AI agent</title>
-<meta name="description" content="Standcast drafts your daily from GitHub and Linear in your AI agent, sends it after you confirm and posts a digest to Slack or Google Chat. Free beta.">
+<meta name="description" content="Standcast drafts your daily from GitHub, Linear or Jira in your AI agent, sends it after you confirm and posts a digest to Slack or Google Chat.">
 <meta name="robots" content="max-image-preview:large">
 <link rel="canonical" href="https://standcast.app/">
 <link rel="alternate" hreflang="en" href="https://standcast.app/">
@@ -22,26 +22,26 @@
 <meta property="og:locale:alternate" content="pt_BR">
 <meta property="og:url" content="https://standcast.app/">
 <meta property="og:title" content="Standcast: your daily standup, written in your AI agent">
-<meta property="og:description" content="Drafts your daily from GitHub and Linear in Claude Code, Cursor or the terminal, sends it after you confirm and posts one digest per team to Slack or Google Chat.">
+<meta property="og:description" content="Drafts your daily from GitHub and Linear or Jira in Claude Code, Cursor or the terminal, sends it after you confirm and posts one digest per team to Slack or Google Chat.">
 <meta property="og:image" content="https://standcast.app/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="Standcast: your daily standup, written in your AI agent">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Standcast: your daily standup, written in your AI agent">
-<meta name="twitter:description" content="Drafts your daily from GitHub and Linear in your AI agent, sends it after you confirm and posts one digest per team to Slack or Google Chat.">
+<meta name="twitter:description" content="Drafts your daily from GitHub and Linear or Jira in your AI agent, sends it after you confirm and posts one digest per team to Slack or Google Chat.">
 <meta name="twitter:image" content="https://standcast.app/og.png">
 <link rel="preload" href="/fonts/inter-latin.c9407645.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script src="/app.js" defer></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Organization","@id":"https://standcast.app/#organization","name":"Standcast","url":"https://standcast.app/","logo":"https://standcast.app/brand/logo-256.png","description":"Standcast is an open source daily standup tool for software teams that drafts each person's standup from GitHub and Linear in their AI agent and posts one digest per team to Slack or Google Chat.","sameAs":["https://github.com/ImFelipeOliveira/standcast","https://docs.standcast.app/"]}
+{"@context":"https://schema.org","@type":"Organization","@id":"https://standcast.app/#organization","name":"Standcast","url":"https://standcast.app/","logo":"https://standcast.app/brand/logo-256.png","description":"Standcast is an open source daily standup tool for software teams that drafts each person's standup from GitHub and Linear or Jira in their AI agent and posts one digest per team to Slack or Google Chat.","sameAs":["https://github.com/ImFelipeOliveira/standcast","https://docs.standcast.app/"]}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","@id":"https://standcast.app/#website","name":"Standcast","url":"https://standcast.app/","inLanguage":"en","publisher":{"@id":"https://standcast.app/#organization"}}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Standcast","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","description":"Daily standup orchestrator: drafts each person's standup from GitHub and Linear activity inside their AI agent (Claude Code, Cursor, Codex, MCP), sends it only after confirmation, and posts one digest per team to Slack or Google Chat.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free during the public beta"},"license":"https://opensource.org/licenses/MIT","publisher":{"@id":"https://standcast.app/#organization"},"codeRepository":"https://github.com/ImFelipeOliveira/standcast","url":"https://standcast.app/","inLanguage":"en","image":"https://standcast.app/og.png"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Standcast","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","description":"Daily standup orchestrator: drafts each person's standup from GitHub and Linear or Jira activity inside their AI agent (Claude Code, Cursor, Codex, MCP), sends it only after confirmation, and posts one digest per team to Slack or Google Chat.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free during the public beta"},"license":"https://opensource.org/licenses/MIT","publisher":{"@id":"https://standcast.app/#organization"},"codeRepository":"https://github.com/ImFelipeOliveira/standcast","url":"https://standcast.app/","inLanguage":"en","image":"https://standcast.app/og.png"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Standcast","item":"https://standcast.app/"}]}
@@ -74,7 +74,7 @@
     <div class="hero-copy">
       <p class="pill">Open source (MIT) · free during the public beta</p>
       <h1 id="hero-title">Your daily standup, written in your AI agent.</h1>
-      <p class="lede">Standcast is an open source daily standup tool for software teams. Run <code>/daily</code> in Claude Code, Cursor or the terminal. Standcast drafts yesterday from your GitHub and Linear activity, you confirm, and your team gets one digest in Slack or Google Chat.</p>
+      <p class="lede">Standcast is an open source daily standup tool for software teams. Run <code>/daily</code> in Claude Code, Cursor or the terminal. Standcast drafts yesterday from your GitHub and Linear or Jira activity, you confirm, and your team gets one digest in Slack or Google Chat.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="/beta/">Join the beta</a>
         <a class="btn" href="https://docs.standcast.app/admin/install">Install for your org</a>
@@ -147,8 +147,8 @@
       <h2 id="features-title">Collects, consolidates and delivers. You only write.</h2>
     </div>
     <div class="features">
-      <article class="feat"><h3>A draft from real work</h3><p>Pull requests opened, merged and reviewed, commits by repository, and Linear cards that started or finished. Monday covers the weekend.</p></article>
-      <article class="feat"><h3>Blockers reach who can help</h3><p>A blocker that links a pull request goes to its reviewers, then CODEOWNERS, then the team managers. A Linear card goes to the owner of the blocking card.</p></article>
+      <article class="feat"><h3>A draft from real work</h3><p>Pull requests opened, merged and reviewed, commits by repository, and Linear cards and Jira issues that started or finished. Monday covers the weekend.</p></article>
+      <article class="feat"><h3>Blockers reach who can help</h3><p>A blocker that links a pull request goes to its reviewers, then CODEOWNERS, then the team managers. A Linear card or Jira issue goes to the owner of the blocking card.</p></article>
       <article class="feat"><h3>Nothing sent without you</h3><p>The MCP submit tool needs <code>confirmed: true</code>, which the agent passes only after you approve the text.</p></article>
       <article class="feat"><h3>Several teams, one daily</h3><p>Write once and appear in every team digest you belong to, each in its own time zone and workdays.</p></article>
       <article class="feat"><h3>Managers read from their agent</h3><p>Team digests, dailies and blockers for the last 90 days, through MCP read tools. Confirmed content only.</p></article>
@@ -206,17 +206,18 @@ standcast submit</pre>
     <div class="head">
       <p class="eyebrow">Integrations</p>
       <h2 id="integrations-title">GitHub builds the draft. Your chat gets the digest.</h2>
-      <p class="lede">A tracker adds your cards. Each team picks its own chat, and Linear is optional.</p>
+      <p class="lede">A tracker adds your cards. Each team picks its own chat, and the tracker, Linear or Jira, is optional.</p>
     </div>
     <ul class="tiles">
       <li class="tile"><p class="tile-k">draft</p><h3>GitHub</h3><p>Pull requests, reviews and commits in the draft. An organization installs Standcast as a GitHub App.</p></li>
       <li class="tile"><p class="tile-k">optional tracker</p><h3>Linear</h3><p>Your cards show in the draft, and a card blocker goes to the people who own the blocking card.</p></li>
+      <li class="tile"><p class="tile-k">optional tracker</p><h3>Jira</h3><p>Your Jira Cloud issues show in the draft, and an issue blocker goes to the people who own the blocking issue. Read-only.</p></li>
       <li class="tile"><p class="tile-k">chat</p><h3>Slack</h3><p>One digest per team, late dailies in the thread, one reminder and direct messages.</p></li>
       <li class="tile"><p class="tile-k">chat</p><h3>Google Chat</h3><p>The same digest in a space, through the Standcast app.</p></li>
     </ul>
     <div class="coming">
       <h3>Coming</h3>
-      <ul class="chips"><li>Jira</li><li>ClickUp</li><li>Asana</li><li>GitHub Projects</li><li>Microsoft Teams</li><li>Discord</li></ul>
+      <ul class="chips"><li>ClickUp</li><li>Asana</li><li>GitHub Projects</li><li>Microsoft Teams</li><li>Discord</li></ul>
       <p class="fine">Not connected yet, so Standcast reads nothing from them.</p>
     </div>
   </div>

@@ -81,6 +81,24 @@ describe('people and links', () => {
     expect(html).toContain('<table aria-labelledby="people-links-title"');
   });
 
+  test('Jira links show who linked them', () => {
+    const first = people.people[0] as PeopleLinks['people'][number];
+    const html = render({
+      people: [
+        {
+          ...first,
+          tracker: [
+            { provider: 'jira', status: 'linked', source: 'self' },
+            { provider: 'linear', status: 'linked', source: 'config' },
+          ],
+        },
+      ],
+    });
+    expect(html).toContain('Jira');
+    expect(html).toContain('vinculado pela própria pessoa');
+    expect(html).toContain('standcast.yml');
+  });
+
   test('no issues means no callout', () => {
     const first = people.people[0] as PeopleLinks['people'][number];
     const html = render({ people: [first] });

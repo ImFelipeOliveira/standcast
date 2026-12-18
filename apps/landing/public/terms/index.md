@@ -21,7 +21,7 @@ You agree not to:
 - abuse or overload the service, or work around its rate limits;
 - use it to send spam or messages people did not ask for;
 - try to access the data of another organization or person, link a space or channel you are not allowed to, or get around authentication;
-- use it to break the law or the terms of GitHub, Slack, Google or Linear.
+- use it to break the law or the terms of GitHub, Slack, Google, Linear or Jira.
 
 Access that breaks these rules may be suspended. If you find a security issue, report it privately as described in the [security policy](https://github.com/ImFelipeOliveira/standcast/security/policy).
 
@@ -35,7 +35,7 @@ Standcast processes data as described in the [Privacy](https://standcast.app/pri
 
 ## Other services
 
-Standcast works with GitHub, Slack, Google Chat and Linear. Your use of those services is subject to their own terms and policies. Standcast is not affiliated with or endorsed by them.
+Standcast works with GitHub, Slack, Google Chat, Linear and Jira. Your use of those services is subject to their own terms and policies. Standcast is not affiliated with or endorsed by them.
 
 ## Leaving Standcast
 

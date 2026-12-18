@@ -22,7 +22,7 @@ import type { WorkerDeps } from '../../deps';
 import { logError } from '../../log-error';
 import { resolveMemberTeams } from '../../teams';
 import { CI_FAILING_HOURS, notifySuggestions } from '../delivery/notify-suggestions';
-import type { StaleCards } from '../linear/project-tracker';
+import type { StaleCards } from '../tracker/project-tracker';
 
 export const SCAN_MEMBER_SIGNALS_JOB = 'scan-member-signals';
 export const EVENT_SCAN_DELAY_SECONDS = 120;

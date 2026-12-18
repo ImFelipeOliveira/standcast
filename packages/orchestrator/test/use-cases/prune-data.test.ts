@@ -7,15 +7,22 @@ import {
   insertWebhookEndpoint,
   issueGoogleChatLinkCode,
   issueGoogleChatSignInToken,
+  listJiraIdentities,
   listRecentWebhookDeliveries,
   markDeliverySent,
   recordProductionPullRequests,
+  saveConnection,
+  savePendingConnection,
   saveProductionReport,
   upsertBetaRequest,
+  upsertInstallation,
+  writeJiraIdentity,
 } from '@standcast/db';
 import {
+  connections,
   googleChatSignInTokens,
   googleChatSpaces,
+  pendingConnections,
   productionPullRequests,
   productionReports,
 } from '../../../db/src/schema';
@@ -288,5 +295,45 @@ describe('pruneData', () => {
     expect(pulls.map((r) => r.number).sort()).toEqual([2, 3]);
     const reports = await db.select().from(productionReports);
     expect(reports.map((r) => r.date).sort()).toEqual(['2026-07-30', '2026-10-01']);
+  });
+});
+
+describe('pruneData jira', () => {
+  const invalidateAt = (at: Date) => db.update(connections).set({ invalidatedAt: at });
+
+  test('Jira links are deleted 14 days after the connection broke', async () => {
+    await seedOrg();
+    const member = await seedMember();
+    await saveConnection(db, INST, 'jira', 'cloud-1', 's', KEY, 'Acme', 'acme.atlassian.net');
+    await writeJiraIdentity(db, {
+      installationId: INST,
+      memberId: member.id,
+      accountId: '712020:aaaa-1111-alice',
+      source: 'email',
+    });
+    await invalidateAt(daysAgo(13));
+    const { deps } = fakeDeps();
+    deps.now = () => NOW;
+    expect((await pruneData(deps)).jiraLinks).toBe(0);
+    await invalidateAt(daysAgo(15));
+    expect((await pruneData(deps)).jiraLinks).toBe(1);
+    expect(await listJiraIdentities(db, INST)).toEqual([]);
+  });
+
+  test('expired site choices are pruned', async () => {
+    await seedOrg();
+    const save = (installationId: number, expiresAt: Date) =>
+      savePendingConnection(
+        db,
+        { installationId, provider: 'jira', secret: 's', choices: [], expiresAt },
+        KEY,
+      );
+    await upsertInstallation(db, { id: 12, accountLogin: 'beta', accountType: 'Organization' });
+    await save(INST, new Date(NOW.getTime() - 1));
+    await save(12, new Date(NOW.getTime() + 60_000));
+    const { deps } = fakeDeps();
+    deps.now = () => NOW;
+    expect((await pruneData(deps)).pendingConnections).toBe(1);
+    expect(await db.select().from(pendingConnections)).toHaveLength(1);
   });
 });

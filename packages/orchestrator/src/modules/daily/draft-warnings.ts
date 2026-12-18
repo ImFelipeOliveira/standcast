@@ -1,4 +1,5 @@
 import { GitHubRateLimitError } from '@standcast/github';
+import { JiraAuthError, JiraQueryError, JiraRateLimitError } from '@standcast/jira';
 import { LinearAuthError, LinearRateLimitError } from '@standcast/linear';
 import { logError } from '../../log-error';
 import type { OrgContext } from '../access/org-context';
@@ -10,6 +11,9 @@ export const DRAFT_WARNING_SOURCES = [
   'linear_activity',
   'linear_pending',
   'linear_plan',
+  'jira_activity',
+  'jira_pending',
+  'jira_plan',
 ] as const;
 
 export type DraftWarningSource = (typeof DRAFT_WARNING_SOURCES)[number];
@@ -30,10 +34,15 @@ function isTimeout(error: unknown): boolean {
 }
 
 export function warningCode(error: unknown): string {
-  if (error instanceof GitHubRateLimitError || error instanceof LinearRateLimitError) {
+  if (
+    error instanceof GitHubRateLimitError ||
+    error instanceof LinearRateLimitError ||
+    error instanceof JiraRateLimitError
+  ) {
     return 'rate_limited';
   }
-  if (error instanceof LinearAuthError) return 'auth';
+  if (error instanceof LinearAuthError || error instanceof JiraAuthError) return 'auth';
+  if (error instanceof JiraQueryError) return 'query_failed';
   if (isTimeout(error)) return 'timeout';
   return 'unavailable';
 }

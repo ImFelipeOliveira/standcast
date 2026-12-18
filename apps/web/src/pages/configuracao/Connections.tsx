@@ -1,17 +1,42 @@
 import type { SetupStatus } from '@standcast/orchestrator';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { apiUrl } from '../../api/client';
-import { useLinkGoogleChatSpace, useUnlinkGoogleChatSpace } from '../../api/mutations';
+import {
+  useChooseJiraSite,
+  useDisconnectJira,
+  useLinkGoogleChatSpace,
+  useUnlinkGoogleChatSpace,
+} from '../../api/mutations';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { useT } from '../../i18n';
-import { linkErrorMessage, reasonText, TRACKER_NOTICES, type Translate } from './labels';
-import { linearState, usesLinear } from './setup-steps';
+import { useLang, useT } from '../../i18n';
+import {
+  errorMessage,
+  formatDate,
+  linkErrorMessage,
+  reasonText,
+  TRACKER_NOTICES,
+  type Translate,
+} from './labels';
+import { jiraState, linearState, usesJira, usesLinear } from './setup-steps';
 
-export const connectUrl = (provider: 'slack' | 'linear', installationId: number) =>
+const JIRA_LINK_GRACE_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const connectUrl = (provider: 'slack' | 'linear' | 'jira', installationId: number) =>
   `${apiUrl}/connect/${provider}?installation_id=${installationId}`;
 
 function ConnectionCard({
@@ -432,12 +457,178 @@ function LinearCard({ t, status }: { t: Translate; status: SetupStatus }) {
           </AlertDescription>
         </Alert>
       ) : null}
-      {status.trackerNotices.map((notice) => (
+      {status.trackerNotices
+        .filter((notice) => notice.startsWith('linear_'))
+        .map((notice) => (
+          <Alert key={notice} variant="warn" role="status">
+            <AlertTitle>{t(TRACKER_NOTICES[notice])}</AlertTitle>
+          </Alert>
+        ))}
+      {status.admin || state === 'done' ? null : <Note>{t('setup.linear.adminOnly')}</Note>}
+    </ConnectionCard>
+  );
+}
+
+function DisconnectJira({ t, installationId }: { t: Translate; installationId: number }) {
+  const disconnect = useDisconnectJira(installationId);
+  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setProblem(null);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button type="button" variant="destructive">
+          {t('setup.jira.disconnect')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('setup.jira.disconnectTitle')}</DialogTitle>
+          <DialogDescription>{t('setup.jira.disconnectBody')}</DialogDescription>
+        </DialogHeader>
+        {problem ? (
+          <p role="alert" className="m-0 text-[13px] text-bad-ink">
+            {problem}
+          </p>
+        ) : null}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {t('setup.cancel')}
+            </Button>
+          </DialogClose>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={disconnect.isPending}
+            onClick={() =>
+              disconnect.mutate(undefined, {
+                onSuccess: () => setOpen(false),
+                onError: (error) => setProblem(errorMessage(t, error)),
+              })
+            }
+          >
+            {t('setup.jira.disconnectConfirm')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function JiraCard({ t, status }: { t: Translate; status: SetupStatus }) {
+  const lang = useLang();
+  const href = connectUrl('jira', status.installationId);
+  const { jira } = status;
+  const choose = useChooseJiraSite(status.installationId);
+  const [problem, setProblem] = useState<string | null>(null);
+  const state = jiraState(status);
+  const connected = jira.available && jira.connected;
+  const choices = jira.available ? jira.choices : [];
+  const notices = status.trackerNotices.filter((notice) => notice.startsWith('jira_'));
+
+  const badge = !jira.available ? (
+    <Badge variant="neutral">{t('setup.badge.unavailable')}</Badge>
+  ) : state === 'error' ? (
+    <Badge variant="bad">{t('setup.badge.needsAttention')}</Badge>
+  ) : !usesJira(status) ? (
+    <Badge variant="neutral">{t('setup.badge.optional')}</Badge>
+  ) : state === 'done' ? (
+    <Badge variant="ok">{t('setup.badge.connected')}</Badge>
+  ) : (
+    <Badge variant="neutral">{t('setup.badge.todo')}</Badge>
+  );
+
+  const description = !jira.available
+    ? t('setup.jira.unavailable')
+    : jira.connected
+      ? t('setup.jira.connected', { site: jira.site, host: jira.host })
+      : t('setup.jira.description');
+
+  const action =
+    !jira.available || !status.admin ? null : jira.connected ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {jira.invalid ? null : <LinkButton href={href}>{t('setup.jira.reconnect')}</LinkButton>}
+        <DisconnectJira t={t} installationId={status.installationId} />
+      </div>
+    ) : choices.length === 0 ? (
+      <LinkButton href={href} primary>
+        {t('setup.jira.connect')}
+      </LinkButton>
+    ) : null;
+
+  const pickSite = (cloudId: string) => {
+    setProblem(null);
+    choose.mutate(cloudId, { onError: (error) => setProblem(errorMessage(t, error)) });
+  };
+
+  return (
+    <ConnectionCard
+      id="setup-jira"
+      title={t('setup.jira.title')}
+      badge={badge}
+      description={description}
+      action={action}
+    >
+      {jira.available && jira.connected && jira.invalid ? (
+        <Alert variant="destructive" role="status">
+          <AlertTitle>{t('setup.jira.stopped')}</AlertTitle>
+          <AlertDescription className="flex flex-col items-start gap-2">
+            <p>{t('setup.jira.invalid', { site: jira.site })}</p>
+            {jira.invalidSince ? (
+              <p>
+                {t('setup.jira.deletion', {
+                  date: formatDate(
+                    lang,
+                    new Date(new Date(jira.invalidSince).getTime() + JIRA_LINK_GRACE_DAYS * DAY_MS),
+                  ),
+                })}
+              </p>
+            ) : null}
+            {status.admin ? (
+              <Button asChild variant="destructive">
+                <a href={href}>{t('setup.jira.reconnect')}</a>
+              </Button>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {choices.length > 0 ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="m-0 text-[13px] text-text2">{t('setup.jira.chooseSite')}</p>
+          {choices.map((choice) => (
+            <Button
+              key={choice.cloudId}
+              type="button"
+              disabled={choose.isPending}
+              onClick={() => pickSite(choice.cloudId)}
+            >
+              {t('setup.jira.useSite', { site: choice.name, host: choice.host })}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="m-0 text-[13px] text-bad-ink">
+          {problem}
+        </p>
+      ) : null}
+      {notices.map((notice) => (
         <Alert key={notice} variant="warn" role="status">
           <AlertTitle>{t(TRACKER_NOTICES[notice])}</AlertTitle>
         </Alert>
       ))}
-      {status.admin || state === 'done' ? null : <Note>{t('setup.linear.adminOnly')}</Note>}
+      {jira.available && !connected && status.admin && choices.length === 0 ? (
+        <Note>{t('setup.jira.advice')}</Note>
+      ) : null}
+      {jira.available && !status.admin && !connected ? (
+        <Note>{t('setup.jira.adminOnly')}</Note>
+      ) : null}
     </ConnectionCard>
   );
 }
@@ -454,6 +645,7 @@ export function Connections({ status, linkCode = '' }: { status: SetupStatus; li
         <SlackCard t={t} status={status} />
         <GoogleChatCard t={t} status={status} linkCode={linkCode} />
         <LinearCard t={t} status={status} />
+        <JiraCard t={t} status={status} />
       </div>
     </section>
   );

@@ -45,7 +45,7 @@ export async function saveConnection(
         target: [connections.installationId, connections.provider],
         set: values,
       });
-    if (previous && previous.externalId !== externalId) {
+    if (provider !== 'jira' && previous && previous.externalId !== externalId) {
       await tx
         .delete(memberIdentities)
         .where(

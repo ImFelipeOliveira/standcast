@@ -210,6 +210,9 @@ export const DraftWarningSchema = z
       'linear_activity',
       'linear_pending',
       'linear_plan',
+      'jira_activity',
+      'jira_pending',
+      'jira_plan',
     ]),
     code: z.string().openapi({ example: 'rate_limited' }),
   })
@@ -329,7 +332,7 @@ export const DRAFT_EXAMPLE = {
 };
 
 const LinkStatusSchema = z.enum(['linked', 'missing']);
-const LinkSourceSchema = z.enum(['identity', 'config']).nullable();
+const LinkSourceSchema = z.enum(['identity', 'config', 'self']).nullable();
 
 export const MyLinksSchema = z
   .object({
@@ -345,7 +348,7 @@ export const MyLinksSchema = z
     ),
     tracker: z.array(
       z.object({
-        provider: z.literal('linear'),
+        provider: z.enum(['linear', 'jira']),
         status: LinkStatusSchema,
         source: LinkSourceSchema,
       }),

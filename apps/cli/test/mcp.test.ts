@@ -349,6 +349,14 @@ describe('mcp server', () => {
     });
   });
 
+  test('the draft tool mentions Jira', async () => {
+    const { client } = await loggedIn();
+    const { tools } = await client.listTools();
+    const draft = tools.find((tool) => tool.name === 'standcast_get_draft');
+    expect(draft?.description).toContain('Linear or Jira');
+    expect(client.getInstructions()).toContain('Linear or Jira');
+  });
+
   test('draft passthrough', async () => {
     const { client, api } = await loggedIn();
     const result = await client.callTool({ name: 'standcast_get_draft', arguments: {} });

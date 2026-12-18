@@ -176,7 +176,7 @@ chat:
 
 ### `tracker`
 
-O gerenciador de projetos do time: `provider` (`linear` ou `jira`) e `team` (a chave do time).
+O gerenciador de projetos do time: `provider` (`linear` ou `jira`) e `team` (a chave do time, ou a chave do projeto no Jira).
 
 ```text
 tracker:
@@ -185,15 +185,16 @@ tracker:
 ```
 
 - `provider: linear`: o Standcast lê os cards do workspace do Linear que um admin conectou na página de setup. `team` é a chave do time no Linear, como `BE`, e limita a atividade e os sinais a esse time do Linear. Veja [Instalar](/pt-BR/admin/install#_4-conecte-o-linear-opcional).
-- `provider: jira` é aceito pelo parser, mas o Jira ainda vem em breve. A página de setup mostra um aviso e mais nada acontece. ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord ainda não são aceitos. Veja [Integrações](/pt-BR/integrations).
-- Se um time usa o Linear e o Linear não está conectado, a página de setup avisa. Nada quebra: o rascunho só fica sem cards.
+- `provider: jira`: o Standcast lê as issues do site do Jira que um admin conectou na página de setup. `team` é a chave do projeto no Jira, como `ENG`: de dois a dez caracteres, começando por uma letra maiúscula, depois letras maiúsculas, dígitos ou `_`. Ela limita a atividade e os sinais a esse projeto. Veja [Instalar](/pt-BR/admin/install#conecte-o-jira-opcional).
+- ClickUp, Asana, GitHub Projects, Microsoft Teams e Discord ainda não são aceitos. Veja [Integrações](/pt-BR/integrations).
+- Se um time usa o Linear ou o Jira e ele não está conectado, a página de setup avisa. Nada quebra: o rascunho só fica sem cards ou issues.
 
 ### `signals`
 
 Ajustes dos impedimentos sugeridos, que aparecem só para a pessoa a quem se referem:
 
 - `pr_review_hours`: um pull request seu, aberto e que não é rascunho, sem revisão há esse número de horas desde que ficou pronto para revisão. Padrão `48`.
-- `card_stale_days`: um card seu no Linear em andamento há esse número de dias ou mais, contando de quando foi iniciado. Padrão `5`. A sugestão é `card_stale`.
+- `card_stale_days`: um card seu no Linear ou uma issue sua no Jira em andamento há esse número de dias ou mais, contando de quando foi iniciado. Padrão `5`. A sugestão é `card_stale`.
 - `direct_message`: com `true`, o impedimento sugerido também é enviado à pessoa por mensagem direta, uma vez por sugestão. Padrão `false`.
 
 O CI falhando no commit head de um pull request conta depois de 24 horas, e não é configurável.
@@ -274,13 +275,15 @@ members:
 | `slack` | sim | Id de membro no Slack, como `U0456`. No Slack, abra o perfil da pessoa, clique nos três pontos e em **Copiar ID de membro**. |
 | `google_chat` | sim | Usuário do Google Chat, como `users/` seguido de dígitos, por exemplo `users/123456789`. Os dígitos são o id de usuário do Google da pessoa. Veja [Google Chat](/pt-BR/admin/google-chat#como-as-pessoas-sao-vinculadas) |
 | `linear` | sim | E-mail da pessoa no Linear. Opcional: sem ele, o Standcast usa o e-mail principal verificado do GitHub. Precisa ser um e-mail |
-| `jira` | em breve | Conta no Jira |
+| `jira` | sim | Account id da Atlassian da pessoa, só quando ela não é achada pelo e-mail nem vinculando a própria conta. Veja abaixo |
 
 Um mapeamento `slack` vale a partir do próximo consolidado, mesmo para quem nunca entrou. Quem não tem mapeamento é ligado pelo e-mail ao entrar (com a `/daily` no Claude Code ou o `standcast login`) ou na página de setup. Se você conectar outro workspace do Slack, as ligações por e-mail são apagadas e um job em segundo plano tenta refazê-las a partir dos e-mails do GitHub que o Standcast guardou; quem ele não conseguir vincular entra de novo.
 
 Nas menções do consolidado, um mapeamento `google_chat` vale mais que o vínculo feito pelo chat. Quando o mapeamento é diferente desse vínculo, as mensagens diretas só o usam se esse usuário participa de um espaço do Google Chat vinculado à sua organização; caso contrário, falham com `no_chat_identity`. Veja [Google Chat](/pt-BR/admin/google-chat#como-as-pessoas-sao-vinculadas).
 
 O e-mail `linear` tem prioridade sobre o e-mail do GitHub. As ligações com o Linear são feitas quando a pessoa entra, logo depois de o Linear ser conectado, e sempre que o `standcast.yml` muda, inclusive para quem está num time por um time do GitHub (`@org/time`). O Standcast guarda o id do usuário no Linear, nunca o e-mail. Se você conectar outro workspace do Linear, as ligações com o Linear são apagadas.
+
+O valor de `jira` é um account id da Atlassian. Você só precisa dele para quem o Standcast não consegue achar pelo e-mail (a Atlassian costuma esconder e-mails) e que não consegue vincular a própria conta. O id fica no fim da URL do perfil da pessoa no Jira, por exemplo `https://acme.atlassian.net/jira/people/712020:0a1b2c3d-example` dá `712020:0a1b2c3d-example`. Quando está definido, ele tem precedência sobre a ligação pelo e-mail e sobre um vínculo feito pela própria pessoa: se ela vincular a própria conta depois, o id configurado continua valendo até você removê-lo do `standcast.yml`. Sem ele, o Standcast liga a pessoa à conta da Atlassian pelo e-mail, o que exige que a conta que conectou o Jira tenha a permissão **Browse users and groups**, e, senão, a própria pessoa vincula a conta com `standcast link jira` ou **Vincular minha conta do Jira**. O Standcast guarda o account id, nunca o e-mail. A aba **Pessoas e vínculos** mostra a origem de cada vínculo do Jira: "pelo login" (ligado pelo e-mail), "pelo standcast.yml" ou "vinculado pela própria pessoa".
 
 ## Erros de validação comuns
 

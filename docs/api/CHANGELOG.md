@@ -4,6 +4,11 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+- Jira Cloud. All changes are additive; the Linear names stay as they are.
+- `GET /v1/draft`: `links.tracker[].provider` can be `jira`, next to `linear`, and `links.tracker[].source` can be `self`, when the person linked their own Atlassian account, next to `identity` and `config`. Clients that switch on these values should ignore ones they do not know.
+- `GET /v1/draft`: `warnings` can have the sources `jira_activity`, `jira_pending` and `jira_plan`, with the same codes as the other sources and the new code `query_failed`, for a Jira request that Jira rejected. Jira issues appear in `activity`, `pending` and `plan` with the kinds `card_started` and `card_done`; there is no `card_moved` for Jira.
+- `GET /v1/draft`, `activity` and `pending`: for Jira, `repo` is the Jira project key and `url` is the issue URL on `https://<site>.atlassian.net`.
+
 ## 0.25.1 — 2026-12-17
 
 - No public API changes.

@@ -42,7 +42,7 @@ export function ConfiguracaoPage({
   linkCode,
 }: {
   installationId: number;
-  connected?: 'slack' | 'linear';
+  connected?: 'slack' | 'linear' | 'jira';
   tab?: 'general' | 'api';
   tabs?: ReactNode;
   linkCode?: string;
@@ -88,6 +88,11 @@ export function ConfiguracaoPage({
         {connected === 'linear' ? (
           <p role="status" className="m-0 text-text2">
             {t('setup.connected.linear')}
+          </p>
+        ) : null}
+        {connected === 'jira' ? (
+          <p role="status" className="m-0 text-text2">
+            {t('setup.connected.jira')}
           </p>
         ) : null}
       </div>

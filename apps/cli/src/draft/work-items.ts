@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { type ActivityItem, clampTitle, parseLinearIssueUrl, type Ref } from '@standcast/core';
+import { type ActivityItem, clampTitle, parseCardUrl, type Ref } from '@standcast/core';
 import type { LocalCommits } from './local-commits';
 import { redactPath } from './redact';
 import type { SessionSummary } from './sessions';
@@ -34,7 +34,7 @@ function time(value: Date | string): number {
 }
 
 function cardKey(item: ActivityItem): string {
-  const parsed = parseLinearIssueUrl(item.url);
+  const parsed = parseCardUrl(item.url);
   return `card:${parsed ? parsed.identifier : item.url}`;
 }
 
@@ -112,7 +112,7 @@ export function buildWorkItems(input: BuildInput): WorkItem[] {
   const known = new Set<string>();
   for (const item of input.activity) {
     if (!CARD_KINDS.has(item.kind)) continue;
-    const parsed = parseLinearIssueUrl(item.url);
+    const parsed = parseCardUrl(item.url);
     if (parsed) known.add(parsed.identifier);
   }
 

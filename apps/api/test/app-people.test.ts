@@ -194,7 +194,7 @@ teams:
     expect(people.find((p) => p.login === 'erin')?.teams).toEqual(['Platform']);
   });
 
-  test('a Jira team shows no tracker link because Jira is not integrated yet', async () => {
+  test('the People list shows Jira links', async () => {
     const { app, alice } = await harness();
     const parsed = parseConfig(`
 teams:
@@ -208,7 +208,7 @@ teams:
     tracker: { provider: jira, team: GAM }
 members:
   alice:
-    jira: alice@acme.dev
+    jira: 5b10a2844c20165700ede21g
 `);
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
     await setInstallationConfig(db, INST, { status: 'configured', config: parsed.config });
@@ -216,13 +216,43 @@ members:
       login: string;
       tracker: unknown[];
     }[];
-    expect(people.find((p) => p.login === 'alice')?.tracker).toEqual([]);
+    expect(people.find((p) => p.login === 'alice')?.tracker).toEqual([
+      { provider: 'jira', status: 'linked', source: 'config' },
+    ]);
   });
 
   test('people and links is admin only', async () => {
     const { app, bob } = await harness();
     expect((await get(app, bob, `${INST}/people`)).status).toBe(403);
     expect((await get(app, bob, `${FOREIGN}/people`)).status).toBe(403);
+  });
+});
+
+describe('/v1/app/me/links', () => {
+  const mine = (app: App, user: User, query: string) =>
+    app.request(`/v1/app/me/links${query}`, { headers: { cookie: user.cookie, origin: APP } });
+
+  test('a member reads their own links with the web session', async () => {
+    const { app, bob } = await harness();
+    const res = await mine(app, bob, '?org=acme');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      login: 'bob',
+      teams: ['Alpha', 'Beta'],
+      email: null,
+      chat: [
+        { provider: 'google-chat', status: 'missing', source: null },
+        { provider: 'slack', status: 'linked', source: 'identity' },
+      ],
+      tracker: [{ provider: 'linear', status: 'missing', source: null }],
+    });
+  });
+
+  test('without org is 422 invalid_request', async () => {
+    const { app, bob } = await harness();
+    const res = await mine(app, bob, '');
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.code).toBe('invalid_request');
   });
 });
 

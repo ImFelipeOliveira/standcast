@@ -12,6 +12,10 @@ The source of the draft: pull requests opened, merged and reviewed, and commits,
 
 Optional tracker. An admin connects one Linear workspace on the setup page, read-only. Your own cards that started or finished show in the draft. A blocker that links a card goes to the people who own the blocking card, then the card's assignee, its creator or the team managers. A card stuck in progress can become a suggestion that only you see. See [Install](/admin/install#_4-connect-linear-optional).
 
+### Jira
+
+Optional tracker, for Jira Cloud. An admin connects one Jira site from the **Connections** section of Settings in the [web app](/admin/web-app), read-only, through Atlassian sign-in. Your own issues in the team's Jira project that started or finished show in the draft, using the status category and the time it changed. A blocker that links an issue goes to the people who are assigned to the blocking issues, then the issue's assignee, its reporter or the team managers. An issue stuck in progress can become a suggestion that only you see. Standcast never writes to Jira. See [Connect Jira](/admin/install#connect-jira-optional) and [Privacy](/privacy#jira).
+
 ### Slack
 
 Each daily and one digest per team in the channel set in `standcast.yml`, one reminder a day, and direct messages for routed blockers. See [Slack](/admin/slack).
@@ -26,7 +30,6 @@ These are not connected. Standcast reads nothing from them.
 
 | Name | Role | Notes |
 | --- | --- | --- |
-| Jira | Tracker | `tracker.provider: jira` is already accepted in `standcast.yml`. The setup page says the integration is not available yet, and nothing else happens. |
 | ClickUp | Tracker | Same role as Linear: cards in the draft and card blockers. |
 | Asana | Tracker | Same role as Linear. |
 | GitHub Projects | Tracker | Same role as Linear. |

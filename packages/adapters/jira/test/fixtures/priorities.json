@@ -1,0 +1,7 @@
+[
+  { "id": "1", "name": "Highest", "description": "Blocks work" },
+  { "id": "2", "name": "High", "description": "Serious" },
+  { "id": "3", "name": "Medium", "description": "Normal" },
+  { "id": "4", "name": "Low", "description": "Minor" },
+  { "id": "5", "name": "Lowest", "description": "Trivial" }
+]

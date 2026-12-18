@@ -16,7 +16,7 @@ Cada time tem uma branch de produção, `main` por padrão. Quando um push chega
 - Só entram pull requests de membros do time. Times do GitHub contam. Quando o Standcast não consegue ler um time do GitHub por inteiro (não foi encontrado ou é grande demais), o relatório usa os membros que conseguiu ler, e as Configurações mostram esse time.
 - Reverts feitos por pessoas de fora do time, como quem está de plantão, também contam: o item do time que eles revertem sai do relatório, ou vai para **Retirado do ar** quando já foi reportado. Os outros pull requests dessas pessoas não entram.
 - Quando nada novo chegou aos ambientes que o relatório cobre, nada é publicado.
-- Um relatório que falha não perde itens: o próximo recolhe tudo. Quando o GitHub ou o Linear está fora do ar, o relatório falha e é tentado de novo.
+- Um relatório que falha não perde itens: o próximo recolhe tudo. Quando o GitHub, o Linear ou o Jira está fora do ar, o relatório falha e é tentado de novo.
 
 ## 1. Configure a chave do DeepSeek
 
@@ -28,7 +28,7 @@ Um admin da organização faz isso uma vez. No [app web](/pt-BR/admin/web-app), 
 
 A chave é só de escrita. O painel mostra os últimos quatro caracteres. Se o DeepSeek rejeitar a chave com um 401, o painel avisa e o relatório não é enviado até você trocá-la. A janela continua aberta, então nada se perde.
 
-Com a chave configurada, o Standcast envia ao DeepSeek o título e a descrição de cada pull request e o título e a descrição do card do Linear ligado a ele. O corpo original dos pull requests e a descrição dos cards nunca são guardados. Os itens reescritos ficam guardados por 90 dias.
+Com a chave configurada, o Standcast envia ao DeepSeek o título e a descrição de cada pull request e o título e a descrição do card do Linear ligado a ele. Para um time do Jira, envia o resumo, a descrição e as labels da issue do Jira ligada. O corpo original dos pull requests e a descrição dos cards e das issues nunca são guardados. Os itens reescritos ficam guardados por 90 dias.
 
 ## 2. Configure o relatório de um time
 
@@ -63,7 +63,7 @@ A mensagem principal é uma lista com uma linha por item: o título, um travess�
 Com os dois ambientes, a mensagem tem primeiro um bloco de homologação ("Em homologação"), depois um divisor e um bloco de produção ("Em produção"). Cada bloco tem suas próprias seções de Novidades, Correções e Retirado do ar. Um bloco sem itens fica de fora.
 
 - Pull requests de promoção, em que a branch de um ambiente é mesclada no próximo (por exemplo `dev` na `main`), ficam de fora. Eles são detectados pela estrutura: um pull request cuja branch de origem é a base de outro pull request na mesma janela e no mesmo repositório. O nome da branch não importa, e um pull request vindo de um fork nunca é tratado como promoção.
-- Pull requests viram um item só pelo card do Linear primeiro, depois pela chave do chamado na branch ou no título, depois pelo mesmo título. Ano e mês no nome da branch, como em `deploy-2026-12` ou `deploy-2026-12-10`, não são chave de chamado.
+- Pull requests viram um item só pelo card do Linear ou pela issue do Jira primeiro, depois pela chave do chamado na branch ou no título, depois pelo mesmo título. Ano e mês no nome da branch, como em `deploy-2026-12` ou `deploy-2026-12-10`, não são chave de chamado.
 - O revert de algo já reportado vai em **Retirado do ar**.
 - Uma funcionalidade e o revert dela no mesmo relatório somem os dois.
 - Um revert em homologação tira o item revertido quando os dois estão na mesma janela. Ele nunca aparece em **Retirado do ar**.

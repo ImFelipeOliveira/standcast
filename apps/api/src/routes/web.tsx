@@ -1,6 +1,8 @@
 import { negotiateLanguage } from '@standcast/core';
 import { type MemberRow, resolveSession } from '@standcast/db';
 import {
+  completeJiraConnect,
+  completeJiraSelfLink,
   completeLinearConnect,
   completeSlackConnect,
   completeWebLogin,
@@ -9,7 +11,10 @@ import {
   DomainError,
   logError,
   logoutWebSession,
+  peekStateKind,
   readLoginState,
+  startJiraConnect,
+  startJiraSelfLink,
   startLinearConnect,
   startSlackConnect,
   startWebLogin,
@@ -242,6 +247,61 @@ export function webRoutes(deps: Deps, options: { getClientIp: GetClientIp }): Ho
       error: c.req.query('error'),
     });
     return c.redirect(`${deps.env.appUrl}/orgs/${id}/settings?connected=linear`);
+  });
+
+  app.get('/connect/jira', async (c) => {
+    const session = await readSession(c);
+    if (!session) return loginRedirect(c);
+    const result = await resyncOnPending(c, () =>
+      startJiraConnect(deps, isMember, session.member, {
+        sessionToken: session.token,
+        installationId: installationId(c),
+      }),
+    );
+    return result instanceof Response ? result : c.redirect(result.url);
+  });
+
+  app.get('/connect/jira/me', async (c) => {
+    const session = await readSession(c);
+    if (!session) return loginRedirect(c);
+    const result = await resyncOnPending(c, () =>
+      startJiraSelfLink(deps, isMember, session.member, {
+        sessionToken: session.token,
+        org: c.req.query('org') ?? '',
+      }),
+    );
+    return result instanceof Response ? result : c.redirect(result.url);
+  });
+
+  app.get('/oauth/jira/callback', async (c) => {
+    const session = await requireSession(c);
+    const state = c.req.query('state');
+    const kind = state ? peekStateKind(state) : null;
+    if (kind === 'jira' || (!state && c.req.query('error'))) {
+      const { installationId: id, outcome } = await completeJiraConnect(
+        deps,
+        isMember,
+        session.member,
+        {
+          sessionToken: session.token,
+          code: c.req.query('code'),
+          state,
+          error: c.req.query('error'),
+        },
+      );
+      const query = outcome === 'connected' ? 'connected=jira' : 'jira=choose_site';
+      return c.redirect(`${deps.env.appUrl}/orgs/${id}/settings?${query}`);
+    }
+    if (kind === 'jira_identity') {
+      const { installationId: id } = await completeJiraSelfLink(deps, isMember, session.member, {
+        sessionToken: session.token,
+        code: c.req.query('code'),
+        state,
+        error: c.req.query('error'),
+      });
+      return c.redirect(`${deps.env.appUrl}/orgs/${id}/account?linked=jira`);
+    }
+    throw new DomainError('invalid_state', 'invalid or expired jira connection state');
   });
 
   return app;

@@ -22,7 +22,7 @@ export type MyLinks = {
   tracker: PersonTrackerLink[];
 };
 
-async function lookUpLinearInline(
+async function lookUpTrackersInline(
   deps: Deps,
   installationId: number,
   memberId: string,
@@ -35,7 +35,7 @@ async function lookUpLinearInline(
   try {
     await Promise.race([
       linkTrackerIdentity(deps, installationId, memberId).catch((error: unknown) => {
-        logError('inline linear lookup failed', error, {
+        logError('inline tracker lookup failed', error, {
           installationId: String(installationId),
         });
       }),
@@ -66,15 +66,16 @@ export async function getMyLinks(
   const teams = await resolveTeams(deps, installation.id, installation.accountLogin, config);
   const compute = async () => {
     const identities = await listMemberIdentities(deps.db, installation.id, [current.id]);
-    const linked = new Set(identities.map((row) => row.provider));
-    return personLinks(config, teams, login, (provider) => linked.has(provider));
+    const linked = new Map(identities.map((row) => [row.provider, row]));
+    return personLinks(config, teams, login, (provider) => linked.get(provider) ?? null);
   };
   let links = await compute();
-  if (
-    links.tracker[0]?.status === 'missing' &&
-    (await getConnectionExternalId(deps.db, installation.id, 'linear'))
-  ) {
-    await lookUpLinearInline(deps, installation.id, current.id, timeoutMs);
+  const missing = links.tracker.filter((link) => link.status === 'missing');
+  const connected = await Promise.all(
+    missing.map((link) => getConnectionExternalId(deps.db, installation.id, link.provider)),
+  );
+  if (connected.some(Boolean)) {
+    await lookUpTrackersInline(deps, installation.id, current.id, timeoutMs);
     links = await compute();
   }
   return {

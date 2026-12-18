@@ -19,13 +19,13 @@ Não há mais nada para instalar nem para reiniciar. O plugin inicia o servidor 
 
 Na primeira vez, se você ainda não entrou ou a sua conta não tinha organização com o Standcast, a `/daily` mostra um link do GitHub e um código, e o navegador abre. Autorize o Standcast; a `/daily` espera você e segue. As credenciais ficam no mesmo lugar do `standcast login`.
 
-Depois a `/daily` lista os vínculos que faltam na sua conta (Slack, Google Chat, Linear), uma linha para cada, com o que fazer. Isso nunca trava a daily. Veja [Escreva sua primeira daily](/pt-BR/members/getting-started#_2-rode-daily).
+Depois a `/daily` lista os vínculos que faltam na sua conta (Slack, Google Chat, Linear, Jira), uma linha para cada, com o que fazer. Para o Jira, ela manda rodar `standcast link jira`, que abre o navegador para vincular a sua conta da Atlassian. Isso nunca trava a daily. Veja [Escreva sua primeira daily](/pt-BR/members/getting-started#_2-rode-daily).
 
 ## Usar
 
 Digite `/daily`, ou peça do seu jeito: "minha daily", "standup", "o que eu fiz ontem". A skill:
 
-1. Busca o rascunho do ontem a partir da sua atividade no GitHub, dos seus cards se o Linear está conectado e das suas sessões locais do Claude Code. Se você está em mais de uma organização, pergunta qual.
+1. Busca o rascunho do ontem a partir da sua atividade no GitHub, dos seus cards ou issues se o Linear ou o Jira está conectado e das suas sessões locais do Claude Code. Se você está em mais de uma organização, pergunta qual.
 2. Abre com o que você planejou na sua daily anterior, se ela tem no máximo 7 dias, e se cada item andou. Diz "andou" e o que aconteceu, "sem atividade encontrada", ou "não sei" e pergunta para você. Conta como andou: seus próprios commits e reviews no pull request, o pull request mergeado ou fechado, uma mudança de estado do card ou um comentário seu no card, desde o início do dia da sua daily anterior. Essa lista aparece só para você e nunca é copiada para a sua daily. Um item planejado que não andou ainda pode virar foco de hoje quando você o escolhe de novo.
 3. Mostra o ontem resumido, em até 5 linhas agrupadas por projeto ou tema, e deixa você corrigir, remover ou adicionar itens. Ela pode adicionar coisas que de fato aconteceram nesta sessão do Claude Code.
 4. Se o rascunho tem impedimentos sugeridos, como um pull request seu esperando revisão, com checks falhando ou um card em andamento há dias, pergunta sobre cada um. Se for um impedimento de verdade, ele entra nos seus impedimentos com o link; se não, a skill o ignora e ele só volta se o sinal mudar. Ela nunca adiciona uma sugestão sem a sua resposta, e as sugestões só são visíveis para você.
@@ -37,7 +37,7 @@ Digite `/daily`, ou peça do seu jeito: "minha daily", "standup", "o que eu fiz 
 10. Mostra a daily final, com as pessoas escolhidas ao lado de cada item, e pede a sua confirmação explícita.
 11. Envia e avisa se ela foi enviada depois do consolidado.
 
-Se o GitHub ou o Linear não responder, você ainda recebe o rascunho. A skill diz em uma linha qual fonte ficou indisponível e segue com o resto. Só contam os cards atribuídos a você.
+Se o GitHub, o Linear ou o Jira não responder, você ainda recebe o rascunho. A skill diz em uma linha qual fonte ficou indisponível e segue com o resto. Só contam os cards e as issues atribuídos a você.
 
 Ela usa as tools do MCP quando estão disponíveis e, senão, a CLI `standcast`.
 

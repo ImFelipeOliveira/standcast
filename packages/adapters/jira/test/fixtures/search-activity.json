@@ -1,0 +1,31 @@
+{
+  "issues": [
+    {
+      "id": "10001",
+      "key": "ENG-42",
+      "fields": {
+        "summary": "Ship the export button",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "statuscategorychangedate": "2026-12-09T15:30:00.000+0000"
+      }
+    },
+    {
+      "id": "10002",
+      "key": "ENG-43",
+      "fields": {
+        "summary": "Fix the login redirect",
+        "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+        "statuscategorychangedate": "2026-12-09T09:00:00.000+0000"
+      }
+    },
+    {
+      "id": "10003",
+      "key": "ENG-44",
+      "fields": {
+        "summary": "Plan the next sprint",
+        "status": { "name": "To Do", "statusCategory": { "key": "new" } },
+        "statuscategorychangedate": "2026-12-09T08:00:00.000+0000"
+      }
+    }
+  ]
+}

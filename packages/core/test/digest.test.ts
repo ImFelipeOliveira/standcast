@@ -334,6 +334,23 @@ describe('buildDigest', () => {
     expect(json).not.toContain('refactor: rename');
   });
 
+  test('a Jira card is labeled with its key', () => {
+    const e = entry('bob', 'U2', {
+      yesterday: [
+        {
+          text: 'finished the card',
+          ref: {
+            kind: 'card',
+            url: 'https://acme.atlassian.net/jira/software/projects/ENG/boards/3?selectedIssue=ENG-42',
+            title: 'Do it',
+          },
+        },
+      ],
+    });
+    const json = JSON.stringify(buildDigest({ ...base, entries: [e] }).blocks);
+    expect(json).toContain('"text":"ENG-42"');
+  });
+
   test('fallbackText is non-empty and clean', () => {
     const msg = buildDigest({
       ...base,

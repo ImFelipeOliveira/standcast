@@ -58,7 +58,25 @@ If an admin connects Linear, Standcast uses an OAuth app that acts as itself (`a
 - for the person asking for the draft, their assigned cards that are in progress, or not started with urgent or high priority, with the state name and priority; and, for the cards in the "today" items of their previous daily, the dates of the card's state changes and of the person's own comments on it, never the comment text;
 - the email of Linear users, only to link people to their Linear user.
 
-It never reads descriptions or comment text, and it never writes to Linear. Cards from another workspace are never read. A person's own cards show only in their own draft and are never used to measure people.
+It reads the title and description of a linked card only to write the [production report](/admin/production-report), and never the text of comments. It never writes to Linear. Cards from another workspace are never read. A person's own cards show only in their own draft and are never used to measure people.
+
+### Jira
+
+If an admin connects Jira, Standcast uses an Atlassian OAuth app (3LO) with the read-only scopes `read:jira-work` and `read:jira-user`, for one Jira Cloud site per installation. It also asks for `read:me` and `offline_access`, to read the account id of the person who signs in and to keep the connection working. It reads:
+
+- for the person asking for the draft and for the issue signals: the issue key, summary, status name and status category, the time the status category changed, and priority;
+- the account ids of the assignee and the reporter, only to find who an issue belongs to and who to notify;
+- the blocking links of an issue, to route a blocker;
+- the author and date of the person's own comments on the issues in the "today" items of their previous daily, never the text;
+- the description and labels of an issue, only to write the [production report](/admin/production-report).
+
+Atlassian usually hides emails, which is why some people link their own account (`standcast link jira` or **Link my Jira account**). The Atlassian consent screen for that link lists the same Jira permissions as the admin connection, because Atlassian keeps one grant per app per account. Standcast reads only the account id and discards the tokens at once.
+
+- The account that connects Jira needs the **Browse users and groups** permission, so that Standcast can match people to their Atlassian account by email.
+- Use a different Atlassian account for each Standcast organization. Connecting one account to two organizations may make each disconnect the other.
+- Standcast reports the Atlassian account ids it stores to Atlassian every cycle (7 days by default), as Atlassian requires.
+- When a connection breaks and is not reconnected, Standcast deletes the installation's Jira links 14 days later.
+- It never writes to Jira. A person's issues show only in their own draft and are never used to measure people.
 
 ### Your AI sessions, on your machine
 
@@ -81,7 +99,7 @@ Before sending a daily, the CLI and the MCP server refuse one whose text or link
 
 ### Not connected yet <Badge type="info" text="coming" />
 
-Standcast does not connect to Jira, ClickUp, Asana, GitHub Projects, Microsoft Teams or Discord yet, so it reads nothing from them. `tracker.provider: jira` is accepted in `standcast.yml` and the setup page says the integration is not available. See [Integrations](/integrations).
+Standcast does not connect to ClickUp, Asana, GitHub Projects, Microsoft Teams or Discord yet, so it reads nothing from them. See [Integrations](/integrations).
 
 ## What Standcast stores
 
@@ -98,6 +116,9 @@ Standcast does not connect to Jira, ClickUp, Asana, GitHub Projects, Microsoft T
 | Google Chat connection | Marks Google Chat as connected for the installation, with the name of the first linked space | |
 | Linear connection | Workspace id, name and URL key, and the access and refresh tokens | Tokens encrypted with AES-256-GCM |
 | Linear identity | The Linear user id of each person, per installation. The email is never stored | |
+| Jira connection | Site id, name and host, and the access and refresh tokens | Tokens encrypted with AES-256-GCM |
+| Jira site choice | Kept while an admin picks the site after a consent that covers several sites: the access and refresh tokens and the id, name and host of each site. It expires after 10 minutes and is deleted when a site is picked or Jira is disconnected, or by the cleanup that runs once a day after it expires | Tokens encrypted with AES-256-GCM |
+| Jira identity | The Atlassian account id of each person, per installation, and whether it came from email matching or the person linking their own account. The email is never stored | |
 | Sessions | A SHA-256 hash of each CLI and web session token, its kind and when it was created and last used | Only the hash; the token itself is never stored |
 | Dailies | Date, first and latest submission time, the yesterday, today, blocker and support request items with their links, and the GitHub logins picked to resolve each blocker or support request (mentions), and whether the person (`human`) or the agent (`agent`) confirmed it | |
 | Blocker states | For each blocker someone listed: its text and link, the first and last day it was seen, and when it was resolved and who resolved it. Kept until the app is uninstalled | |
@@ -157,6 +178,7 @@ Standcast does not delete dailies on a schedule today. Dailies and digest delive
 - delivery records about one person (reminders, routed blockers, suggestion DMs, scan markers and posted dailies): after 90 days;
 - Google Chat spaces that were never linked: the day after their link code expires;
 - Google Chat sign-in tokens: at the first daily cleanup at least 1 day after their 15-minute expiry, so up to about 2 days after it;
+- Jira links: 14 days after the Jira connection broke and was not restored;
 - ignored and confirmed suggestions are kept, so they do not come back;
 - rate limit counters: after about 10 minutes.
 
@@ -164,8 +186,9 @@ CLI sessions stop working after 90 days without use, and web sessions after 7 da
 
 ## Removing your data
 
-- **Uninstall the GitHub App.** Standcast deletes the installation and everything that belongs to it: configuration, dailies, blocker states, deliveries, Slack connection and identities, linked Google Chat spaces, the Google Chat connection and identities, API keys, webhook endpoints and their deliveries, and away periods.
+- **Uninstall the GitHub App.** Standcast deletes the installation and everything that belongs to it: configuration, dailies, blocker states, deliveries, Slack connection and identities, linked Google Chat spaces, the Google Chat connection and identities, the Linear connection and identities, the Jira connection, its pending site choice and the Jira identities, API keys, webhook endpoints and their deliveries, and away periods.
 - **Remove the app from a Google Chat space, or unlink it.** Standcast deletes that space. When the organization has no linked space left, it also deletes the Google Chat connection; the Google Chat identities are kept until you uninstall the GitHub App. A space that has the app but was never linked is deleted after its link code expires, or when the app is removed from it.
+- **Disconnect Jira.** When an admin disconnects Jira in Settings, Standcast deletes the Jira connection and its tokens, a site choice still pending and the Jira links of every person in the installation. Account ids set in `members.<login>.jira` stay in `standcast.yml`, and in the copy Standcast keeps of it, until you remove them.
 - **Sign out.** `standcast logout` revokes your CLI session on the server and deletes the local credentials file.
 - **Your person record.** Your GitHub user id, login and verified emails are not tied to one installation, so uninstalling does not remove them. To delete them, email support.
 

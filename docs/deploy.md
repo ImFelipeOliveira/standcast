@@ -27,11 +27,13 @@ The image no longer builds the documentation site. If the api and worker service
 
 ## Runtime variables
 
-Set these on the api service. The worker needs `DATABASE_URL`, `STANDCAST_ENCRYPTION_KEY`, the five `GITHUB_*` variables, the two `LINEAR_*` variables and `GOOGLE_CHAT_SERVICE_ACCOUNT` and `PUBLIC_URL` when Google Chat is on, plus `SUPPORT_EMAIL` and `BETA_EMAIL_FROM` when `RESEND_API_KEY` is set; setting all of them on both is harmless.
+Set these on the api service. The worker needs `DATABASE_URL`, `STANDCAST_ENCRYPTION_KEY`, the five `GITHUB_*` variables, the two `LINEAR_*` variables, the two optional `JIRA_*` variables and `GOOGLE_CHAT_SERVICE_ACCOUNT` and `PUBLIC_URL` when Google Chat is on, plus `SUPPORT_EMAIL` and `BETA_EMAIL_FROM` when `RESEND_API_KEY` is set; setting all of them on both is harmless.
 
 **Required since the web app:** `APP_URL` must be set on the api. The api fails to start without it, so set it before you deploy this version.
 
 **Required since the Linear integration:** `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` must be set on both the api and the worker. Both services fail to start without them, so set them before you deploy this version. See [linear-app.md](linear-app.md).
+
+**Optional, for Jira:** `JIRA_CLIENT_ID` and `JIRA_CLIENT_SECRET` on both the api and the worker. Set both or neither: with only one, the services fail to start. Without them, Jira is "not available on this server" on the setup page and nothing else changes. See [jira-app.md](jira-app.md).
 
 | Variable | Notes |
 | --- | --- |
@@ -55,6 +57,8 @@ Set these on the api service. The worker needs `DATABASE_URL`, `STANDCAST_ENCRYP
 | `SLACK_CLIENT_SECRET` | |
 | `LINEAR_CLIENT_ID` | Required on api and worker. See [linear-app.md](linear-app.md) |
 | `LINEAR_CLIENT_SECRET` | Required on api and worker |
+| `JIRA_CLIENT_ID` | Optional, on api and worker, together with `JIRA_CLIENT_SECRET`. See [jira-app.md](jira-app.md) |
+| `JIRA_CLIENT_SECRET` | Optional, on api and worker, together with `JIRA_CLIENT_ID` |
 | `GOOGLE_CHAT_SERVICE_ACCOUNT` | Optional, on api and worker. The base64 of the Google Chat service account JSON key. Empty or unset turns Google Chat off. See [google-chat-app.md](google-chat-app.md) |
 | `GOOGLE_CHAT_PROJECT_NUMBER` | Api only, required when `GOOGLE_CHAT_SERVICE_ACCOUNT` is set. Digits. The **Project number** of the Google Cloud project that owns the Chat app. It must match the add-on service account `service-<PROJECT_NUMBER>@gcp-sa-gsuiteaddons.iam.gserviceaccount.com`; for an app built without the add-on mode, the authentication audience must be **Project number** |
 
@@ -104,6 +108,7 @@ The hosted api is `https://api.standcast.app`. It serves OAuth, webhooks and the
 - **GitHub App setup URL:** `https://app.standcast.app/setup`. `https://api.standcast.app/setup` keeps redirecting there, so an install that still has the API address keeps working. Change the GitHub setting by hand after this deploy.
 - **Slack app:** the redirect URLs.
 - **Linear app:** the redirect URL. See [linear-app.md](linear-app.md).
+- **Jira app:** the callback URL, when you use Jira. See [jira-app.md](jira-app.md).
 - **Google Chat app:** the HTTP endpoint URL. See [google-chat-app.md](google-chat-app.md).
 - **`SUPPORT_EMAIL`:** set it to an address you read, on the api runtime variable and on the Cloudflare Pages project.
 - **`STANDCAST_PUBLIC_URL`:** set it on the Cloudflare Pages project to `https://api.standcast.app`, so the docs examples and the API reference link show it.
@@ -124,6 +129,7 @@ These settings live outside the repository, so a domain change does not update t
 | GitHub App | Enable Device Flow | on | `standcast login` fails with `device_flow_disabled` |
 | Slack app | Redirect URL | `<PUBLIC_URL>/oauth/slack/callback` | Connecting Slack fails with `redirect_uri did not match any configured URIs` |
 | Linear app | Callback URL | `<PUBLIC_URL>/oauth/linear/callback` | Connecting Linear fails with a redirect URI error on Linear |
+| Jira app | Callback URL | `<PUBLIC_URL>/oauth/jira/callback` | Connecting Jira or linking an Atlassian account fails with a redirect URI error on Atlassian |
 | Google Chat app | HTTP endpoint URL | `<PUBLIC_URL>/webhooks/google-chat` as the common HTTP endpoint URL for all triggers, with `GOOGLE_CHAT_PROJECT_NUMBER` set to the project number. For an app built without the add-on mode, the authentication audience is **Project number** | Adding the app to a space posts no link code, and Google Chat says the app is not responding |
 
 ### When the final domain arrives
@@ -135,7 +141,7 @@ Change every place that names the interim address:
 3. Set `STANDCAST_PUBLIC_URL` on the Cloudflare Pages project to the final api domain and redeploy the site, so the docs show it.
 4. Change `STANDCAST_DEFAULT_API_URL` in `.github/workflows/release-please.yml` and publish a new release, so new installs use the final domain.
 5. Update the GitHub App callback, webhook and setup URLs, and its homepage URL, to the final domain.
-6. Update the Slack and Linear redirect URLs and the Google Chat app HTTP endpoint URL to the final domain.
+6. Update the Slack, Linear and Jira redirect URLs and the Google Chat app HTTP endpoint URL to the final domain.
 7. Update API URLs in `README.md` and `packages/plugin/skills/daily/SKILL.md` when those files name the api. The install command in both files, and `PUBLISHED_INSTALL_URL` in `scripts/check-docs.ts`, is the landing URL (`https://standcast.app/install.sh`). Leave them alone when only the api domain changes. Change them when the landing domain changes. `check-docs` fails if `PUBLISHED_INSTALL_URL` and those install commands disagree.
 8. Add `docs.standcast.app` as a custom domain of the docs Worker, set `DOCS_URL` on the api to `https://docs.standcast.app` and update the docs links in `README.md`. Keep the old docs hostname only as a redirect.
 9. Move the web app in the same step: the app and the api must stay on the same site (the same registrable domain), because the session cookie is `SameSite=Lax` and browsers drop it on cross-site requests. Add `app.standcast.app` as the custom domain of the `standcast-web` Worker, set `APP_URL=https://app.standcast.app` on the api, and keep the old app hostname only as a redirect. Never run the app on a different registrable domain from the api.

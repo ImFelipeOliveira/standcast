@@ -118,6 +118,10 @@ export const GOOGLE_CHAT_USER_ID = /^users\/\d+$/;
 
 export const GOOGLE_CHAT_SPACE = /^spaces\/[A-Za-z0-9_-]+$/;
 
+const JIRA_PROJECT_KEY = /^[A-Z][A-Z0-9_]{1,9}$/;
+
+const ATLASSIAN_ACCOUNT_ID = /^[A-Za-z0-9:-]{10,128}$/;
+
 export function postsEachDaily(team: { chat: TeamConfig['chat'] }): boolean {
   return team.chat.postEachDaily !== false;
 }
@@ -138,7 +142,7 @@ const overridesSchema = z.strictObject({
     .regex(GOOGLE_CHAT_USER_ID, 'must be a Google Chat user like users/123456789')
     .optional(),
   linear: z.email('linear must be an email address').optional(),
-  jira: z.string().optional(),
+  jira: z.string().regex(ATLASSIAN_ACCOUNT_ID, 'jira must be an Atlassian account id').optional(),
 });
 
 const configSchema = z
@@ -162,6 +166,13 @@ const configSchema = z
           code: 'custom',
           path: ['teams', i, 'remind_at'],
           message: 'remind_at must be before digest_at',
+        });
+      }
+      if (t.tracker?.provider === 'jira' && !JIRA_PROJECT_KEY.test(t.tracker.team)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['teams', i, 'tracker', 'team'],
+          message: 'team must be a Jira project key such as ENG',
         });
       }
       if (t.chat.provider === 'google-chat' && !GOOGLE_CHAT_SPACE.test(t.chat.channel)) {

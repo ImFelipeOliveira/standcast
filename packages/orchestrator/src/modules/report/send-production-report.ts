@@ -43,7 +43,7 @@ import { logError } from '../../log-error';
 import { resolveTeamMembership } from '../../teams';
 import { isChannelLinked } from '../chat/chat';
 import { describeDeliveryError, spaceNotLinked } from '../delivery/delivery-error';
-import type { CardText } from '../linear/project-tracker';
+import type { CardText } from '../tracker/project-tracker';
 import { describeItem } from './describe-item';
 import {
   cardIdentifiers,

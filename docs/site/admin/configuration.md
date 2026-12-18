@@ -175,7 +175,7 @@ chat:
 
 ### `tracker`
 
-The project tracker of the team: `provider` (`linear` or `jira`) and `team` (the team key).
+The project tracker of the team: `provider` (`linear` or `jira`) and `team` (the team key, or the Jira project key).
 
 ```text
 tracker:
@@ -184,15 +184,16 @@ tracker:
 ```
 
 - `provider: linear`: Standcast reads the cards of the Linear workspace that an admin connected on the setup page. `team` is the Linear team key, such as `BE`, and limits the activity and the signals to that Linear team. See [Install](/admin/install#_4-connect-linear-optional).
-- `provider: jira` is accepted by the parser, but Jira is still coming soon. The setup page shows a notice and nothing else happens. ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord are not accepted yet. See [Integrations](/integrations).
-- If a team uses Linear and Linear is not connected, the setup page warns about it. Nothing breaks: the draft just has no cards.
+- `provider: jira`: Standcast reads the issues of the Jira site that an admin connected on the setup page. `team` is the Jira project key, such as `ENG`: two to ten characters, an uppercase letter first, then uppercase letters, digits or `_`. It limits the activity and the signals to that project. See [Install](/admin/install#connect-jira-optional).
+- ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord are not accepted yet. See [Integrations](/integrations).
+- If a team uses Linear or Jira and it is not connected, the setup page warns about it. Nothing breaks: the draft just has no cards or issues.
 
 ### `signals`
 
 Settings for suggested blockers, which show only to the person they are about:
 
 - `pr_review_hours`: your open pull request, not a draft, with no review for this many hours since it was ready for review. Default `48`.
-- `card_stale_days`: one of your Linear cards in progress for this many days or more, counting from when it was started. Default `5`. The suggestion is `card_stale`.
+- `card_stale_days`: one of your Linear cards or Jira issues in progress for this many days or more, counting from when it was started. Default `5`. The suggestion is `card_stale`.
 - `direct_message`: when `true`, a suggested blocker is also sent to the person by direct message, once per suggestion. Default `false`.
 
 CI failing on a pull request's head commit counts after 24 hours, and is not configurable.
@@ -273,13 +274,15 @@ members:
 | `slack` | yes | Slack member id, such as `U0456`. In Slack, open the person's profile, click the three dots and **Copy member ID**. |
 | `google_chat` | yes | Google Chat user, as `users/` followed by digits, such as `users/123456789`. The digits are the person's Google user id. See [Google Chat](/admin/google-chat#how-people-are-linked) |
 | `linear` | yes | Email of the person in Linear. Optional: without it, Standcast uses their primary verified GitHub email. It must be an email |
-| `jira` | coming soon | Jira account |
+| `jira` | yes | Atlassian account id of the person, only when they are not found by email or by linking their own account. See below |
 
 A `slack` mapping is used from the next digest on, even for people who have never signed in. People without a mapping are linked by email when they sign in (with `/daily` in Claude Code or `standcast login`) or on the setup page. If you connect a different Slack workspace, the email links are cleared and a background job tries to make them again from the GitHub emails Standcast has stored; anyone it cannot link signs in again.
 
 A `google_chat` mapping wins over the link made from the chat for digest mentions. When the mapping differs from that link, direct messages use it only if that user is a member of a Google Chat space linked to your organization; otherwise they fail with `no_chat_identity`. See [Google Chat](/admin/google-chat#how-people-are-linked).
 
 The `linear` email has priority over the GitHub email. Linear links are made when the person signs in, right after Linear is connected, and whenever `standcast.yml` changes, including people who are in a team through a GitHub team (`@org/team`). Standcast stores the Linear user id, never the email. If you connect a different Linear workspace, the Linear links are cleared.
+
+The `jira` value is an Atlassian account id. You only need it for a person Standcast cannot find by email (Atlassian usually hides emails) and who cannot link their own account. You find the id at the end of the person's Jira profile URL, for example `https://acme.atlassian.net/jira/people/712020:0a1b2c3d-example` gives `712020:0a1b2c3d-example`. When it is set, it takes precedence over email matching and over a link the person made themselves: if they later link their own account, the configured id still wins until you remove it from `standcast.yml`. Without it, Standcast matches the person to their Atlassian account by email, which needs the account that connected Jira to have the **Browse users and groups** permission, and otherwise the person links their own with `standcast link jira` or **Link my Jira account**. Standcast stores the account id, never the email. The **People and links** tab shows the source of each Jira link: "from sign-in" (matched by email), "from standcast.yml" or "linked by the person".
 
 ## Common validation errors
 

@@ -26,6 +26,11 @@ Every error response uses the same envelope:
 | `access_denied` | 403 | The person denied the authorization. Nothing was changed. |
 | `slack_oauth_failed` | 502 | Slack rejected the connection. Try connecting again. |
 | `linear_oauth_failed` | 502 | Linear rejected the connection. Try connecting again. |
+| `jira_oauth_failed` | 502 | Jira rejected the connection. Try connecting again. |
+| `jira_unavailable` | 404 | This server has no Jira credentials, so Jira cannot be connected. |
+| `jira_no_site` | 409 | The Atlassian account has no Jira Cloud site Standcast can read. |
+| `jira_account_taken` | 409 | The Jira account is already linked to another person in the organization. |
+| `jira_not_connected` | 409 | An admin has not connected Jira for the organization yet. |
 | `invalid_code` | 422 | The Google Chat link code is wrong, already used or older than 24 hours. Remove the Standcast app from the space and add it again to get a new code. |
 | `space_already_linked` | 409 | The Google Chat space is linked to another organization. An admin of that organization must unlink it first. |
 | `too_many_spaces` | 409 | The organization already has 20 linked Google Chat spaces, the maximum. Unlink one before linking another. |

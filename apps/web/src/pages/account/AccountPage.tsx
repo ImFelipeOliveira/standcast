@@ -22,6 +22,7 @@ import { roleLabel } from '../../shell/roles';
 import { signOut } from '../../shell/sign-out';
 import { chooseTheme, followSystemTheme, type ThemeChoice, useThemeChoice } from '../../theme';
 import { AwaySection } from './AwaySection';
+import { JiraSection } from './JiraSection';
 
 const GITHUB_PROFILE_URL = 'https://github.com/settings/profile';
 
@@ -257,6 +258,7 @@ export function AccountPage() {
         <Profile />
         <Preferences />
         <AwaySection />
+        <JiraSection />
         <Sessions />
       </div>
     </>

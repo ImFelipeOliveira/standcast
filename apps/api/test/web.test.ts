@@ -124,6 +124,7 @@ function harness(
         return { teamId: 'T123', teamName: 'Acme Workspace', botToken: 'xoxb-secret' };
       },
     },
+    jira: null,
     linear: linear.deps,
     chatFor: async () => null,
     trackerFor: async () => nullTracker,

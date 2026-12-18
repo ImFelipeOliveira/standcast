@@ -1,9 +1,9 @@
 import { addCalendarDays, previousWorkday } from './calendar';
+import { parseCardUrl } from './card-ref';
 import type { Language, TeamConfig } from './config';
 import type { DailyContent, Item } from './daily';
 import { githubRefLabel } from './github-ref';
 import { formatDate, formatShortDate, t } from './i18n';
-import { parseLinearIssueUrl } from './linear-ref';
 import {
   type Block,
   type Inline,
@@ -20,9 +20,7 @@ export type DigestEntry = Person & { daily: DailyContent };
 export type ChatIds = ReadonlyMap<string, string>;
 
 function refLabel(ref: NonNullable<Item['ref']>, fallback: string): string {
-  return (
-    githubRefLabel(ref.url) ?? parseLinearIssueUrl(ref.url)?.identifier ?? ref.title ?? fallback
-  );
+  return githubRefLabel(ref.url) ?? parseCardUrl(ref.url)?.identifier ?? ref.title ?? fallback;
 }
 
 function mentionInlines(mentions: string[], chatIds: ChatIds): Inline[] {

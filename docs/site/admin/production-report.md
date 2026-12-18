@@ -16,7 +16,7 @@ Each team has a production branch, `main` by default. When a push reaches that b
 - Only pull requests by members of the team are listed. GitHub teams count. When Standcast cannot read a GitHub team in full (it was not found or is too large), the report uses the members it could read, and Settings shows that team.
 - Reverts by people outside the team, such as whoever is on call, are also considered: the team item they revert drops out of the report, or goes under **Removed** when it was already reported. Their other pull requests are not listed.
 - When nothing new reached the environments the report covers, nothing is posted.
-- A report that fails loses no items: the next one picks them up. When GitHub or Linear is unavailable, the report fails and is retried.
+- A report that fails loses no items: the next one picks them up. When GitHub, Linear or Jira is unavailable, the report fails and is retried.
 
 ## 1. Set the DeepSeek key
 
@@ -28,7 +28,7 @@ An organization admin does this once for the organization. In the [web app](/adm
 
 The key is write only. The panel shows its last four characters. If DeepSeek rejects the key with a 401, the panel flags it and the report is not sent until you replace it. The window stays open, so nothing is lost.
 
-When a key is set, Standcast sends DeepSeek the title and description of each pull request, and the title and description of its linked Linear card. Raw pull request bodies and card descriptions are never stored. The rewritten items are stored for 90 days.
+When a key is set, Standcast sends DeepSeek the title and description of each pull request, and the title and description of its linked Linear card. For a Jira team, it sends the summary, description and labels of the linked Jira issue. Raw pull request bodies and card or issue descriptions are never stored. The rewritten items are stored for 90 days.
 
 ## 2. Set up a team's report
 
@@ -63,7 +63,7 @@ The main message is a list with one line per item: the title, an em dash and a s
 With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out.
 
 - Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same window and repository. Branch names do not matter, and a pull request from a fork is never treated as a promotion.
-- Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title. A year and month in a branch name, as in `deploy-2026-12` or `deploy-2026-12-10`, is not a ticket key.
+- Pull requests are grouped into one item by the Linear card or Jira issue first, then by the ticket key in the branch or title, then by the same title. A year and month in a branch name, as in `deploy-2026-12` or `deploy-2026-12-10`, is not a ticket key.
 - A revert of something already reported goes under **Removed**.
 - A feature and its revert in the same report both disappear.
 - A revert in staging drops the reverted item when both are in the same window. It is never listed under **Removed**.

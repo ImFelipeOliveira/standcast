@@ -24,7 +24,7 @@ Revoga a sessão no servidor e apaga o arquivo local de credenciais. Ele mostra 
 
 ### `standcast whoami`
 
-Mostra o seu login e as suas organizações a partir das credenciais guardadas, mais `links`: os seus vínculos (Slack, Google Chat, Linear) em cada organização. `links` fica de fora quando a API não responde.
+Mostra o seu login e as suas organizações a partir das credenciais guardadas, mais `links`: os seus vínculos (Slack, Google Chat, Linear, Jira) em cada organização. `links` fica de fora quando a API não responde.
 
 ```json
 {"login":"alice","orgs":[{"installationId":12345678,"login":"acme"}]}
@@ -71,8 +71,8 @@ Mostra o rascunho da sua daily na organização:
 - `date`: a data a que esta daily vai pertencer.
 - `since`: o início da janela de atividade.
 - `teams`: os seus times nesta organização.
-- `activity`: até 50 itens, do mais recente para o mais antigo. `kind` é `pr_opened`, `pr_merged`, `pr_deployed`, `review`, `commits`, `card_started`, `card_moved` ou `card_done`. Os commits vêm agrupados por repositório, com `count`. `pr_deployed` é um pull request seu chegando na branch de staging ou de produção do relatório de produção do seu time, com `branch` e `environment` (`staging` ou `production`). `card_moved` é um card seu mudando de status, com `state` e, quando o Linear informa, `previousState`. Nos cards, `repo` é a chave do time no Linear e `url` é o link do card, que você pode usar como link de um impedimento.
-- `suggestions`: possíveis impedimentos que o Standcast percebeu por você, cada um `{ id, kind, ref, since }`. `kind` é `pr_no_review` (pull request seu sem revisão), `ci_failing` (checks falhando nele há 24 horas) ou `card_stale` (um card seu no Linear em andamento há `card_stale_days`). Só você vê. Veja [`standcast suggestion`](#standcast-suggestion).
+- `activity`: até 50 itens, do mais recente para o mais antigo. `kind` é `pr_opened`, `pr_merged`, `pr_deployed`, `review`, `commits`, `card_started`, `card_moved` ou `card_done`. Os commits vêm agrupados por repositório, com `count`. `pr_deployed` é um pull request seu chegando na branch de staging ou de produção do relatório de produção do seu time, com `branch` e `environment` (`staging` ou `production`). `card_moved` é um card seu mudando de status, com `state` e, quando o Linear informa, `previousState`. Nas issues do Jira, só aparecem `card_started` e `card_done`, pela categoria do status e pelo horário em que ela mudou; não há `card_moved`. Nos cards, `repo` é a chave do time no Linear ou a chave do projeto no Jira e `url` é o link do card ou da issue, que você pode usar como link de um impedimento.
+- `suggestions`: possíveis impedimentos que o Standcast percebeu por você, cada um `{ id, kind, ref, since }`. `kind` é `pr_no_review` (pull request seu sem revisão), `ci_failing` (checks falhando nele há 24 horas) ou `card_stale` (um card seu no Linear ou uma issue sua no Jira em andamento há `card_stale_days`). Só você vê. Veja [`standcast suggestion`](#standcast-suggestion).
 
 #### Planejado contra feito e pendências
 
@@ -253,6 +253,14 @@ standcast away cancel <id>
 - Use `--org <login>` quando você está em mais de uma organização.
 - As datas são `YYYY-MM-DD`. A saída é JSON, na saída padrão.
 - Um período inválido dá `error invalid_away_period`, e uma sobreposição dá `error away_overlap`.
+
+### `standcast link jira`
+
+Vincula a sua conta da Atlassian ao seu time do Jira quando o Standcast não consegue achar você pelo e-mail. Ele mostra a URL `<api>/connect/jira/me?org=<login>` e abre o navegador, onde você entra no app web e na Atlassian. Passe `--org <login>` para a organização, ou deixe de fora quando você tem só uma. O Standcast lê só o id da sua conta e descarta os tokens da Atlassian na hora. A conta que conectou o Jira para a organização já está vinculada e não deve rodar este comando: se o Jira passar a aparecer como desconectado, um admin reconecta. Qualquer argumento diferente de `jira` mostra o modo de uso, `standcast link jira [--org <login>]`.
+
+```sh
+standcast link jira --org acme
+```
 
 ### `standcast mcp`
 

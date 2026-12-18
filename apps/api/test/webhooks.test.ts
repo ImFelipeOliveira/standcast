@@ -75,6 +75,7 @@ function harness(source: Source) {
         throw new Error('unused');
       },
     },
+    jira: null,
     linear: {
       exchangeCode: async () => {
         throw new Error('unused');

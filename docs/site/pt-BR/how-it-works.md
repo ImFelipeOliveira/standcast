@@ -17,8 +17,9 @@ Alice roda `/daily` no Claude Code. A skill pede um rascunho ao Standcast. O Sta
 - commits de autoria dela, agrupados por repositório;
 - pull requests dela que chegaram na branch de staging ou de produção do [relatório de produção](/pt-BR/admin/production-report) do time, quando o relatório está ligado: `pr_deployed`, com a `branch` e o `environment`;
 - os cards dela no Linear, quando a organização conectou o Linear: `card_started` quando um card foi para em andamento, `card_done` quando foi concluído e `card_moved` quando mudou de status de outro jeito, como de em andamento para em revisão, com o novo `state` e o `previousState`.
+- as suas issues do Jira, quando a organização conectou o Jira: `card_started` quando a categoria do status de uma issue mudou para em andamento e `card_done` quando mudou para concluído. O Standcast lê a categoria do status e o horário em que ela mudou, não o histórico, então uma mudança entre dois status da mesma categoria, como de Em andamento para Em revisão, não aparece.
 
-A janela começa no envio da última daily, se ela foi no dia útil anterior ou depois. Senão, começa à meia-noite do dia útil anterior. Na segunda, o dia útil anterior é sexta, então o fim de semana entra. Os cards usam a mesma janela. O rascunho tem até 50 itens no total, do mais recente para o mais antigo. Se o Linear falhar, o rascunho ainda vem com a atividade do GitHub.
+A janela começa no envio da última daily, se ela foi no dia útil anterior ou depois. Senão, começa à meia-noite do dia útil anterior. Na segunda, o dia útil anterior é sexta, então o fim de semana entra. Os cards usam a mesma janela. O rascunho tem até 50 itens no total, do mais recente para o mais antigo. Se o Linear ou o Jira falhar, o rascunho ainda vem com a atividade do GitHub.
 
 Alice ajusta o ontem, escreve o hoje e um impedimento, pede um review da migração dela como pedido de apoio e confirma. O Standcast guarda a daily na data de hoje e publica na hora no `#daily-backend`, como mensagem própria, nesta ordem: o que foi realizado ontem, com os dias que cobre (na segunda, de sexta a domingo), o foco para hoje com a data, impedimentos e solicitações de apoio. Uma seção vazia diz isso, como "Nenhum impedimento.", e cada link vai numa linha própria abaixo do item, depois de 🔗. No Google Chat, uma linha em branco separa as seções. Ela pode reenviar: a última versão fica guardada, vai para os webhooks e conta no consolidado, mas nada novo é publicado no canal naquele dia.
 
@@ -60,17 +61,17 @@ Cada impedimento novo de uma daily enviada vai uma vez, por mensagem direta, par
 
 1. As pessoas escolhidas em `mentions` no impedimento, quando há alguma. O resto desta lista é ignorado.
 2. Um link de pull request da sua própria organização vai para os revisores solicitados e os membros dos times solicitados. Sem nenhum deles, vai para os CODEOWNERS dos arquivos alterados no pull request, na branch base, com os times expandidos nos membros.
-3. Um link de card do workspace do Linear conectado vai para as pessoas de quem ele depende, nesta ordem:
-   1. os responsáveis pelos cards que o travam ("bloqueado por");
+3. Um link de card do workspace do Linear conectado, ou de issue do site do Jira conectado, vai para as pessoas de quem ele depende, nesta ordem:
+   1. os responsáveis pelos cards que o travam ("bloqueado por"; no Jira, as issues ligadas como bloqueio);
    2. senão, o responsável pelo próprio card;
-   3. senão, quem criou o card;
+   3. senão, quem criou o card (quem reportou, no Jira);
    4. senão, os gestores do primeiro time do autor.
 4. Qualquer outra coisa vai para os gestores do primeiro time do autor.
 
 Regras:
 
 - O autor nunca recebe o próprio impedimento, e no máximo 5 pessoas recebem.
-- Para cards, só entram pessoas ligadas ao Standcast, e cards de outro workspace do Linear nunca são lidos: vão para os gestores. Se o Linear não está conectado ou o acesso foi revogado, o impedimento de card vai para os gestores.
+- Para cards, só entram pessoas ligadas ao Standcast, e cards de outro workspace do Linear ou site do Jira nunca são lidos: vão para os gestores. Se o Linear ou o Jira não está conectado ou o acesso foi revogado, o impedimento de card vai para os gestores.
 - Se nenhuma das pessoas escolhidas ou encontradas tem identidade no chat, o impedimento vai para os gestores; se só algumas têm, só elas recebem, e os gestores não. Sem pessoas escolhidas, um pull request que o GitHub não conseguiu ler também manda o impedimento para os gestores.
 - Pull requests de outras organizações não são lidos e vão para os gestores.
 - Um impedimento com link é identificado pelo link, então reescrever o texto, trocar as pessoas escolhidas ou enviar a daily de novo não envia outra vez. Sem link, o texto o identifica. No máximo 10 impedimentos diferentes por daily são encaminhados.
@@ -117,9 +118,9 @@ O Standcast pode perceber impedimentos que você deixou passar. São três sinai
 
 - um pull request seu, aberto e que não é rascunho, sem revisão há `pr_review_hours` (padrão 48) desde que ficou pronto para revisão;
 - o CI falhando no commit head do seu pull request há 24 horas;
-- um card seu no Linear (`card_stale`) em andamento há `signals.card_stale_days` (padrão 5) dias ou mais, contando de quando foi iniciado.
+- um card seu no Linear ou uma issue sua no Jira (`card_stale`) em andamento há `signals.card_stale_days` (padrão 5) dias ou mais, contando de quando foi iniciado.
 
-Eles são verificados cerca de uma hora antes do `remind_at`, e, para sugestões de pull request, também em tempo real quando um pull request, uma revisão ou um check suite muda. Sugestões de card só são verificadas na varredura diária. Só quem já entrou pelo menos uma vez recebe sugestões. Se a sua ligação com o Linear some, as suas sugestões de card pendentes são resolvidas.
+Eles são verificados cerca de uma hora antes do `remind_at`, e, para sugestões de pull request, também em tempo real quando um pull request, uma revisão ou um check suite muda. Sugestões de card só são verificadas na varredura diária. Só quem já entrou pelo menos uma vez recebe sugestões. Se a sua ligação com o Linear ou com o Jira some, as suas sugestões de card pendentes são resolvidas.
 
 Uma sugestão aparece só para você, no seu rascunho. Ela nunca aparece no consolidado, nas tools de organização ou de gestor, nos webhooks nem na página de setup. O gestor só vê um impedimento depois que você o coloca na sua daily. Com `signals.direct_message: true` (padrão `false`) você também recebe uma mensagem direta, uma vez por sugestão.
 

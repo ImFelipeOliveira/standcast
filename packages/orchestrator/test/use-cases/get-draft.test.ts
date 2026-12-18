@@ -21,6 +21,7 @@ import {
   upsertTeamReport,
 } from '@standcast/db';
 import { GitHubRateLimitError } from '@standcast/github';
+import { JiraQueryError, JiraRateLimitError } from '@standcast/jira';
 import { LinearAuthError, LinearRateLimitError } from '@standcast/linear';
 import { db, useCleanDb } from '../../../db/test/setup';
 import {
@@ -57,6 +58,22 @@ teams:
     members: [alice, bob]
     chat: { provider: slack, channel: "#alpha" }
     tracker: { provider: linear, team: ENG }
+`);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  return parsed.config;
+}
+
+function jiraConfig() {
+  const parsed = parseConfig(`
+teams:
+  - name: Alpha
+    timezone: America/Sao_Paulo
+    remind_at: "09:00"
+    digest_at: "10:00"
+    managers: [alice]
+    members: [alice, bob]
+    chat: { provider: slack, channel: "#alpha" }
+    tracker: { provider: jira, team: ENG }
 `);
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
   return parsed.config;
@@ -827,6 +844,38 @@ describe('getDraft source warnings', () => {
     spy.mockRestore();
     expect(draft.warnings).toEqual([{ source: 'linear_activity', code: 'auth' }]);
     expect(draft.pending.items).toEqual([ownPr]);
+  });
+
+  test("a Jira team's draft names Jira in its warnings", async () => {
+    const { deps, isMember, member } = await setup(jiraConfig());
+    deps.trackerFor = async () =>
+      connectedTracker({
+        provider: 'jira',
+        listActivity: async () => {
+          throw new JiraRateLimitError(30, null);
+        },
+      });
+    const spy = quietErrors();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    spy.mockRestore();
+    expect(draft.warnings).toEqual([{ source: 'jira_activity', code: 'rate_limited' }]);
+  });
+
+  test('a Jira query error becomes a query_failed warning', async () => {
+    const { deps, isMember, member } = await setup(jiraConfig());
+    deps.github.listActivity = async () => [pr(1, '2026-10-27T15:00:00Z')];
+    deps.trackerFor = async () =>
+      connectedTracker({
+        provider: 'jira',
+        listActivity: async () => {
+          throw new JiraQueryError(['bad jql']);
+        },
+      });
+    const spy = quietErrors();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    spy.mockRestore();
+    expect(draft.warnings).toEqual([{ source: 'jira_activity', code: 'query_failed' }]);
+    expect(draft.activity.map((a) => a.title)).toEqual(['PR 1']);
   });
 
   test('a disconnected tracker adds no warning', async () => {

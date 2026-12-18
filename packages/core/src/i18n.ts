@@ -171,8 +171,24 @@ const ptBR = {
   'web.error.linear_oauth_failed.title': 'Falha ao conectar o Linear',
   'web.error.linear_oauth_failed.body':
     'Não foi possível concluir a conexão com o Linear. Tente conectar novamente.',
+  'web.error.jira_oauth_failed.title': 'Falha ao conectar o Jira',
+  'web.error.jira_oauth_failed.body':
+    'Não foi possível concluir a conexão com o Jira. Tente conectar novamente.',
+  'web.error.jira_unavailable.title': 'Jira indisponível',
+  'web.error.jira_unavailable.body': 'A integração com o Jira não está disponível neste servidor.',
+  'web.error.jira_no_site.title': 'Nenhum site do Jira encontrado',
+  'web.error.jira_no_site.body':
+    'Essa conta não tem acesso a nenhum site do Jira Cloud. Entre com uma conta que tenha acesso e tente novamente.',
+  'web.error.jira_account_taken.title': 'Conta do Jira já vinculada',
+  'web.error.jira_account_taken.body':
+    'Essa conta do Jira já está vinculada a outra pessoa nesta organização.',
+  'web.error.jira_not_connected.title': 'Jira não conectado',
+  'web.error.jira_not_connected.body':
+    'Um administrador precisa conectar o Jira antes de você vincular a sua conta.',
   'cli.usage':
-    'Uso: standcast <comando> [opções]\n\nComandos:\n  login     Entra com o GitHub\n  logout    Remove as credenciais locais\n  whoami    Mostra o usuário e as organizações\n  draft     Gera o rascunho da daily (JSON)\n  people    Lista as pessoas que uma daily pode mencionar (JSON)\n  submit    Envia a daily (JSON em --file ou stdin)\n  suggestion confirm|ignore <id>\n            Confirma ou ignora uma sugestão de impedimento do rascunho\n  away      Marca, lista ou cancela suas ausências (--until, list, cancel <id>)\n  mcp       Inicia o servidor MCP (stdio) para agentes de IA\n\nOpções:\n  --org <login>      Organização\n  --file <caminho>   Arquivo JSON da daily\n  --api-url <url>    URL da API (STANDCAST_API_URL)\n  --sessions         Inclui as sessões locais de IA no rascunho (draft)\n  --from <data>      Primeiro dia da ausência (away), padrão hoje\n  --until <data>     Último dia da ausência (away), AAAA-MM-DD\n  --help             Mostra esta ajuda\n  --version          Mostra a versão',
+    'Uso: standcast <comando> [opções]\n\nComandos:\n  login     Entra com o GitHub\n  logout    Remove as credenciais locais\n  whoami    Mostra o usuário e as organizações\n  draft     Gera o rascunho da daily (JSON)\n  people    Lista as pessoas que uma daily pode mencionar (JSON)\n  submit    Envia a daily (JSON em --file ou stdin)\n  suggestion confirm|ignore <id>\n            Confirma ou ignora uma sugestão de impedimento do rascunho\n  link jira Vincula a sua conta do Atlassian (abre o navegador)\n  away      Marca, lista ou cancela suas ausências (--until, list, cancel <id>)\n  mcp       Inicia o servidor MCP (stdio) para agentes de IA\n\nOpções:\n  --org <login>      Organização\n  --file <caminho>   Arquivo JSON da daily\n  --api-url <url>    URL da API (STANDCAST_API_URL)\n  --sessions         Inclui as sessões locais de IA no rascunho (draft)\n  --from <data>      Primeiro dia da ausência (away), padrão hoje\n  --until <data>     Último dia da ausência (away), AAAA-MM-DD\n  --help             Mostra esta ajuda\n  --version          Mostra a versão',
+  'cli.link.open': 'Abra {url} para vincular a sua conta do Atlassian.',
+  'cli.link.unknown': 'Uso: standcast link jira [--org <login>]',
   'cli.invalidArgs': 'Argumentos inválidos: {message}',
   'cli.suggestionUsage':
     'Uso: standcast suggestion confirm <id> [--org <login>]\n     standcast suggestion ignore <id> [--org <login>]',
@@ -277,7 +293,10 @@ const ptBR = {
     'Time {team}: o espaço {reference} do Google Chat não foi encontrado. Confira o nome do espaço e adicione o app do Standcast a ele.',
   'setup.teams.spaceNotMember':
     'Time {team}: o app do Standcast não está no espaço {reference} do Google Chat. Adicione o app do Standcast ao espaço.',
-  'setup.tracker.jiraComingSoon': 'A integração com o Jira ainda não está disponível.',
+  'setup.tracker.jiraNotConnected':
+    'Este time usa o Jira, mas o Jira ainda não está conectado a esta instalação.',
+  'setup.tracker.jiraUnavailable':
+    'Este time usa o Jira, mas o Jira não está disponível neste servidor.',
   'setup.tracker.notConnected':
     'Este time usa o Linear, mas o Linear ainda não está conectado a esta instalação.',
   'suggestion.dm.title': 'Sugestões só para você',
@@ -485,8 +504,23 @@ const en = {
     'We could not complete the Slack connection. Please try connecting again.',
   'web.error.linear_oauth_failed.title': 'Linear connection failed',
   'web.error.linear_oauth_failed.body': 'Could not finish connecting Linear. Try connecting again.',
+  'web.error.jira_oauth_failed.title': 'Jira connection failed',
+  'web.error.jira_oauth_failed.body': 'Could not finish connecting Jira. Try connecting again.',
+  'web.error.jira_unavailable.title': 'Jira unavailable',
+  'web.error.jira_unavailable.body': 'The Jira integration is not available on this server.',
+  'web.error.jira_no_site.title': 'No Jira site found',
+  'web.error.jira_no_site.body':
+    'This account has no access to a Jira Cloud site. Sign in with an account that does and try again.',
+  'web.error.jira_account_taken.title': 'Jira account already linked',
+  'web.error.jira_account_taken.body':
+    'This Jira account is already linked to another person in this organization.',
+  'web.error.jira_not_connected.title': 'Jira not connected',
+  'web.error.jira_not_connected.body':
+    'An admin needs to connect Jira before you can link your account.',
   'cli.usage':
-    'Usage: standcast <command> [options]\n\nCommands:\n  login     Sign in with GitHub\n  logout    Remove local credentials\n  whoami    Show the user and organizations\n  draft     Build the daily draft (JSON)\n  people    List the people a daily can mention (JSON)\n  submit    Submit the daily (JSON from --file or stdin)\n  suggestion confirm|ignore <id>\n            Confirm or ignore a suggested blocker from the draft\n  away      Mark, list or cancel your away periods (--until, list, cancel <id>)\n  mcp       Start the MCP server (stdio) for AI agents\n\nOptions:\n  --org <login>      Organization\n  --file <path>      Daily JSON file\n  --api-url <url>    API URL (STANDCAST_API_URL)\n  --sessions         Add local AI sessions to the draft (draft)\n  --from <date>      First away day (away), defaults to today\n  --until <date>     Last away day (away), YYYY-MM-DD\n  --help             Show this help\n  --version          Show the version',
+    'Usage: standcast <command> [options]\n\nCommands:\n  login     Sign in with GitHub\n  logout    Remove local credentials\n  whoami    Show the user and organizations\n  draft     Build the daily draft (JSON)\n  people    List the people a daily can mention (JSON)\n  submit    Submit the daily (JSON from --file or stdin)\n  suggestion confirm|ignore <id>\n            Confirm or ignore a suggested blocker from the draft\n  link jira Link your Atlassian account (opens your browser)\n  away      Mark, list or cancel your away periods (--until, list, cancel <id>)\n  mcp       Start the MCP server (stdio) for AI agents\n\nOptions:\n  --org <login>      Organization\n  --file <path>      Daily JSON file\n  --api-url <url>    API URL (STANDCAST_API_URL)\n  --sessions         Add local AI sessions to the draft (draft)\n  --from <date>      First away day (away), defaults to today\n  --until <date>     Last away day (away), YYYY-MM-DD\n  --help             Show this help\n  --version          Show the version',
+  'cli.link.open': 'Open {url} to link your Atlassian account.',
+  'cli.link.unknown': 'Usage: standcast link jira [--org <login>]',
   'cli.invalidArgs': 'Invalid arguments: {message}',
   'cli.suggestionUsage':
     'Usage: standcast suggestion confirm <id> [--org <login>]\n       standcast suggestion ignore <id> [--org <login>]',
@@ -591,7 +625,9 @@ const en = {
     'Team {team}: the Google Chat space {reference} was not found. Check the space name, and add the Standcast app to the space.',
   'setup.teams.spaceNotMember':
     'Team {team}: the Standcast app is not in the Google Chat space {reference}. Add the Standcast app to the space.',
-  'setup.tracker.jiraComingSoon': 'The Jira integration is not available yet.',
+  'setup.tracker.jiraNotConnected':
+    'This team uses Jira, but Jira is not connected to this installation yet.',
+  'setup.tracker.jiraUnavailable': 'This team uses Jira, but Jira is not available on this server.',
   'setup.tracker.notConnected':
     'This team uses Linear, but Linear is not connected to this installation yet.',
   'suggestion.dm.title': 'Suggestions just for you',

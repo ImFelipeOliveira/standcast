@@ -1,8 +1,8 @@
 # Standcast: your daily standup, written in your AI agent
 
-> Open source (MIT), free during the public beta. GitHub, Linear, Slack and Google Chat today. Jira, ClickUp and others are coming.
+> Open source (MIT), free during the public beta. GitHub, Linear, Jira, Slack and Google Chat today. ClickUp and others are coming.
 
-Standcast is an open source daily standup tool for software teams. Run `/daily` in Claude Code, Cursor or the terminal. Standcast drafts yesterday from your GitHub and Linear activity, you confirm, and your team gets one digest in Slack or Google Chat.
+Standcast is an open source daily standup tool for software teams. Run `/daily` in Claude Code, Cursor or the terminal. Standcast drafts yesterday from your GitHub and Linear or Jira activity, you confirm, and your team gets one digest in Slack or Google Chat.
 
 ```sh
 curl -fsSL https://standcast.app/install.sh | sh
@@ -33,8 +33,8 @@ Set two times in standcast.yml. Standcast runs the rest. This team has `remind_a
 
 Collects, consolidates and delivers. You only write.
 
-- **A draft from real work.** Pull requests opened, merged and reviewed, commits by repository, and Linear cards that started or finished. Monday covers the weekend.
-- **Blockers reach who can help.** A blocker that links a pull request goes to its reviewers, then CODEOWNERS, then the team managers. A Linear card goes to the owner of the blocking card.
+- **A draft from real work.** Pull requests opened, merged and reviewed, commits by repository, and Linear cards and Jira issues that started or finished. Monday covers the weekend.
+- **Blockers reach who can help.** A blocker that links a pull request goes to its reviewers, then CODEOWNERS, then the team managers. A Linear card or Jira issue goes to the owner of the blocking card.
 - **Nothing sent without you.** The MCP submit tool needs `confirmed: true`, which the agent passes only after you approve the text.
 - **Several teams, one daily.** Write once and appear in every team digest you belong to, each in its own time zone and workdays.
 - **Managers read from their agent.** Team digests, dailies and blockers for the last 90 days, through MCP read tools. Confirmed content only.
@@ -50,14 +50,15 @@ Pick the one that fits how you work: the Claude Code plugin, any MCP client or t
 
 ## Integrations
 
-GitHub builds the draft. Your chat gets the digest. A tracker adds your cards. Each team picks its own chat, and Linear is optional.
+GitHub builds the draft. Your chat gets the digest. A tracker adds your cards. Each team picks its own chat, and the tracker, Linear or Jira, is optional.
 
 - **GitHub** (draft). Pull requests, reviews and commits in the draft. An organization installs Standcast as a GitHub App.
 - **Linear** (optional tracker). Your cards show in the draft, and a card blocker goes to the people who own the blocking card.
+- **Jira** (optional tracker). Your Jira Cloud issues show in the draft, and an issue blocker goes to the people who own the blocking issue. Read-only.
 - **Slack** (chat). One digest per team, late dailies in the thread, one reminder and direct messages.
 - **Google Chat** (chat). The same digest in a space, through the Standcast app.
 
-Coming: Jira, ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord. Not connected yet, so Standcast reads nothing from them.
+Coming: ClickUp, Asana, GitHub Projects, Microsoft Teams and Discord. Not connected yet, so Standcast reads nothing from them.
 
 ## Privacy
 

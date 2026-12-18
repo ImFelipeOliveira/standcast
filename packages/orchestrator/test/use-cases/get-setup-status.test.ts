@@ -6,12 +6,13 @@ import {
   markConnectionInvalid,
   revokeApiKey,
   saveConnection,
+  savePendingConnection,
   setInstallationConfig,
   setMemberInstallations,
 } from '@standcast/db';
 import { db, useCleanDb } from '../../../db/test/setup';
 import { createMembershipCheck, getSetupStatus } from '../../src';
-import { config, fakeDeps, found, INST, seedMember, seedOrg } from './fakes';
+import { config, fakeDeps, fakeJira, found, INST, seedMember, seedOrg } from './fakes';
 
 useCleanDb();
 
@@ -190,9 +191,132 @@ describe('getSetupStatus linear', () => {
     expect(result.linear).toMatchObject({ connected: true, invalid: true });
     expect(result.trackerNotices).toEqual([]);
   });
+});
 
-  test('says jira is coming soon when a team uses jira', async () => {
-    expect((await status(tracker('jira'))).trackerNotices).toEqual(['jira_coming_soon']);
+describe('getSetupStatus jira', () => {
+  const KEY = new Uint8Array(32).fill(7);
+  const team = '    tracker: { provider: jira, team: ENG }';
+  const SECRET = JSON.stringify({ accessToken: 'at', refreshToken: 'rt', expiresAt: null });
+  const choices = [
+    { cloudId: 'c1', name: 'Acme', host: 'acme.atlassian.net' },
+    { cloudId: 'c2', name: 'Acme Labs', host: 'acme-labs.atlassian.net' },
+  ];
+
+  async function status(options: {
+    available: boolean;
+    admin?: boolean;
+    before?: () => Promise<void>;
+  }) {
+    await seedOrg(config('[alice, bob]', team));
+    await options.before?.();
+    const member = await seedMember();
+    await setMemberInstallations(db, member.id, [INST]);
+    const fake = fakeDeps();
+    if (options.admin ?? true) fake.roles.set('alice', { role: 'admin', state: 'active' });
+    if (options.available) fake.deps.jira = fakeJira().deps;
+    return getSetupStatus(fake.deps, createMembershipCheck(fake.deps), member, INST);
+  }
+
+  const connect = () =>
+    saveConnection(db, INST, 'jira', 'c1', SECRET, KEY, 'Acme', 'acme.atlassian.net');
+
+  test('Jira notices say unavailable without server credentials and not connected before an admin connects', async () => {
+    const off = await status({ available: false });
+    expect(off.jira).toEqual({ available: false });
+    expect(off.trackerNotices).toEqual(['jira_unavailable']);
+    const on = await status({ available: true });
+    expect(on.jira).toEqual({ available: true, connected: false, choices: [] });
+    expect(on.trackerNotices).toEqual(['jira_not_connected']);
+    const connected = await status({ available: true, before: connect });
+    expect(connected.trackerNotices).toEqual([]);
+  });
+
+  test('the Jira block shows the site, the broken state and since when', async () => {
+    const healthy = await status({ available: true, before: connect });
+    expect(healthy.jira).toEqual({
+      available: true,
+      connected: true,
+      site: 'Acme',
+      host: 'acme.atlassian.net',
+      invalid: false,
+      invalidSince: null,
+      choices: [],
+    });
+    const broken = await status({
+      available: true,
+      before: async () => {
+        await connect();
+        await markConnectionInvalid(db, INST, 'jira');
+      },
+    });
+    expect(broken.jira).toMatchObject({ connected: true, invalid: true });
+    const since = broken.jira.available && broken.jira.connected ? broken.jira.invalidSince : null;
+    expect(Date.now() - Date.parse(since ?? '')).toBeLessThan(60_000);
+    expect(broken.trackerNotices).toEqual([]);
+  });
+
+  test('site choices show while a consent waits for one', async () => {
+    const pending = () =>
+      savePendingConnection(
+        db,
+        {
+          installationId: INST,
+          provider: 'jira',
+          secret: SECRET,
+          choices,
+          expiresAt: new Date(Date.now() + 600_000),
+        },
+        KEY,
+      );
+    const waiting = await status({ available: true, before: pending });
+    expect(waiting.jira).toEqual({ available: true, connected: false, choices });
+    const reconnecting = await status({
+      available: true,
+      before: async () => {
+        await connect();
+        await pending();
+      },
+    });
+    expect(reconnecting.jira).toMatchObject({ connected: true, choices });
+  });
+
+  test('a non-admin member gets no site choices while a consent waits for one', async () => {
+    const pending = () =>
+      savePendingConnection(
+        db,
+        {
+          installationId: INST,
+          provider: 'jira',
+          secret: SECRET,
+          choices,
+          expiresAt: new Date(Date.now() + 600_000),
+        },
+        KEY,
+      );
+    const plain = await status({ available: true, admin: false, before: pending });
+    expect(plain.jira).toEqual({ available: true, connected: false, choices: [] });
+  });
+
+  test('a non-admin member gets no site choices on a connected installation either', async () => {
+    const plain = await status({
+      available: true,
+      admin: false,
+      before: async () => {
+        await connect();
+        await savePendingConnection(
+          db,
+          {
+            installationId: INST,
+            provider: 'jira',
+            secret: SECRET,
+            choices,
+            expiresAt: new Date(Date.now() + 600_000),
+          },
+          KEY,
+        );
+      },
+    });
+    expect(plain.jira).toMatchObject({ connected: true, choices: [] });
   });
 });
 

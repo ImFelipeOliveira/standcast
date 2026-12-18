@@ -43,7 +43,7 @@ A data a que uma daily pertence. É o dia de hoje no fuso do primeiro time da pe
 
 ## Rascunho
 
-O ponto de partida do "ontem", montado pelo Standcast a partir da atividade da pessoa no GitHub da organização desde a última daily: pull requests abertos, pull requests mergeados, revisões que a pessoa enviou nesse período e commits, os seus pull requests que chegaram na branch de staging ou de produção do relatório de produção, mais os seus cards do Linear que começaram, mudaram de status ou terminaram, quando o Linear está conectado. O agente mostra o rascunho, e a pessoa mantém, edita ou remove cada item.
+O ponto de partida do "ontem", montado pelo Standcast a partir da atividade da pessoa no GitHub da organização desde a última daily: pull requests abertos, pull requests mergeados, revisões que a pessoa enviou nesse período e commits, os seus pull requests que chegaram na branch de staging ou de produção do relatório de produção, mais os seus cards do Linear que começaram, mudaram de status ou terminaram, quando o Linear está conectado, e as suas issues do Jira que começaram ou terminaram, quando o Jira está conectado. O agente mostra o rascunho, e a pessoa mantém, edita ou remove cada item.
 
 ## Consolidado
 
@@ -63,15 +63,19 @@ Uma mensagem direta no `remind_at` do time para quem ainda não enviou a daily. 
 
 ## Impedimento sugerido
 
-Um impedimento que o Standcast percebe por você: um pull request seu sem revisão há `pr_review_hours`, o CI falhando nele há 24 horas, ou um card seu no Linear em andamento há `card_stale_days`. Ele vai só para você, no seu rascunho. O gestor só vê se você confirmar na sua daily.
+Um impedimento que o Standcast percebe por você: um pull request seu sem revisão há `pr_review_hours`, o CI falhando nele há 24 horas, ou um card seu no Linear ou uma issue sua no Jira em andamento há `card_stale_days`. Ele vai só para você, no seu rascunho. O gestor só vê se você confirmar na sua daily.
 
 ## Encaminhamento de impedimentos
 
-Enviar cada impedimento novo uma vez para as pessoas escolhidas para ele ou, sem escolha, para quem pode ajudar: os revisores do pull request ligado, depois os CODEOWNERS dele, depois os gestores do time. Para um card do Linear: os responsáveis pelos cards que o travam, depois o responsável por ele, depois quem o criou, depois os gestores.
+Enviar cada impedimento novo uma vez para as pessoas escolhidas para ele ou, sem escolha, para quem pode ajudar: os revisores do pull request ligado, depois os CODEOWNERS dele, depois os gestores do time. Para um card do Linear ou uma issue do Jira: os responsáveis pelos cards que o travam, depois o responsável por ele, depois quem o criou (quem reportou, no Jira), depois os gestores.
 
 ## Conexão com o Linear
 
 Uma conexão por instalação, feita por um admin na página de setup. Ela deixa o Standcast ler os cards de um workspace do Linear, só leitura. Veja [Instalar](/pt-BR/admin/install#_4-conecte-o-linear-opcional).
+
+## Conexão com o Jira
+
+Uma conexão por instalação, feita por um admin na página de setup, para um site do Jira Cloud. Ela deixa o Standcast ler as issues, só leitura. As pessoas são ligadas à conta da Atlassian pelo e-mail, por `members.<login>.jira` ou vinculando a própria conta. Veja [Instalar](/pt-BR/admin/install#conecte-o-jira-opcional).
 
 ## Entrega
 

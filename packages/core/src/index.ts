@@ -3,6 +3,7 @@ export * from './away';
 export * from './blocker-alert';
 export * from './blocker-routed';
 export * from './calendar';
+export * from './card-ref';
 export * from './card-signals';
 export * from './chat-error';
 export * from './codeowners';
