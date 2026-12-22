@@ -1,0 +1,92 @@
+# Short daily production report — design
+
+## Why
+
+Support reads this report between tickets. The first one written by DeepSeek covered six days and came out as more than a hundred items over almost twenty messages. Nobody on a support team reads that.
+
+Two causes:
+
+1. A report covers the time since the last one that was sent. Two days failed for lack of a DeepSeek key, so the next report carried every day since.
+2. Each change takes a title, one or two sentences and its links, and several changes about the same subject are listed apart.
+
+Decided on 2026-12-22: the report covers only the previous day, includes every change of that day, and says it in a simplified way, with production and staging apart.
+
+## Goals
+
+- A report covers the day before it, and never more because an earlier report failed.
+- Every change of that day appears.
+- The text is short lines a support person reads at a glance. Changes about the same subject share a line.
+- Production and staging are separate blocks.
+
+## Non-goals
+
+- A cap on the number of lines, or a count such as "+ 10 other changes". The first proposal had both, and it was turned down: the report must include everything.
+- Catching up a day whose report failed.
+- Resending reports, a page with the details, or another model provider.
+
+## Approaches
+
+- **One line per change, with only its title.** No extra model call, but a busy day is still 30 to 40 lines, several about the same subject. Kept as the fallback.
+- **Merge related changes into short lines with one more DeepSeek call per environment, and check in code that no change was lost.** Chosen: it is the shortest text that still includes everything.
+- **The six most important lines per environment and a count of the rest.** Rejected, see Non-goals.
+
+## Design
+
+### Window
+
+A report for day D covers whole days in the team's time zone, up to the end of the day before D:
+
+- **Daily:** from the start of the previous workday. On a Monday, with the default workdays, that is Friday to Sunday, so weekend changes are not lost.
+- **Weekly:** the seven days before D.
+
+`cutoffAt` stays as a lower bound, so turning the report on never reports what came before, and switching from daily to weekly repeats nothing. It never moves backwards: a report turned on today has an empty window today. A failed day is not carried over.
+
+The window still needs its settle time, since a push recorded just before midnight may commit after it. A report is not enqueued in the first `WINDOW_SETTLE_MS` of the day, which only matters for a report set to 00:00.
+
+The title names the days covered: one date, or the first and the last.
+
+### Merging
+
+After the items of one environment are written, and when there are at least two, one more call sends DeepSeek the numbered titles and summaries. It answers `{"lines":[{"items":[1,4],"text":"Printing: warning on screen when it fails, reprint of a single item"}]}`, with the changes customers notice most first.
+
+The code does not trust the answer to be complete:
+
+- A line is used only when its text has 1 to 200 characters after links and contacts are removed, and it covers at most 4 changes. The limit of 4 stops one vague line from standing in for the whole day.
+- A change that no usable line covers appears at the end with its own title.
+- If the call still fails after 3 attempts, for any model error, every change appears with its own title. The report is sent, because a lost day does not come back.
+
+Each covered `ReportItem` stores its text in a new optional `line`. Items keep their own title and links, because a later revert is matched by link and named by title. The items are already a JSON column, so there is no migration.
+
+### Message
+
+```
+Production and staging · Payments · 2026-12-21
+
+Live in production
+• Printing: warning on screen when it fails, reprint of a single item
+• Receipts: each store can print its own tax ID
+• Checkout: no longer freezes on a slow connection
+
+Removed
+• Export to CSV
+
+In staging
+• Stock: see and move products between stores
+```
+
+Production comes first. Within an environment there is one list, without the New and Fixed sections, because a line can hold both. Lines have no summary and no links. **Removed** stays, in production only. With one environment there is no block heading, as today. A report over the message budget still continues in another message, so nothing is cut.
+
+### Failures
+
+Every failed report is logged with the team and the reason. Until now only the missing key was, so a report that failed for another reason left no trace in the logs.
+
+### Docs
+
+The English and pt-BR production report pages and both changelogs.
+
+## Risks
+
+- **A failed day is not reported anywhere.** Accepted with the previous-day rule. The delivery and the log show the reason.
+- **Switching from weekly to daily** leaves out the days between the last weekly report and the previous workday.
+- **DeepSeek can list a change in a line and not mention it in the text.** The limit of 4 changes per line keeps that small. Code cannot check it.
+- **A very long list**, such as a weekly report with well over a hundred changes, can pass the 60 second limit of a model call and come out as titles.
