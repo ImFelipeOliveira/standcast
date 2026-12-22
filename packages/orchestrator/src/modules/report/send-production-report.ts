@@ -1,4 +1,5 @@
 import {
+  addCalendarDays,
   buildProductionReport,
   type ChatProvider,
   githubRefLabel,
@@ -6,10 +7,12 @@ import {
   isWorkday,
   localDate,
   type MessageRef,
+  previousWorkday,
   type ReportEnvironment,
   type ReportItem,
   reportBranches,
   type StandcastConfig,
+  startOfLocalDay,
   type TeamConfig,
   TextModelError,
   type TextModelErrorCode,
@@ -88,6 +91,7 @@ type Context = {
   team: TeamConfig;
   report: TeamReportRow;
   date: string;
+  windowStart: Date;
   windowEnd: Date;
 };
 
@@ -95,6 +99,21 @@ const reportKey = (job: SendProductionReportJob): DeliveryKey => ({
   ...job,
   kind: 'production_report',
 });
+
+function reportWindow(
+  report: TeamReportRow,
+  team: TeamConfig,
+  date: string,
+): Pick<Context, 'windowStart' | 'windowEnd'> {
+  const firstDay =
+    report.frequency === 'daily' ? previousWorkday(date, team) : addCalendarDays(date, -7);
+  const start = Math.max(
+    report.cutoffAt.getTime(),
+    startOfLocalDay(firstDay, team.timezone).getTime(),
+  );
+  const end = Math.max(start, startOfLocalDay(date, team.timezone).getTime());
+  return { windowStart: new Date(start), windowEnd: new Date(end) };
+}
 
 export async function enqueueProductionReportsIfDue(
   deps: Pick<WorkerDeps, 'db' | 'queue'>,
@@ -108,6 +127,8 @@ export async function enqueueProductionReportsIfDue(
     if (report.frequency === 'daily' ? !isWorkday(date, team) : weekdayOf(date) !== report.weekday)
       continue;
     if (!isDue(now, date, report.time, team.timezone)) continue;
+    const dayStart = startOfLocalDay(date, team.timezone);
+    if (now.getTime() < dayStart.getTime() + WINDOW_SETTLE_MS) continue;
     const job = { installationId: installation.id, teamName: team.name, date };
     const row = await getDelivery(deps.db, reportKey(job));
     if (row?.status === 'sent') continue;
@@ -156,7 +177,7 @@ async function windowPullRequests(
     await listProductionPullRequests(deps.db, {
       installationId: installation.id,
       branch,
-      after: report.cutoffAt,
+      after: ctx.windowStart,
       upTo: ctx.windowEnd,
     })
   ).filter((row) => isMember(row) || row.isRevert);
@@ -338,7 +359,7 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
     {
       teamName: ctx.team.name,
       date: ctx.date,
-      windowStart: ctx.report.cutoffAt,
+      windowStart: ctx.windowStart,
       windowEnd: ctx.windowEnd,
       items,
     },
@@ -389,7 +410,6 @@ export async function sendProductionReport(
   const key = reportKey(job);
   const claim = await claimDelivery(deps.db, key);
   if (claim.status !== 'claimed') return;
-  const windowEnd = new Date(deps.now().getTime() - WINDOW_SETTLE_MS);
   const provider = team.chat.provider;
   try {
     const chat = await deps.chatFor(job.installationId, provider);
@@ -404,7 +424,14 @@ export async function sendProductionReport(
     }
     const stored =
       (await getProductionReport(deps.db, job.installationId, job.teamName, job.date)) ??
-      (await buildReport(deps, { installation, config, team, report, date: job.date, windowEnd }));
+      (await buildReport(deps, {
+        installation,
+        config,
+        team,
+        report,
+        date: job.date,
+        ...reportWindow(report, team, job.date),
+      }));
     if (stored.items.length === 0) {
       await setTeamReportCutoff(deps.db, job.installationId, job.teamName, stored.windowEnd);
       await completeDelivery(deps.db, key, claim.token, null);
@@ -416,7 +443,7 @@ export async function sendProductionReport(
       lang: team.language,
       team: team.name,
       from: localDate(stored.windowStart, team.timezone),
-      to: job.date,
+      to: addCalendarDays(job.date, -1),
       items: stored.items,
       environments,
     });

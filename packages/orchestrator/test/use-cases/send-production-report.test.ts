@@ -39,7 +39,7 @@ useCleanDb();
 
 const DATE = '2026-11-27';
 const NOW = new Date('2026-11-27T12:05:00.000Z');
-const SETTLED = new Date(NOW.getTime() - WINDOW_SETTLE_MS);
+const WINDOW_END = new Date('2026-11-27T03:00:00.000Z');
 const CUTOFF = new Date('2026-11-20T12:00:00.000Z');
 const INSIDE = '2026-11-23T12:00:00.000Z';
 const job = { installationId: INST, teamName: 'Alpha', date: DATE };
@@ -90,6 +90,8 @@ const enableReport = (
     frequency?: 'daily' | 'weekly';
     environments?: 'production' | 'staging' | 'both';
     stagingBranch?: string | null;
+    time?: string;
+    cutoff?: Date;
   } = {},
 ) =>
   upsertTeamReport(
@@ -100,13 +102,13 @@ const enableReport = (
       enabled: over.enabled ?? true,
       channel: over.channel ?? '#reports',
       weekday: 'fri',
-      time: '09:00',
+      time: over.time ?? '09:00',
       productionBranch: 'main',
       frequency: over.frequency ?? 'weekly',
       environments: over.environments ?? 'production',
       stagingBranch: over.stagingBranch ?? null,
     },
-    CUTOFF,
+    over.cutoff ?? CUTOFF,
   );
 
 function rewriter(
@@ -207,6 +209,18 @@ describe('enqueueProductionReportsIfDue', () => {
     expect(await due('2026-11-25T12:05:00.000Z')).toBe(0);
   });
 
+  test('a report set to midnight waits until the day before has settled', async () => {
+    await seedOrg(config());
+    await enableReport({ frequency: 'daily', time: '00:00' });
+    const due = async (iso: string) => {
+      const { deps, queue } = fakeDeps();
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, new Date(iso));
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB).length;
+    };
+    expect(await due('2026-11-25T03:00:59.999Z')).toBe(0);
+    expect(await due('2026-11-25T03:01:00.000Z')).toBe(1);
+  });
+
   test('tick skips a disabled report, a report whose team left standcast.yml, and a sent delivery', async () => {
     await seedOrg(config());
     await enableReport({ enabled: false });
@@ -255,6 +269,101 @@ describe('enqueueProductionReportsIfDue', () => {
   });
 });
 
+describe('report window', () => {
+  const at = (number: number, recordedAt: string): Pull => ({
+    text: pr(number, `feat: change ${number}`),
+    reachedAt: recordedAt,
+  });
+
+  async function send(
+    pulls: Pull[],
+    report: Parameters<typeof enableReport>[0],
+    ...dates: string[]
+  ) {
+    const { deps, posted, setNow } = await setup(pulls, { report });
+    for (const date of dates) {
+      setNow(new Date(`${date}T12:05:00.000Z`));
+      await sendProductionReport(deps, { ...job, date });
+    }
+    const items = async (date: string) =>
+      (await getProductionReport(db, INST, 'Alpha', date))?.items.map((i) => i.links[0]?.label);
+    return { items, titles: posted.map((p) => p.msg.fallbackText.split('\n')[0]) };
+  }
+
+  test('a daily report covers only the previous day, even after days without a report', async () => {
+    const { items, titles } = await send(
+      [
+        at(1, '2026-11-23T12:00:00.000Z'),
+        at(2, '2026-11-24T02:59:59.000Z'),
+        at(3, '2026-11-24T03:00:01.000Z'),
+        at(4, '2026-11-25T02:59:59.000Z'),
+        at(5, '2026-11-25T03:00:01.000Z'),
+      ],
+      { frequency: 'daily' },
+      '2026-11-25',
+    );
+    expect(await items('2026-11-25')).toEqual(['api#3', 'api#4']);
+    expect(titles).toEqual(['Live in production · Alpha · 2026-11-24']);
+  });
+
+  test('a daily report on Monday covers Friday to Sunday', async () => {
+    const { items, titles } = await send(
+      [
+        at(1, '2026-11-26T12:00:00.000Z'),
+        at(2, '2026-11-27T12:00:00.000Z'),
+        at(3, '2026-11-29T12:00:00.000Z'),
+        at(4, '2026-11-30T11:00:00.000Z'),
+      ],
+      { frequency: 'daily' },
+      '2026-11-30',
+    );
+    expect(await items('2026-11-30')).toEqual(['api#2', 'api#3']);
+    expect(titles).toEqual(['Live in production · Alpha · 2026-11-27 to 2026-11-29']);
+  });
+
+  test('two daily reports in a row cover each change once', async () => {
+    const { items } = await send(
+      [at(1, '2026-11-24T12:00:00.000Z'), at(2, '2026-11-25T12:04:00.000Z')],
+      { frequency: 'daily' },
+      '2026-11-25',
+      '2026-11-26',
+    );
+    expect(await items('2026-11-25')).toEqual(['api#1']);
+    expect(await items('2026-11-26')).toEqual(['api#2']);
+  });
+
+  test('a weekly report covers the seven days before it', async () => {
+    const { items, titles } = await send(
+      [
+        at(1, '2026-11-20T02:59:59.000Z'),
+        at(2, '2026-11-20T03:00:01.000Z'),
+        at(3, '2026-11-27T02:59:59.000Z'),
+        at(4, '2026-11-27T03:00:01.000Z'),
+      ],
+      { frequency: 'weekly', cutoff: new Date('2026-11-01T12:00:00.000Z') },
+      DATE,
+    );
+    expect(await items(DATE)).toEqual(['api#2', 'api#3']);
+    expect(titles).toEqual(['Live in production · Alpha · 2026-11-20 to 2026-11-26']);
+  });
+
+  test('a report turned on today posts nothing and never reaches back before it was turned on', async () => {
+    const cutoff = new Date('2026-11-25T11:00:00.000Z');
+    const pulls = [
+      at(1, '2026-11-24T12:00:00.000Z'),
+      at(2, '2026-11-25T10:00:00.000Z'),
+      at(3, '2026-11-25T11:30:00.000Z'),
+    ];
+    const first = await send(pulls, { frequency: 'daily', cutoff }, '2026-11-25');
+    expect(first.titles).toEqual([]);
+    expect((await getDelivery(db, { ...reportKey, date: '2026-11-25' }))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(cutoff);
+    const next = await send(pulls, { frequency: 'daily' }, '2026-11-26');
+    expect(await next.items('2026-11-26')).toEqual(['api#3']);
+    expect(next.titles).toEqual(['Live in production · Alpha · 2026-11-25']);
+  });
+});
+
 describe('sendProductionReport', () => {
   test('only pull requests of team members on the team branch inside the window are reported', async () => {
     const { deps } = await setup([
@@ -262,8 +371,7 @@ describe('sendProductionReport', () => {
       { text: pr(2, 'feat: outsider'), author: 'carol' },
       { text: pr(3, 'feat: other branch'), branch: 'release' },
       { text: pr(4, 'feat: before the window'), reachedAt: '2026-11-19T12:00:00.000Z' },
-      { text: pr(5, 'feat: after the window'), reachedAt: '2026-11-27T12:06:00.000Z' },
-      { text: pr(8, 'feat: still settling'), reachedAt: '2026-11-27T12:04:30.000Z' },
+      { text: pr(5, 'feat: on the report day'), reachedAt: '2026-11-27T03:00:01.000Z' },
       { text: pr(6, 'feat: member in another case'), author: 'Bob' },
       { text: pr(7, 'feat: gone from GitHub') },
     ]);
@@ -736,7 +844,7 @@ describe('sendProductionReport', () => {
     setNow(new Date(NOW.getTime() + 60_000));
     await sendProductionReport(deps, job);
     expect(posted).toHaveLength(2);
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
   });
 
   test('empty window posts nothing, completes the delivery and moves the cutoff', async () => {
@@ -744,7 +852,7 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(posted).toEqual([]);
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
   });
 
   test('a retry reuses the stored report and does not repost a chunk already sent', async () => {
@@ -871,7 +979,7 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(posted).toEqual([]);
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
   });
 
   test('a GitHub failure on one pull request fails the delivery and saves nothing, so a retry rebuilds it', async () => {
@@ -1071,7 +1179,7 @@ teams:
       teamName: 'Alpha',
       date: DATE,
       windowStart: CUTOFF,
-      windowEnd: SETTLED,
+      windowEnd: WINDOW_END,
       items: [
         {
           kind: 'new',
@@ -1095,7 +1203,7 @@ teams:
       teamName: 'Alpha',
       date: DATE,
       windowStart: CUTOFF,
-      windowEnd: SETTLED,
+      windowEnd: WINDOW_END,
       items: Array.from({ length: 30 }, (_, i) => ({
         kind: 'new' as const,
         environment: 'production' as const,
@@ -1192,7 +1300,7 @@ teams:
     expect(posted[0]?.msg.fallbackText).toContain('export');
     expect(posted[0]?.msg.fallbackText).toContain('import');
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
     const row = await getDelivery(db, itemKey(2));
     expect(row).toMatchObject({ status: 'failed', error: `report_item_skipped: ${code} api#2` });
     expect(logged.find((l) => l[0] === 'production report item skipped')?.[1]).toMatchObject({
@@ -1320,7 +1428,7 @@ teams:
     await sendProductionReport(deps, job);
     expect(posted).toEqual([]);
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
     expect(await getDelivery(db, itemKey(2))).toMatchObject({
       status: 'failed',
       error: 'report_item_skipped: bad_response api#2',
