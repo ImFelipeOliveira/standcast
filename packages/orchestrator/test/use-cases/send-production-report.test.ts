@@ -805,6 +805,34 @@ describe('sendProductionReport', () => {
     ]);
   });
 
+  test('reverts of two pull requests of one reported item list it once under Removed', async () => {
+    const { deps } = await setup([
+      { text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#8' }) },
+      { text: pr(11, 'Revert "feat: export screen"', { body: 'Reverts acme/api#9' }) },
+    ]);
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [
+        {
+          kind: 'new',
+          title: 'Export to CSV',
+          liveSince: '2026-11-18T12:00:00.000Z',
+          links: [
+            { label: 'api#8', url: 'https://github.com/acme/api/pull/8' },
+            { label: 'api#9', url: 'https://github.com/acme/api/pull/9' },
+          ],
+        },
+      ],
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.kind, i.title])).toEqual([
+      ['removed', 'Export to CSV'],
+    ]);
+  });
+
   test('a window with only a revert of an earlier reported item needs no model', async () => {
     const { deps, posted } = await setup(
       [{ text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#9' }) }],
@@ -862,6 +890,29 @@ describe('sendProductionReport', () => {
     ]);
     await sendProductionReport(deps, job);
     expect((await storedItems()).map((i) => i.title)).toEqual(['export']);
+  });
+
+  test('a feature reverted, put back and reverted again is left out', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export') },
+      { text: pr(2, 'Revert "feat: export"', { body: 'Reverts acme/api#1' }) },
+      { text: pr(3, 'Revert "Revert "feat: export""', { body: 'Reverts acme/api#2' }) },
+      { text: pr(4, 'Revert "feat: export" again', { body: 'Reverts acme/api#3' }) },
+      { text: pr(5, 'feat: import') },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['import']);
+  });
+
+  test('reverts that name each other or themselves do not stop the report', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'Revert "a"', { body: 'Reverts acme/api#2' }) },
+      { text: pr(2, 'Revert "b"', { body: 'Reverts acme/api#1' }) },
+      { text: pr(3, 'Revert "c"', { body: 'Reverts acme/api#3' }) },
+      { text: pr(4, 'feat: import') },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['import']);
   });
 
   test('a pull request recorded after the window end with an old reached_at goes in the next report', async () => {

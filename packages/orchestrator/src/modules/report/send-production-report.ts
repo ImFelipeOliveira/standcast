@@ -262,8 +262,10 @@ async function applyReverts(
     return url ? [{ pr, url }] : [];
   });
   const inWindow = new Set(pulls.map((pr) => pr.url.toLowerCase()));
-  const targets = new Set(reverts.map((r) => r.url));
-  const standing = reverts.filter((r) => !targets.has(r.pr.url.toLowerCase()));
+  const undone = (url: string, seen: string[] = []): boolean =>
+    !seen.includes(url) &&
+    reverts.some((r) => r.url === url && !undone(r.pr.url.toLowerCase(), [...seen, url]));
+  const standing = reverts.filter((r) => !undone(r.pr.url.toLowerCase()));
   const dropped = new Set([
     ...reverts.map((r) => r.pr.url.toLowerCase()),
     ...standing.map((r) => r.url),
@@ -272,7 +274,7 @@ async function applyReverts(
   for (const { pr, url } of standing) {
     if (inWindow.has(url) || laterReverts.includes(pr)) continue;
     const reported = earlier.find((item) => item.links.some((l) => l.url.toLowerCase() === url));
-    if (!reported) continue;
+    if (!reported || removed.some((r) => r.title === reported.title)) continue;
     removed.push({
       kind: 'removed',
       title: reported.title,
