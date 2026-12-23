@@ -32,6 +32,7 @@ import {
   SEND_PRODUCTION_REPORT_JOB,
   sendProductionReport,
   WINDOW_SETTLE_MS,
+  type WorkerDeps,
 } from '../../src';
 import { config, type FakeOptions, fakeChat, fakeDeps, INST, linkSpace, seedOrg } from './fakes';
 
@@ -39,7 +40,7 @@ useCleanDb();
 
 const DATE = '2026-11-27';
 const NOW = new Date('2026-11-27T12:05:00.000Z');
-const SETTLED = new Date(NOW.getTime() - WINDOW_SETTLE_MS);
+const WINDOW_END = new Date('2026-11-27T03:00:00.000Z');
 const CUTOFF = new Date('2026-11-20T12:00:00.000Z');
 const INSIDE = '2026-11-23T12:00:00.000Z';
 const job = { installationId: INST, teamName: 'Alpha', date: DATE };
@@ -90,6 +91,8 @@ const enableReport = (
     frequency?: 'daily' | 'weekly';
     environments?: 'production' | 'staging' | 'both';
     stagingBranch?: string | null;
+    time?: string;
+    cutoff?: Date;
   } = {},
 ) =>
   upsertTeamReport(
@@ -100,14 +103,17 @@ const enableReport = (
       enabled: over.enabled ?? true,
       channel: over.channel ?? '#reports',
       weekday: 'fri',
-      time: '09:00',
+      time: over.time ?? '09:00',
       productionBranch: 'main',
       frequency: over.frequency ?? 'weekly',
       environments: over.environments ?? 'production',
       stagingBranch: over.stagingBranch ?? null,
     },
-    CUTOFF,
+    over.cutoff ?? CUTOFF,
   );
+
+const isMerge = (user: string) => user.startsWith('<changes>');
+const NO_LINES = '{"lines":[]}';
 
 function rewriter(
   answer: (user: string) => string | Promise<string> = () => '{"kind":"new","title":"Rewritten"}',
@@ -115,6 +121,7 @@ function rewriter(
   const calls: string[] = [];
   const textModel: TextModel = {
     completeJson: async ({ user }) => {
+      if (isMerge(user)) return NO_LINES;
       calls.push(user);
       return answer(user);
     },
@@ -130,6 +137,7 @@ const titleOf = (user: string) => /^Pull request: (.*)$/m.exec(user)?.[1] ?? '';
 
 const titleModel: TextModel = {
   completeJson: async ({ user }) => {
+    if (isMerge(user)) return NO_LINES;
     const title = titleOf(user);
     return JSON.stringify({
       kind: /^fix/i.test(title) ? 'fixed' : 'new',
@@ -207,6 +215,46 @@ describe('enqueueProductionReportsIfDue', () => {
     expect(await due('2026-11-25T12:05:00.000Z')).toBe(0);
   });
 
+  test.each(['09:00', '23:58'])(
+    'a report set to %s that keeps failing is tried at its time, 5 minutes and 90 minutes after it',
+    async (time) => {
+      const { deps, queue } = await setup([{ text: pr(1, 'feat: export') }], { report: { time } });
+      deps.githubProduction.getPullRequestText = async () => {
+        throw new Error('github down');
+      };
+      await queue.work<typeof job>(
+        SEND_PRODUCTION_REPORT_JOB,
+        (data) => sendProductionReport(deps, data),
+        { policies: ['keyed'] },
+      );
+      const reportTime = new Date(`${DATE}T${time}:00.000-03:00`).getTime();
+      const attemptsAfter = async (minutes: number) => {
+        const now = new Date(reportTime + minutes * 60_000);
+        await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, now);
+        await queue.drain();
+        return (await getDelivery(db, reportKey))?.attempts;
+      };
+      expect(await attemptsAfter(0)).toBe(1);
+      expect(await attemptsAfter(4.9)).toBe(1);
+      expect(await attemptsAfter(5)).toBe(2);
+      expect(await attemptsAfter(89.9)).toBe(2);
+      expect(await attemptsAfter(90)).toBe(3);
+      expect(await attemptsAfter(105)).toBe(3);
+    },
+  );
+
+  test('a report set to midnight waits until the day before has settled', async () => {
+    await seedOrg(config());
+    await enableReport({ frequency: 'daily', time: '00:00' });
+    const due = async (iso: string) => {
+      const { deps, queue } = fakeDeps();
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, new Date(iso));
+      return queue.enqueued.filter((j) => j.name === SEND_PRODUCTION_REPORT_JOB).length;
+    };
+    expect(await due('2026-11-25T03:00:59.999Z')).toBe(0);
+    expect(await due('2026-11-25T03:01:00.000Z')).toBe(1);
+  });
+
   test('tick skips a disabled report, a report whose team left standcast.yml, and a sent delivery', async () => {
     await seedOrg(config());
     await enableReport({ enabled: false });
@@ -255,6 +303,126 @@ describe('enqueueProductionReportsIfDue', () => {
   });
 });
 
+describe('report window', () => {
+  const at = (number: number, recordedAt: string): Pull => ({
+    text: pr(number, `feat: change ${number}`),
+    reachedAt: recordedAt,
+  });
+
+  async function send(
+    pulls: Pull[],
+    report: Parameters<typeof enableReport>[0],
+    ...dates: string[]
+  ) {
+    const { deps, posted, setNow } = await setup(pulls, { report });
+    for (const date of dates) {
+      setNow(new Date(`${date}T12:05:00.000Z`));
+      await sendProductionReport(deps, { ...job, date });
+    }
+    const items = async (date: string) =>
+      (await getProductionReport(db, INST, 'Alpha', date))?.items.map((i) => i.links[0]?.label);
+    return { items, titles: posted.map((p) => p.msg.fallbackText.split('\n')[0]) };
+  }
+
+  test('a daily report covers only the previous day, even after days without a report', async () => {
+    const { items, titles } = await send(
+      [
+        at(1, '2026-11-23T12:00:00.000Z'),
+        at(2, '2026-11-24T02:59:59.000Z'),
+        at(3, '2026-11-24T03:00:01.000Z'),
+        at(4, '2026-11-25T02:59:59.000Z'),
+        at(5, '2026-11-25T03:00:01.000Z'),
+      ],
+      { frequency: 'daily' },
+      '2026-11-25',
+    );
+    expect(await items('2026-11-25')).toEqual(['api#3', 'api#4']);
+    expect(titles).toEqual(['Live in production · Alpha · 2026-11-24']);
+  });
+
+  test('a daily report on Monday covers Friday to Sunday', async () => {
+    const { items, titles } = await send(
+      [
+        at(1, '2026-11-26T12:00:00.000Z'),
+        at(2, '2026-11-27T12:00:00.000Z'),
+        at(3, '2026-11-29T12:00:00.000Z'),
+        at(4, '2026-11-30T11:00:00.000Z'),
+      ],
+      { frequency: 'daily' },
+      '2026-11-30',
+    );
+    expect(await items('2026-11-30')).toEqual(['api#2', 'api#3']);
+    expect(titles).toEqual(['Live in production · Alpha · 2026-11-27 to 2026-11-29']);
+  });
+
+  test('two daily reports in a row cover each change once', async () => {
+    const { items } = await send(
+      [at(1, '2026-11-24T12:00:00.000Z'), at(2, '2026-11-25T12:04:00.000Z')],
+      { frequency: 'daily' },
+      '2026-11-25',
+      '2026-11-26',
+    );
+    expect(await items('2026-11-25')).toEqual(['api#1']);
+    expect(await items('2026-11-26')).toEqual(['api#2']);
+  });
+
+  test('a revert on the morning of the report keeps the change out of it, and is listed once if the change was already reported', async () => {
+    const morning = '2026-11-26T11:00:00.000Z';
+    const revert = (number: number, body: string): Pull => ({
+      text: pr(number, 'Revert "feat: change"', { body }),
+      reachedAt: morning,
+    });
+    const { items } = await send(
+      [
+        at(1, '2026-11-24T12:00:00.000Z'),
+        at(2, '2026-11-25T12:00:00.000Z'),
+        at(3, '2026-11-25T12:00:00.000Z'),
+        revert(4, 'Reverts acme/api#1'),
+        revert(5, 'Reverts acme/api#2'),
+        revert(6, 'no reverts line'),
+      ],
+      { frequency: 'daily' },
+      '2026-11-25',
+      '2026-11-26',
+      '2026-11-27',
+    );
+    expect(await items('2026-11-25')).toEqual(['api#1']);
+    expect(await items('2026-11-26')).toEqual(['api#3']);
+    expect(await items('2026-11-27')).toEqual(['api#6', 'api#4']);
+  });
+
+  test('a weekly report covers the seven days before it', async () => {
+    const { items, titles } = await send(
+      [
+        at(1, '2026-11-20T02:59:59.000Z'),
+        at(2, '2026-11-20T03:00:01.000Z'),
+        at(3, '2026-11-27T02:59:59.000Z'),
+        at(4, '2026-11-27T03:00:01.000Z'),
+      ],
+      { frequency: 'weekly', cutoff: new Date('2026-11-01T12:00:00.000Z') },
+      DATE,
+    );
+    expect(await items(DATE)).toEqual(['api#2', 'api#3']);
+    expect(titles).toEqual(['Live in production · Alpha · 2026-11-20 to 2026-11-26']);
+  });
+
+  test('a report turned on today posts nothing and never reaches back before it was turned on', async () => {
+    const cutoff = new Date('2026-11-25T11:00:00.000Z');
+    const pulls = [
+      at(1, '2026-11-24T12:00:00.000Z'),
+      at(2, '2026-11-25T10:00:00.000Z'),
+      at(3, '2026-11-25T11:30:00.000Z'),
+    ];
+    const first = await send(pulls, { frequency: 'daily', cutoff }, '2026-11-25');
+    expect(first.titles).toEqual([]);
+    expect((await getDelivery(db, { ...reportKey, date: '2026-11-25' }))?.status).toBe('sent');
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(cutoff);
+    const next = await send(pulls, { frequency: 'daily' }, '2026-11-26');
+    expect(await next.items('2026-11-26')).toEqual(['api#3']);
+    expect(next.titles).toEqual(['Live in production · Alpha · 2026-11-25']);
+  });
+});
+
 describe('sendProductionReport', () => {
   test('only pull requests of team members on the team branch inside the window are reported', async () => {
     const { deps } = await setup([
@@ -262,8 +430,7 @@ describe('sendProductionReport', () => {
       { text: pr(2, 'feat: outsider'), author: 'carol' },
       { text: pr(3, 'feat: other branch'), branch: 'release' },
       { text: pr(4, 'feat: before the window'), reachedAt: '2026-11-19T12:00:00.000Z' },
-      { text: pr(5, 'feat: after the window'), reachedAt: '2026-11-27T12:06:00.000Z' },
-      { text: pr(8, 'feat: still settling'), reachedAt: '2026-11-27T12:04:30.000Z' },
+      { text: pr(5, 'feat: on the report day'), reachedAt: '2026-11-27T03:00:01.000Z' },
       { text: pr(6, 'feat: member in another case'), author: 'Bob' },
       { text: pr(7, 'feat: gone from GitHub') },
     ]);
@@ -598,7 +765,7 @@ describe('sendProductionReport', () => {
     expect((await storedItems()).map((i) => i.title)).toEqual(['export']);
   });
 
-  test('a revert of an item reported in an earlier report becomes Removed with the stored title', async () => {
+  test('a revert of an item reported in an earlier report becomes Removed with its own title, not the line it shared', async () => {
     const { deps } = await setup([
       { text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#9' }) },
       { text: pr(11, 'feat: import'), reachedAt: '2026-11-24T12:00:00.000Z' },
@@ -612,6 +779,7 @@ describe('sendProductionReport', () => {
         {
           kind: 'new',
           title: 'Export to CSV',
+          line: 'Reports: export to CSV, filters',
           liveSince: '2026-11-18T12:00:00.000Z',
           links: [{ label: 'api#9', url: 'https://github.com/acme/api/pull/9' }],
         },
@@ -634,6 +802,58 @@ describe('sendProductionReport', () => {
         liveSince: INSIDE,
         links: [{ label: 'api#10', url: 'https://github.com/acme/api/pull/10' }],
       },
+    ]);
+  });
+
+  test('reverts of two pull requests of one reported item list it once under Removed', async () => {
+    const { deps } = await setup([
+      { text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#8' }) },
+      { text: pr(11, 'Revert "feat: export screen"', { body: 'Reverts acme/api#9' }) },
+    ]);
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [
+        {
+          kind: 'new',
+          title: 'Export to CSV',
+          liveSince: '2026-11-18T12:00:00.000Z',
+          links: [
+            { label: 'api#8', url: 'https://github.com/acme/api/pull/8' },
+            { label: 'api#9', url: 'https://github.com/acme/api/pull/9' },
+          ],
+        },
+      ],
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.kind, i.title])).toEqual([
+      ['removed', 'Export to CSV'],
+    ]);
+  });
+
+  test('reverts of two reported items with the same title list both under Removed', async () => {
+    const { deps } = await setup([
+      { text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#8' }) },
+      { text: pr(11, 'Revert "feat: export again"', { body: 'Reverts acme/api#9' }) },
+    ]);
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [8, 9].map((number) => ({
+        kind: 'new',
+        title: 'Export to CSV',
+        liveSince: '2026-11-18T12:00:00.000Z',
+        links: [{ label: `api#${number}`, url: `https://github.com/acme/api/pull/${number}` }],
+      })),
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.kind, i.title, i.links[0]?.label])).toEqual([
+      ['removed', 'Export to CSV', 'api#10'],
+      ['removed', 'Export to CSV', 'api#11'],
     ]);
   });
 
@@ -686,6 +906,39 @@ describe('sendProductionReport', () => {
     expect((await storedItems()).map((i) => [i.kind, i.title])).toEqual([['new', 'import']]);
   });
 
+  test('a feature reverted and put back before the report is listed', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export') },
+      { text: pr(2, 'Revert "feat: export"', { body: 'Reverts acme/api#1' }) },
+      { text: pr(3, 'Revert "Revert "feat: export""', { body: 'Reverts acme/api#2' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['export']);
+  });
+
+  test('a feature reverted, put back and reverted again is left out', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export') },
+      { text: pr(2, 'Revert "feat: export"', { body: 'Reverts acme/api#1' }) },
+      { text: pr(3, 'Revert "Revert "feat: export""', { body: 'Reverts acme/api#2' }) },
+      { text: pr(4, 'Revert "feat: export" again', { body: 'Reverts acme/api#3' }) },
+      { text: pr(5, 'feat: import') },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['import']);
+  });
+
+  test('reverts that name each other or themselves do not stop the report', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'Revert "a"', { body: 'Reverts acme/api#2' }) },
+      { text: pr(2, 'Revert "b"', { body: 'Reverts acme/api#1' }) },
+      { text: pr(3, 'Revert "c"', { body: 'Reverts acme/api#3' }) },
+      { text: pr(4, 'feat: import') },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['import']);
+  });
+
   test('a pull request recorded after the window end with an old reached_at goes in the next report', async () => {
     const { deps, setNow } = await setup([{ text: pr(1, 'feat: export') }]);
     await sendProductionReport(deps, job);
@@ -736,7 +989,7 @@ describe('sendProductionReport', () => {
     setNow(new Date(NOW.getTime() + 60_000));
     await sendProductionReport(deps, job);
     expect(posted).toHaveLength(2);
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
   });
 
   test('empty window posts nothing, completes the delivery and moves the cutoff', async () => {
@@ -744,12 +997,14 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(posted).toEqual([]);
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
   });
 
   test('a retry reuses the stored report and does not repost a chunk already sent', async () => {
     let title = 'First';
-    const model = rewriter(() => `{"kind":"new","title":"${title} ${'x'.repeat(110)}"}`);
+    const model = rewriter(
+      (user) => `{"kind":"new","title":"${title} ${titleOf(user)} ${'x'.repeat(90)}"}`,
+    );
     const pulls = Array.from({ length: 30 }, (_, i) => ({ text: pr(i + 1, `feat: item ${i}`) }));
     const { deps, posted, hooks, failWith } = await setup(pulls, { textModel: model.textModel });
     hooks.afterSend = async () => {
@@ -778,22 +1033,6 @@ describe('sendProductionReport', () => {
     expect(row?.status).toBe('failed');
     expect(row?.error).toBe('report_llm_unavailable');
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
-  });
-
-  test('without a model the skip is logged with the team name', async () => {
-    const { deps } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
-    const logged: unknown[][] = [];
-    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      logged.push(args);
-    });
-    try {
-      await sendProductionReport(deps, job);
-    } finally {
-      spy.mockRestore();
-    }
-    expect(logged.find((l) => l[0] === 'production report skipped: no model')?.[1]).toMatchObject({
-      team: 'Alpha',
-    });
   });
 
   test('a rejected key during the build fails the delivery with report_llm_unavailable and no further item is sent to the model', async () => {
@@ -871,7 +1110,7 @@ describe('sendProductionReport', () => {
     await sendProductionReport(deps, job);
     expect(posted).toEqual([]);
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
   });
 
   test('a GitHub failure on one pull request fails the delivery and saves nothing, so a retry rebuilds it', async () => {
@@ -975,7 +1214,7 @@ teams:
       ],
     });
 
-  test('both lists staging and production items in one message, staging first', async () => {
+  test('both lists production and staging items in one message, production first', async () => {
     const { deps, posted } = await setup(
       [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
       { report: BOTH },
@@ -988,10 +1227,86 @@ teams:
     expect(posted).toHaveLength(1);
     const text = posted[0]?.msg.fallbackText ?? '';
     const at = (s: string) => text.indexOf(s);
-    expect(at('In staging')).toBeGreaterThan(-1);
-    expect(at('In staging')).toBeLessThan(at('pix'));
-    expect(at('pix')).toBeLessThan(at('Live in production'));
+    expect(at('Live in production')).toBeGreaterThan(-1);
     expect(at('Live in production')).toBeLessThan(at('export'));
+    expect(at('export')).toBeLessThan(at('In staging'));
+    expect(at('In staging')).toBeLessThan(at('pix'));
+  });
+
+  const mergingModel = (merge: (user: string, system: string) => string): TextModel => ({
+    completeJson: async (request) =>
+      isMerge(request.user)
+        ? merge(request.user, request.system)
+        : titleModel.completeJson(request),
+  });
+  const twoEnvironments: Pull[] = [
+    { text: pr(1, 'feat: printing warning') },
+    { text: pr(2, 'fix: reprint') },
+    { text: pr(3, 'feat: export') },
+    { text: pr(4, 'feat: pix'), branch: 'homolog' },
+    { text: pr(5, 'feat: pix receipt'), branch: 'homolog' },
+  ];
+
+  test('changes about the same subject share a line, merged within each environment', async () => {
+    const textModel = mergingModel((user) =>
+      user.includes('pix')
+        ? '{"lines":[{"items":[2,1],"text":"Pix: payment and receipt"}]}'
+        : '{"lines":[{"items":[2,1],"text":"Printing: warning and reprint"}]}',
+    );
+    const { deps, posted } = await setup(twoEnvironments, { report: BOTH, textModel });
+    await sendProductionReport(deps, job);
+    expect(posted.map((p) => p.msg.fallbackText.split('\n').slice(1))).toEqual([
+      [
+        'Live in production',
+        '- Printing: warning and reprint',
+        '- export',
+        '---',
+        'In staging',
+        '- Pix: payment and receipt',
+      ],
+    ]);
+    expect((await storedItems()).map((i) => [i.title, i.links[0]?.label])).toEqual([
+      ['pix receipt', 'api#5'],
+      ['pix', 'api#4'],
+      ['reprint', 'api#2'],
+      ['printing warning', 'api#1'],
+      ['export', 'api#3'],
+    ]);
+  });
+
+  test('lines are asked for in the language of the team', async () => {
+    const asked: string[] = [];
+    const textModel = mergingModel((_user, system) => {
+      asked.push(system);
+      return NO_LINES;
+    });
+    const cfg = config();
+    for (const team of cfg.teams) team.language = 'pt-BR';
+    const { deps } = await setup(twoEnvironments, { cfg, report: BOTH, textModel });
+    await sendProductionReport(deps, job);
+    expect(asked).toHaveLength(2);
+    for (const system of asked) expect(system).toContain('Write in pt-BR.');
+  });
+
+  test('a merge that fails still sends every change, by title', async () => {
+    const textModel = mergingModel(() => {
+      throw new TextModelError('timeout', 'slow');
+    });
+    const { deps, posted } = await setup(twoEnvironments, { report: BOTH, textModel });
+    await sendProductionReport(deps, job);
+    expect(posted.map((p) => p.msg.fallbackText.split('\n').slice(1))).toEqual([
+      [
+        'Live in production',
+        '- printing warning',
+        '- reprint',
+        '- export',
+        '---',
+        'In staging',
+        '- pix',
+        '- pix receipt',
+      ],
+    ]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
   });
 
   test('a pull request already in production is not listed under staging', async () => {
@@ -1071,7 +1386,7 @@ teams:
       teamName: 'Alpha',
       date: DATE,
       windowStart: CUTOFF,
-      windowEnd: SETTLED,
+      windowEnd: WINDOW_END,
       items: [
         {
           kind: 'new',
@@ -1095,7 +1410,7 @@ teams:
       teamName: 'Alpha',
       date: DATE,
       windowStart: CUTOFF,
-      windowEnd: SETTLED,
+      windowEnd: WINDOW_END,
       items: Array.from({ length: 30 }, (_, i) => ({
         kind: 'new' as const,
         environment: 'production' as const,
@@ -1176,6 +1491,102 @@ teams:
     return logged;
   }
 
+  test('a report that fails is logged with the team and the reason', async () => {
+    const failures: [string, string, (deps: WorkerDeps) => void][] = [
+      ['no_chat_connection', 'no_chat_connection', (deps) => (deps.chatFor = async () => null)],
+      [
+        'report_llm_unavailable',
+        'report_llm_unavailable',
+        (deps) => (deps.textModelFor = async () => null),
+      ],
+      [
+        'report_llm_failed: timeout api#1',
+        'report_llm_failed: timeout api#1',
+        (deps) => {
+          const { textModel } = rewriter(() => {
+            throw new TextModelError('timeout', 'slow');
+          });
+          deps.textModelFor = async () => textModel;
+        },
+      ],
+      [
+        'internal_error: unexpected error',
+        'github down',
+        (deps) => {
+          deps.githubProduction.getPullRequestText = async () => {
+            throw new Error('github down');
+          };
+        },
+      ],
+    ];
+    for (const [i, [reason, message, breakIt]] of failures.entries()) {
+      const date = `2026-11-${23 + i}`;
+      const { deps } = await setup(
+        [{ text: pr(1, 'feat: export'), reachedAt: '2026-11-21T12:00:00.000Z' }],
+        { report: { cutoff: CUTOFF } },
+      );
+      breakIt(deps);
+      const logged = await errorsLogged(() =>
+        sendProductionReport(deps, { ...job, date }).catch(() => {}),
+      );
+      expect(logged.filter((l) => l[0] === 'production report failed')).toEqual([
+        ['production report failed', expect.objectContaining({ team: 'Alpha', reason, message })],
+      ]);
+      expect((await getDelivery(db, { ...reportKey, date }))?.error).toBe(reason);
+    }
+  });
+
+  test('an unlinked Google Chat space is logged with the team and the reason', async () => {
+    const parsed = parseConfig(`
+teams:
+  - name: Alpha
+    timezone: America/Sao_Paulo
+    remind_at: "09:00"
+    digest_at: "10:00"
+    managers: [alice]
+    members: [alice, bob]
+    chat: { provider: google-chat, channel: spaces/TEAM }
+`);
+    if (!parsed.ok) throw new Error('bad config');
+    const { deps } = await setup([{ text: pr(1, 'feat: export') }], {
+      cfg: parsed.config,
+      report: { channel: 'spaces/REPORTS' },
+    });
+    const logged = await errorsLogged(() => sendProductionReport(deps, job));
+    expect(logged.filter((l) => l[0] === 'production report failed')).toEqual([
+      [
+        'production report failed',
+        expect.objectContaining({
+          team: 'Alpha',
+          reason: 'space_not_linked: the space is not linked to this organization',
+        }),
+      ],
+    ]);
+  });
+
+  test('days that no report covers are logged once, by the next report', async () => {
+    const { deps, setNow } = await setup(
+      [{ text: pr(1, 'feat: export'), reachedAt: '2026-11-25T12:00:00.000Z' }],
+      { report: { frequency: 'daily' } },
+    );
+    const logged = await errorsLogged(async () => {
+      for (const date of ['2026-11-26', DATE]) {
+        setNow(new Date(`${date}T12:05:00.000Z`));
+        await sendProductionReport(deps, { ...job, date });
+      }
+    });
+    expect(logged.filter((l) => l[0] === 'production report days left out')).toEqual([
+      [
+        'production report days left out',
+        expect.objectContaining({
+          team: 'Alpha',
+          from: CUTOFF.toISOString(),
+          to: '2026-11-25T03:00:00.000Z',
+        }),
+      ],
+    ]);
+  });
+
   async function expectSecondLeftOut(fail: () => string, code: string) {
     const model = rewriter((user) => (user.includes('RAW-TITLE-MARKER') ? fail() : written(user)));
     const { deps, posted } = await setup(
@@ -1192,7 +1603,7 @@ teams:
     expect(posted[0]?.msg.fallbackText).toContain('export');
     expect(posted[0]?.msg.fallbackText).toContain('import');
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
     const row = await getDelivery(db, itemKey(2));
     expect(row).toMatchObject({ status: 'failed', error: `report_item_skipped: ${code} api#2` });
     expect(logged.find((l) => l[0] === 'production report item skipped')?.[1]).toMatchObject({
@@ -1320,7 +1731,7 @@ teams:
     await sendProductionReport(deps, job);
     expect(posted).toEqual([]);
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
-    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(SETTLED);
+    expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
     expect(await getDelivery(db, itemKey(2))).toMatchObject({
       status: 'failed',
       error: 'report_item_skipped: bad_response api#2',

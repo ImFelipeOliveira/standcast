@@ -1,15 +1,19 @@
 import {
+  addCalendarDays,
   buildProductionReport,
   type ChatProvider,
   githubRefLabel,
   isDue,
   isWorkday,
   localDate,
+  localInstant,
   type MessageRef,
+  previousWorkday,
   type ReportEnvironment,
   type ReportItem,
   reportBranches,
   type StandcastConfig,
+  startOfLocalDay,
   type TeamConfig,
   TextModelError,
   type TextModelErrorCode,
@@ -44,7 +48,7 @@ import { resolveTeamMembership } from '../../teams';
 import { isChannelLinked } from '../chat/chat';
 import { describeDeliveryError, spaceNotLinked } from '../delivery/delivery-error';
 import type { CardText } from '../linear/project-tracker';
-import { describeItem } from './describe-item';
+import { describeItem, mergeItems } from './describe-item';
 import {
   cardIdentifiers,
   groupKey,
@@ -60,8 +64,10 @@ export const DESCRIBE_CONCURRENCY = 4;
 export const REPORT_LOOKBACK_DAYS = 90;
 export const WINDOW_SETTLE_MS = 60_000;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const KIND_ORDER = { new: 0, fixed: 1, removed: 2 };
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const SECOND_TRY_MS = 5 * MINUTE_MS;
+const THIRD_TRY_MS = 90 * MINUTE_MS;
 
 export class ReportModelUnavailable extends Error {
   constructor() {
@@ -88,6 +94,7 @@ type Context = {
   team: TeamConfig;
   report: TeamReportRow;
   date: string;
+  windowStart: Date;
   windowEnd: Date;
 };
 
@@ -95,6 +102,30 @@ const reportKey = (job: SendProductionReportJob): DeliveryKey => ({
   ...job,
   kind: 'production_report',
 });
+
+function reportWindow(
+  report: TeamReportRow,
+  team: TeamConfig,
+  date: string,
+): Pick<Context, 'windowStart' | 'windowEnd'> {
+  const firstDay =
+    report.frequency === 'daily' ? previousWorkday(date, team) : addCalendarDays(date, -7);
+  const start = Math.max(
+    report.cutoffAt.getTime(),
+    startOfLocalDay(firstDay, team.timezone).getTime(),
+  );
+  const end = Math.max(start, startOfLocalDay(date, team.timezone).getTime());
+  return { windowStart: new Date(start), windowEnd: new Date(end) };
+}
+
+function dueReportDate(now: Date, report: TeamReportRow, team: TeamConfig): string | undefined {
+  const today = localDate(now, team.timezone);
+  return [today, addCalendarDays(today, -1)].find(
+    (date) =>
+      (report.frequency === 'daily' ? isWorkday(date, team) : weekdayOf(date) === report.weekday) &&
+      isDue(now, date, report.time, team.timezone),
+  );
+}
 
 export async function enqueueProductionReportsIfDue(
   deps: Pick<WorkerDeps, 'db' | 'queue'>,
@@ -104,25 +135,36 @@ export async function enqueueProductionReportsIfDue(
   for (const report of await listTeamReports(deps.db, installation.id)) {
     const team = installation.config.teams.find((t) => t.name === report.teamName);
     if (!report.enabled || !team) continue;
-    const date = localDate(now, team.timezone);
-    if (report.frequency === 'daily' ? !isWorkday(date, team) : weekdayOf(date) !== report.weekday)
-      continue;
-    if (!isDue(now, date, report.time, team.timezone)) continue;
+    const date = dueReportDate(now, report, team);
+    if (!date) continue;
+    const dayStart = startOfLocalDay(date, team.timezone);
+    if (now.getTime() < dayStart.getTime() + WINDOW_SETTLE_MS) continue;
     const job = { installationId: installation.id, teamName: team.name, date };
     const row = await getDelivery(deps.db, reportKey(job));
     if (row?.status === 'sent') continue;
-    if (row?.status === 'failed' && row.attempts >= MAX_DELIVERY_ATTEMPTS) continue;
-    if (row?.status === 'failed' && row.error?.startsWith('report_llm_unavailable')) {
-      const llm = await getLlmSettings(deps.db, installation.id);
-      if (!llm || llm.rejectedAt) continue;
+    if (row?.status === 'failed') {
+      if (row.attempts >= MAX_DELIVERY_ATTEMPTS) continue;
+      if (row.error?.startsWith('report_llm_unavailable')) {
+        const llm = await getLlmSettings(deps.db, installation.id);
+        if (!llm || llm.rejectedAt) continue;
+      } else {
+        const wait = row.attempts === 1 ? SECOND_TRY_MS : THIRD_TRY_MS;
+        const dueAt = localInstant(date, report.time, team.timezone);
+        if (now.getTime() < dueAt.getTime() + wait) continue;
+      }
     }
     await deps.queue.enqueue(SEND_PRODUCTION_REPORT_JOB, job, {
       singletonKey: `production-report:${installation.id}:${team.name}:${date}`,
+      retryLimit: 0,
     });
   }
 }
 
-type WindowPullRequests = { team: ItemPullRequest[]; outsideReverts: ItemPullRequest[] };
+type WindowPullRequests = {
+  team: ItemPullRequest[];
+  outsideReverts: ItemPullRequest[];
+  laterReverts: ItemPullRequest[];
+};
 type ReportBranch = { environment: ReportEnvironment; branch: string };
 
 async function teamMembers(deps: WorkerDeps, ctx: Context): Promise<Set<string>> {
@@ -152,14 +194,11 @@ async function windowPullRequests(
 ): Promise<WindowPullRequests> {
   const { installation, report } = ctx;
   const isMember = (row: ProductionPullRequestRow) => members.has(row.authorLogin.toLowerCase());
-  const candidates = (
-    await listProductionPullRequests(deps.db, {
-      installationId: installation.id,
-      branch,
-      after: report.cutoffAt,
-      upTo: ctx.windowEnd,
-    })
-  ).filter((row) => isMember(row) || row.isRevert);
+  const recorded = (after: Date, upTo: Date) =>
+    listProductionPullRequests(deps.db, { installationId: installation.id, branch, after, upTo });
+  const candidates = (await recorded(ctx.windowStart, ctx.windowEnd)).filter(
+    (row) => isMember(row) || row.isRevert,
+  );
   const live =
     environment === 'staging' && branch !== report.productionBranch
       ? await pullRequestsOnBranch(deps.db, {
@@ -172,11 +211,12 @@ async function windowPullRequests(
   const rows = candidates.filter(
     (row) => !live.some((l) => l.repository === row.repository && l.number === row.number),
   );
-  const found: WindowPullRequests = { team: [], outsideReverts: [] };
+  const found: WindowPullRequests = { team: [], outsideReverts: [], laterReverts: [] };
   if (rows.length === 0) return found;
+  const later = (await recorded(ctx.windowEnd, deps.now())).filter((row) => row.isRevert);
   const octokit = await deps.github.installationOctokit(installation.id);
   const fetched: { row: ProductionPullRequestRow; text: PullRequestText }[] = [];
-  for (const row of rows) {
+  for (const row of [...rows, ...later]) {
     const text = await deps.githubProduction.getPullRequestText(
       octokit,
       installation.accountLogin,
@@ -192,7 +232,8 @@ async function windowPullRequests(
     if (isInternal(text.title, row.authorLogin)) continue;
     if (!text.fromFork && bases.has(`${row.repository}\0${text.headRef}`)) continue;
     const pull = { ...text, repository: row.repository, reachedAt: row.reachedAt };
-    (isMember(row) ? found.team : found.outsideReverts).push(pull);
+    if (later.includes(row)) found.laterReverts.push(pull);
+    else (isMember(row) ? found.team : found.outsideReverts).push(pull);
   }
   return found;
 }
@@ -201,7 +242,7 @@ async function applyReverts(
   deps: WorkerDeps,
   ctx: Context,
   environment: ReportEnvironment,
-  { team, outsideReverts }: WindowPullRequests,
+  { team, outsideReverts, laterReverts }: WindowPullRequests,
 ): Promise<{ kept: ItemPullRequest[]; removed: ReportItem[] }> {
   const pulls = [...team, ...outsideReverts];
   const since = new Date(ctx.windowEnd.getTime() - REPORT_LOOKBACK_DAYS * DAY_MS);
@@ -215,27 +256,36 @@ async function applyReverts(
               item.kind !== 'removed' && (item.environment ?? 'production') === 'production',
           )
       : [];
-  const reverts = pulls.flatMap((pr) => {
+  const reverts = [...pulls, ...laterReverts].flatMap((pr) => {
     const t = revertTarget(pr.body);
     const url = t && `https://github.com/${t.owner}/${t.repo}/pull/${t.number}`.toLowerCase();
     return url ? [{ pr, url }] : [];
   });
   const inWindow = new Set(pulls.map((pr) => pr.url.toLowerCase()));
-  const targets = new Set(reverts.map((r) => r.url));
-  const dropped = new Set([...reverts.map((r) => r.pr.url.toLowerCase()), ...targets]);
-  const removed: ReportItem[] = [];
-  for (const { pr, url } of reverts) {
-    if (inWindow.has(url) || targets.has(pr.url.toLowerCase())) continue;
+  const undone = (url: string, seen: string[] = []): boolean =>
+    !seen.includes(url) &&
+    reverts.some((r) => r.url === url && !undone(r.pr.url.toLowerCase(), [...seen, url]));
+  const standing = reverts.filter((r) => !undone(r.pr.url.toLowerCase()));
+  const dropped = new Set([
+    ...reverts.map((r) => r.pr.url.toLowerCase()),
+    ...standing.map((r) => r.url),
+  ]);
+  const removed = new Map<ReportItem, ReportItem>();
+  for (const { pr, url } of standing) {
+    if (inWindow.has(url) || laterReverts.includes(pr)) continue;
     const reported = earlier.find((item) => item.links.some((l) => l.url.toLowerCase() === url));
-    if (!reported) continue;
-    removed.push({
+    if (!reported || removed.has(reported)) continue;
+    removed.set(reported, {
       kind: 'removed',
       title: reported.title,
       liveSince: pr.reachedAt.toISOString(),
       links: [{ label: githubRefLabel(pr.url) ?? pr.url, url: pr.url }],
     });
   }
-  return { kept: team.filter((pr) => !dropped.has(pr.url.toLowerCase())), removed };
+  return {
+    kept: team.filter((pr) => !dropped.has(pr.url.toLowerCase())),
+    removed: [...removed.values()],
+  };
 }
 
 async function groupByCard(
@@ -313,7 +363,8 @@ async function describeAll(
     }
   };
   await Promise.all(Array.from({ length: Math.min(DESCRIBE_CONCURRENCY, sources.length) }, lane));
-  return items.filter((item): item is ReportItem => item !== null);
+  const written = items.filter((item): item is ReportItem => item !== null);
+  return mergeItems(model, written, ctx.team.language);
 }
 
 async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionReportRow> {
@@ -325,10 +376,8 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
     const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
     const sources = await groupByCard(deps, ctx, kept);
     const described = await describeAll(deps, ctx, sources, tally);
-    const sorted = [...described, ...removed].sort(
-      (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
-    );
-    items.push(...sorted.map((item) => ({ ...item, environment: branch.environment })));
+    const { environment } = branch;
+    items.push(...[...described, ...removed].map((item) => ({ ...item, environment })));
   }
   const [first] = tally.skipped;
   if (first && tally.written === 0) throw new ReportItemFailed(first.code, first.pullRequest);
@@ -338,7 +387,7 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
     {
       teamName: ctx.team.name,
       date: ctx.date,
-      windowStart: ctx.report.cutoffAt,
+      windowStart: ctx.windowStart,
       windowEnd: ctx.windowEnd,
       items,
     },
@@ -349,6 +398,13 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
   );
   for (const { code, pullRequest } of tally.skipped) {
     logError('production report item skipped', { code }, { team: ctx.team.name, pullRequest });
+  }
+  if (ctx.report.cutoffAt < ctx.windowStart) {
+    logError('production report days left out', new Error('days left out'), {
+      team: ctx.team.name,
+      from: ctx.report.cutoffAt.toISOString(),
+      to: ctx.windowStart.toISOString(),
+    });
   }
   return saved;
 }
@@ -389,22 +445,32 @@ export async function sendProductionReport(
   const key = reportKey(job);
   const claim = await claimDelivery(deps.db, key);
   if (claim.status !== 'claimed') return;
-  const windowEnd = new Date(deps.now().getTime() - WINDOW_SETTLE_MS);
   const provider = team.chat.provider;
+  const fail = async (error: unknown, reason: string) => {
+    logError('production report failed', error, { team: team.name, reason });
+    await failDelivery(deps.db, key, claim.token, reason);
+  };
   try {
     const chat = await deps.chatFor(job.installationId, provider);
     if (!chat) {
-      await failDelivery(deps.db, key, claim.token, 'no_chat_connection');
+      await fail(new Error('no_chat_connection'), 'no_chat_connection');
       return;
     }
     if (!(await isChannelLinked(deps, job.installationId, provider, report.channel))) {
-      const reason = describeDeliveryError(spaceNotLinked(), provider);
-      await failDelivery(deps.db, key, claim.token, reason);
+      const error = spaceNotLinked();
+      await fail(error, describeDeliveryError(error, provider));
       return;
     }
     const stored =
       (await getProductionReport(deps.db, job.installationId, job.teamName, job.date)) ??
-      (await buildReport(deps, { installation, config, team, report, date: job.date, windowEnd }));
+      (await buildReport(deps, {
+        installation,
+        config,
+        team,
+        report,
+        date: job.date,
+        ...reportWindow(report, team, job.date),
+      }));
     if (stored.items.length === 0) {
       await setTeamReportCutoff(deps.db, job.installationId, job.teamName, stored.windowEnd);
       await completeDelivery(deps.db, key, claim.token, null);
@@ -416,7 +482,7 @@ export async function sendProductionReport(
       lang: team.language,
       team: team.name,
       from: localDate(stored.windowStart, team.timezone),
-      to: job.date,
+      to: addCalendarDays(job.date, -1),
       items: stored.items,
       environments,
     });
@@ -433,14 +499,8 @@ export async function sendProductionReport(
     await setTeamReportCutoff(deps.db, job.installationId, job.teamName, stored.windowEnd);
     await completeDelivery(deps.db, key, claim.token, last);
   } catch (error) {
-    if (error instanceof ReportModelUnavailable) {
-      logError('production report skipped: no model', error, { team: team.name });
-      await failDelivery(deps.db, key, claim.token, 'report_llm_unavailable');
-      return;
-    }
-    const reason =
-      error instanceof ReportItemFailed ? error.message : describeDeliveryError(error, provider);
-    await failDelivery(deps.db, key, claim.token, reason);
-    throw error;
+    const known = error instanceof ReportModelUnavailable || error instanceof ReportItemFailed;
+    await fail(error, known ? error.message : describeDeliveryError(error, provider));
+    if (!(error instanceof ReportModelUnavailable)) throw error;
   }
 }
