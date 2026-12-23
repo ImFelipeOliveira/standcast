@@ -22,7 +22,7 @@ const answerSchema = z.object({
 });
 
 const mergeSchema = z.object({
-  lines: z.array(z.object({ items: z.array(z.number()), text })),
+  lines: z.array(z.object({ items: z.array(z.coerce.number()), text })),
 });
 
 function systemPrompt(lang: Language): string {
@@ -167,8 +167,9 @@ export async function mergeItems(
   const { lines } = await withAttempts(async () =>
     parseAnswer(mergeSchema, await model.completeJson(request)),
   ).catch((error: unknown) => {
-    if (error instanceof TextModelError) return { lines: [] };
-    throw error;
+    if (!(error instanceof TextModelError)) throw error;
+    logError('production report lines not merged', error);
+    return { lines: [] };
   });
   const left = new Map(items.map((item, i) => [i + 1, item]));
   const merged: ReportItem[] = [];

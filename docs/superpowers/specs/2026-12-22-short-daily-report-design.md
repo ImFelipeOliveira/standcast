@@ -51,9 +51,11 @@ After the items of one environment are written, and when there are at least two,
 
 The code does not trust the answer to be complete:
 
-- A line is used only when its text has 1 to 200 characters after links and contacts are removed, and it covers at most 4 changes. The limit of 4 stops one vague line from standing in for the whole day.
-- A change that no usable line covers appears at the end with its own title.
-- If the call still fails after 3 attempts, for any model error, every change appears with its own title. The report is sent, because a lost day does not come back.
+- A line is used only when its text has 1 to 200 characters after links and contacts are removed, and it covers at most 4 changes. Otherwise the titles of its changes take its place. The limit of 4 stops one vague line from standing in for the whole day.
+- A change that no line covers appears at the end with its own title.
+- If the call fails for good, for any model error, every change appears with its own title and the failure is logged. The report is sent, because a lost day does not come back.
+
+The prompt also asks for what support needs to answer a customer: the names of features and partners as they are written, and limits such as "still turned off".
 
 Each covered `ReportItem` stores its text in a new optional `line`. Items keep their own title and links, because a later revert is matched by link and named by title. The items are already a JSON column, so there is no migration.
 

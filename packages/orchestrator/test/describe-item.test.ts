@@ -324,6 +324,17 @@ describe('mergeItems', () => {
     ]);
   });
 
+  test('numbers written as text count', async () => {
+    const answer = '{"lines":[{"items":["1","2","3","4"],"text":"Printing: x"}]}';
+    expect((await merged(answer)).map(([, line]) => line)).toEqual([
+      'Printing: x',
+      'Printing: x',
+      'Printing: x',
+      'Printing: x',
+      undefined,
+    ]);
+  });
+
   test('a change no line covers keeps its title, at the end', async () => {
     const answer = reply(
       [[4, 0, 9, 1.5], 'Printing: x'],
@@ -373,17 +384,30 @@ describe('mergeItems', () => {
     expect(first?.[1]).not.toMatch(/alice|@|acme/);
   });
 
-  test('a merge that keeps failing returns the changes as they were', async () => {
-    const cases: [string | Error, number][] = [
-      ['nope', DESCRIBE_ATTEMPTS],
-      ['{"lines":[{"items":"1","text":"x"}]}', DESCRIBE_ATTEMPTS],
-      [new TextModelError('timeout', 't'), DESCRIBE_ATTEMPTS],
-      [new TextModelError('rejected_key', 'k'), 1],
+  test('a merge that keeps failing returns the changes as they were and is logged', async () => {
+    const cases: [string | Error, number, string][] = [
+      ['nope SECRET-MARKER', DESCRIBE_ATTEMPTS, 'bad_response'],
+      ['{"lines":[{"items":"1","text":"x"}]}', DESCRIBE_ATTEMPTS, 'bad_response'],
+      [new TextModelError('timeout', 't'), DESCRIBE_ATTEMPTS, 'timeout'],
+      [new TextModelError('rejected_key', 'k'), 1, 'rejected_key'],
     ];
-    for (const [answer, calls] of cases) {
+    for (const [answer, calls, code] of cases) {
       const { model, requests } = fake(answer);
-      expect(await mergeItems(model, changes, 'en')).toEqual(changes);
+      const logged: unknown[][] = [];
+      const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+        logged.push(args);
+      });
+      try {
+        expect(await mergeItems(model, changes, 'en')).toEqual(changes);
+      } finally {
+        spy.mockRestore();
+      }
       expect(requests).toHaveLength(calls);
+      expect(logged.at(-1)).toEqual([
+        'production report lines not merged',
+        expect.objectContaining({ code }),
+      ]);
+      expect(JSON.stringify(logged)).not.toContain('SECRET-MARKER');
     }
   });
 
