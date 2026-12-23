@@ -153,7 +153,11 @@ export async function enqueueProductionReportsIfDue(
   }
 }
 
-type WindowPullRequests = { team: ItemPullRequest[]; outsideReverts: ItemPullRequest[] };
+type WindowPullRequests = {
+  team: ItemPullRequest[];
+  outsideReverts: ItemPullRequest[];
+  laterReverts: ItemPullRequest[];
+};
 type ReportBranch = { environment: ReportEnvironment; branch: string };
 
 async function teamMembers(deps: WorkerDeps, ctx: Context): Promise<Set<string>> {
@@ -183,14 +187,11 @@ async function windowPullRequests(
 ): Promise<WindowPullRequests> {
   const { installation, report } = ctx;
   const isMember = (row: ProductionPullRequestRow) => members.has(row.authorLogin.toLowerCase());
-  const candidates = (
-    await listProductionPullRequests(deps.db, {
-      installationId: installation.id,
-      branch,
-      after: ctx.windowStart,
-      upTo: ctx.windowEnd,
-    })
-  ).filter((row) => isMember(row) || row.isRevert);
+  const recorded = (after: Date, upTo: Date) =>
+    listProductionPullRequests(deps.db, { installationId: installation.id, branch, after, upTo });
+  const candidates = (await recorded(ctx.windowStart, ctx.windowEnd)).filter(
+    (row) => isMember(row) || row.isRevert,
+  );
   const live =
     environment === 'staging' && branch !== report.productionBranch
       ? await pullRequestsOnBranch(deps.db, {
@@ -203,11 +204,12 @@ async function windowPullRequests(
   const rows = candidates.filter(
     (row) => !live.some((l) => l.repository === row.repository && l.number === row.number),
   );
-  const found: WindowPullRequests = { team: [], outsideReverts: [] };
+  const found: WindowPullRequests = { team: [], outsideReverts: [], laterReverts: [] };
   if (rows.length === 0) return found;
+  const later = (await recorded(ctx.windowEnd, deps.now())).filter((row) => row.isRevert);
   const octokit = await deps.github.installationOctokit(installation.id);
   const fetched: { row: ProductionPullRequestRow; text: PullRequestText }[] = [];
-  for (const row of rows) {
+  for (const row of [...rows, ...later]) {
     const text = await deps.githubProduction.getPullRequestText(
       octokit,
       installation.accountLogin,
@@ -223,7 +225,8 @@ async function windowPullRequests(
     if (isInternal(text.title, row.authorLogin)) continue;
     if (!text.fromFork && bases.has(`${row.repository}\0${text.headRef}`)) continue;
     const pull = { ...text, repository: row.repository, reachedAt: row.reachedAt };
-    (isMember(row) ? found.team : found.outsideReverts).push(pull);
+    if (later.includes(row)) found.laterReverts.push(pull);
+    else (isMember(row) ? found.team : found.outsideReverts).push(pull);
   }
   return found;
 }
@@ -232,7 +235,7 @@ async function applyReverts(
   deps: WorkerDeps,
   ctx: Context,
   environment: ReportEnvironment,
-  { team, outsideReverts }: WindowPullRequests,
+  { team, outsideReverts, laterReverts }: WindowPullRequests,
 ): Promise<{ kept: ItemPullRequest[]; removed: ReportItem[] }> {
   const pulls = [...team, ...outsideReverts];
   const since = new Date(ctx.windowEnd.getTime() - REPORT_LOOKBACK_DAYS * DAY_MS);
@@ -246,17 +249,21 @@ async function applyReverts(
               item.kind !== 'removed' && (item.environment ?? 'production') === 'production',
           )
       : [];
-  const reverts = pulls.flatMap((pr) => {
+  const reverts = [...pulls, ...laterReverts].flatMap((pr) => {
     const t = revertTarget(pr.body);
     const url = t && `https://github.com/${t.owner}/${t.repo}/pull/${t.number}`.toLowerCase();
     return url ? [{ pr, url }] : [];
   });
   const inWindow = new Set(pulls.map((pr) => pr.url.toLowerCase()));
   const targets = new Set(reverts.map((r) => r.url));
-  const dropped = new Set([...reverts.map((r) => r.pr.url.toLowerCase()), ...targets]);
+  const standing = reverts.filter((r) => !targets.has(r.pr.url.toLowerCase()));
+  const dropped = new Set([
+    ...reverts.map((r) => r.pr.url.toLowerCase()),
+    ...standing.map((r) => r.url),
+  ]);
   const removed: ReportItem[] = [];
-  for (const { pr, url } of reverts) {
-    if (inWindow.has(url) || targets.has(pr.url.toLowerCase())) continue;
+  for (const { pr, url } of standing) {
+    if (inWindow.has(url) || laterReverts.includes(pr)) continue;
     const reported = earlier.find((item) => item.links.some((l) => l.url.toLowerCase() === url));
     if (!reported) continue;
     removed.push({

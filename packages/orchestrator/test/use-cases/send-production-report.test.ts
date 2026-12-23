@@ -362,6 +362,31 @@ describe('report window', () => {
     expect(await items('2026-11-26')).toEqual(['api#2']);
   });
 
+  test('a revert on the morning of the report keeps the change out of it, and is listed once if the change was already reported', async () => {
+    const morning = '2026-11-26T11:00:00.000Z';
+    const revert = (number: number, body: string): Pull => ({
+      text: pr(number, 'Revert "feat: change"', { body }),
+      reachedAt: morning,
+    });
+    const { items } = await send(
+      [
+        at(1, '2026-11-24T12:00:00.000Z'),
+        at(2, '2026-11-25T12:00:00.000Z'),
+        at(3, '2026-11-25T12:00:00.000Z'),
+        revert(4, 'Reverts acme/api#1'),
+        revert(5, 'Reverts acme/api#2'),
+        revert(6, 'no reverts line'),
+      ],
+      { frequency: 'daily' },
+      '2026-11-25',
+      '2026-11-26',
+      '2026-11-27',
+    );
+    expect(await items('2026-11-25')).toEqual(['api#1']);
+    expect(await items('2026-11-26')).toEqual(['api#3']);
+    expect(await items('2026-11-27')).toEqual(['api#6', 'api#4']);
+  });
+
   test('a weekly report covers the seven days before it', async () => {
     const { items, titles } = await send(
       [
@@ -823,6 +848,16 @@ describe('sendProductionReport', () => {
     });
     await sendProductionReport(deps, job);
     expect((await storedItems()).map((i) => [i.kind, i.title])).toEqual([['new', 'import']]);
+  });
+
+  test('a feature reverted and put back before the report is listed', async () => {
+    const { deps } = await setup([
+      { text: pr(1, 'feat: export') },
+      { text: pr(2, 'Revert "feat: export"', { body: 'Reverts acme/api#1' }) },
+      { text: pr(3, 'Revert "Revert "feat: export""', { body: 'Reverts acme/api#2' }) },
+    ]);
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.title)).toEqual(['export']);
   });
 
   test('a pull request recorded after the window end with an old reached_at goes in the next report', async () => {
