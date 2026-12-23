@@ -366,6 +366,17 @@ describe('mergeItems', () => {
     );
   });
 
+  test('a text the model repeats covers only the changes of its first line', async () => {
+    const answer = reply([[1, 2], 'Several fixes'], [[3, 4], 'Several fixes'], [[5], 'Stock: y']);
+    expect(await merged(answer)).toEqual([
+      ['A', 'Several fixes'],
+      ['B', 'Several fixes'],
+      ['C', undefined],
+      ['D', undefined],
+      ['E', 'Stock: y'],
+    ]);
+  });
+
   test('a change in two lines goes in the first', async () => {
     const answer = reply([[1, 2], 'Printing: x'], [[2, 3], 'Stock: y'], [[4, 5], 'Checkout: z']);
     expect(await merged(answer)).toEqual([

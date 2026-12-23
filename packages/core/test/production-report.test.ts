@@ -81,6 +81,12 @@ describe('buildProductionReport', () => {
     expect(lines(chunks)).toEqual([line, 'Export to CSV']);
   });
 
+  test('two changes with the same title and no line are both listed', () => {
+    const other = { links: [{ label: 'api#413', url: 'https://github.com/acme/api/pull/413' }] };
+    const chunks = report([item('Export to CSV'), item('Export to CSV', other)]);
+    expect(lines(chunks)).toEqual(['Export to CSV', 'Export to CSV']);
+  });
+
   test('a line has no summary and no links', () => {
     const [text] = texts(
       report([item('Export to CSV', { summary: 'Managers can download the board.' })]),

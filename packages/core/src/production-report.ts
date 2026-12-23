@@ -94,12 +94,11 @@ export function buildProductionReport(input: {
 
   for (const environment of ENVIRONMENTS) {
     for (const removed of [false, true]) {
-      const lines = new Set(
-        input.items
-          .filter((item) => (item.environment ?? 'production') === environment)
-          .filter((item) => (item.kind === 'removed') === removed)
-          .map((item) => item.line ?? item.title),
-      );
+      const lines = input.items
+        .filter((item) => (item.environment ?? 'production') === environment)
+        .filter((item) => (item.kind === 'removed') === removed)
+        .filter((item, i, all) => !item.line || all.findIndex((o) => o.line === item.line) === i)
+        .map((item) => item.line ?? item.title);
       for (const line of lines) {
         const own = { environment, removed, lines: [line] };
         const last = sections.at(-1);

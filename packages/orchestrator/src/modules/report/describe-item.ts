@@ -175,7 +175,11 @@ export async function mergeItems(
   const merged: ReportItem[] = [];
   for (const { items: numbers, text } of lines) {
     const line = clean(text, text.length);
-    const usable = line && line.length <= LINE_MAX && numbers.length <= LINE_ITEMS_MAX;
+    const usable =
+      line &&
+      line.length <= LINE_MAX &&
+      numbers.length <= LINE_ITEMS_MAX &&
+      !merged.some((item) => item.line === line);
     for (const number of numbers) {
       const item = left.get(number);
       if (item) merged.push(usable ? { ...item, line } : item);
