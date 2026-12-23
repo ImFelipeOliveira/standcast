@@ -1457,6 +1457,57 @@ teams:
     expect(posted[0]?.msg.fallbackText).toContain('export');
     expect(posted[0]?.msg.fallbackText).toContain('import');
     expect((await getDelivery(db, reportKey))?.status).toBe('sent');
+  test('an unlinked Google Chat space is logged with the team and the reason', async () => {
+    const parsed = parseConfig(`
+teams:
+  - name: Alpha
+    timezone: America/Sao_Paulo
+    remind_at: "09:00"
+    digest_at: "10:00"
+    managers: [alice]
+    members: [alice, bob]
+    chat: { provider: google-chat, channel: spaces/TEAM }
+`);
+    if (!parsed.ok) throw new Error('bad config');
+    const { deps } = await setup([{ text: pr(1, 'feat: export') }], {
+      cfg: parsed.config,
+      report: { channel: 'spaces/REPORTS' },
+    });
+    const logged = await errorsLogged(() => sendProductionReport(deps, job));
+    expect(logged.filter((l) => l[0] === 'production report failed')).toEqual([
+      [
+        'production report failed',
+        expect.objectContaining({
+          team: 'Alpha',
+          reason: 'space_not_linked: the space is not linked to this organization',
+        }),
+      ],
+    ]);
+  });
+
+  test('days that no report covers are logged once, by the next report', async () => {
+    const { deps, setNow } = await setup(
+      [{ text: pr(1, 'feat: export'), reachedAt: '2026-11-25T12:00:00.000Z' }],
+      { report: { frequency: 'daily' } },
+    );
+    const logged = await errorsLogged(async () => {
+      for (const date of ['2026-11-26', DATE]) {
+        setNow(new Date(`${date}T12:05:00.000Z`));
+        await sendProductionReport(deps, { ...job, date });
+      }
+    });
+    expect(logged.filter((l) => l[0] === 'production report days left out')).toEqual([
+      [
+        'production report days left out',
+        expect.objectContaining({
+          team: 'Alpha',
+          from: CUTOFF.toISOString(),
+          to: '2026-11-25T03:00:00.000Z',
+        }),
+      ],
+    ]);
+  });
+
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
     const row = await getDelivery(db, itemKey(2));
     expect(row).toMatchObject({ status: 'failed', error: `report_item_skipped: ${code} api#2` });

@@ -387,6 +387,13 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
   for (const { code, pullRequest } of tally.skipped) {
     logError('production report item skipped', { code }, { team: ctx.team.name, pullRequest });
   }
+  if (ctx.report.cutoffAt < ctx.windowStart) {
+    logError('production report days left out', new Error('days left out'), {
+      team: ctx.team.name,
+      from: ctx.report.cutoffAt.toISOString(),
+      to: ctx.windowStart.toISOString(),
+    });
+  }
   return saved;
 }
 
