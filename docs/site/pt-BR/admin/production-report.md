@@ -6,18 +6,18 @@ O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek
 
 ## O que conta como produção
 
-Cada time tem uma branch de produção, `main` por padrão. Quando um push chega a essa branch, o Standcast registra os pull requests por trás dele e o momento em que o push chegou ao Standcast. Esse momento decide em qual relatório o pull request entra. O relatório não o mostra.
+Cada time tem uma branch de produção, `main` por padrão. Quando um push chega a essa branch, o Standcast registra os pull requests por trás dele, em geral em segundos. A hora desse registro decide em qual relatório o pull request entra. O relatório não a mostra.
 
 - Só entram os pushes que chegarem depois de você ligar o relatório. Nada de antes é reportado.
 - A branch de produção é sempre registrada, mesmo quando o relatório cobre só homologação. Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito, mas só depois que o relatório passa a cobrir a homologação. Quando o relatório de outro time já registra essa branch, os pushes dela nos dias que este relatório cobre entram.
 - Um pull request que já chegou à produção, nos dias que este relatório cobre ou antes deles, não aparece em homologação. Isso inclui o merge da `main` de volta na branch de homologação.
 - Um pull request mergeado na `dev` não aparece no relatório até chegar a uma branch que o relatório cobre.
 - O relatório diário cobre o dia anterior, no fuso do time. Depois de dias sem expediente, ele começa no último dia útil: na segunda, cobre de sexta a domingo. O semanal cobre os sete dias anteriores. O que chega a uma branch no próprio dia do relatório entra no seguinte.
-- Quando você troca de semanal para diário, os dias entre o último relatório semanal e o dia útil anterior não são reportados. Quando você remove um ambiente, o que chegou a ele desde o último relatório não é reportado.
+- Uma troca de frequência, dia da semana, horário ou `workdays` pode deixar dias entre o último relatório e o primeiro depois da troca. Esses dias não são reportados. Por exemplo, ao trocar de semanal para diário, são os dias entre o último relatório semanal e o dia útil anterior. Quando você remove um ambiente, o que chegou a ele desde o último relatório não é reportado.
 - Só entram pull requests de membros do time. Times do GitHub contam. Quando o Standcast não consegue ler um time do GitHub por inteiro (não foi encontrado ou é grande demais), o relatório usa os membros que conseguiu ler, e as Configurações mostram esse time.
 - Reverts feitos por pessoas de fora do time, como quem está de plantão, também contam: o item do time que eles revertem sai do relatório, ou vai para **Retirado do ar** quando já foi reportado. Os outros pull requests dessas pessoas não entram.
 - Quando nada novo chegou aos ambientes que o relatório cobre, nada é publicado.
-- Um relatório que falha, por exemplo porque o GitHub ou o Linear está fora do ar, é tentado até 3 vezes nas duas horas depois do horário dele. Se ainda assim falhar, esses dias não são reportados: o próximo relatório não volta a eles. As últimas entregas com falha em **Configuração → Geral** mostram o motivo.
+- Um relatório que falha, por exemplo porque o GitHub ou o Linear está fora do ar, é tentado de novo 5 minutos e 90 minutos depois do horário dele, no mesmo dia. Se ainda assim falhar, esses dias não são reportados: o próximo relatório não volta a eles. O relatório aparece nas últimas entregas com falha em **Configuração → Geral**.
 
 ## 1. Configure a chave do DeepSeek
 
@@ -80,7 +80,7 @@ Todos os itens entram no relatório. Itens do mesmo assunto dividem uma linha, a
 - Pull requests de promoção, em que a branch de um ambiente é mesclada no próximo (por exemplo `dev` na `main`), ficam de fora. Eles são detectados pela estrutura: um pull request cuja branch de origem é a base de outro pull request no mesmo relatório e no mesmo repositório. O nome da branch não importa, e um pull request vindo de um fork nunca é tratado como promoção.
 - Pull requests viram um item só pelo card do Linear primeiro, depois pela chave do chamado na branch ou no título, depois pelo mesmo título. Ano e mês no nome da branch, como em `deploy-2026-12` ou `deploy-2026-12-10`, não são chave de chamado.
 - O revert de algo já reportado vai em **Retirado do ar**.
-- Uma funcionalidade e o revert dela no mesmo relatório somem os dois.
+- Uma funcionalidade e o revert dela no mesmo relatório somem os dois. Uma funcionalidade revertida no dia do relatório, antes de ele ser escrito, também fica de fora.
 - Um revert em homologação tira o item revertido quando os dois estão no mesmo relatório. Ele nunca aparece em **Retirado do ar**.
 - Um relatório longo continua em mais mensagens.
 

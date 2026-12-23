@@ -10,7 +10,7 @@ What changed in Standcast. Versions match the [GitHub releases](https://github.c
 
 ### Unreleased
 
-- Production report: now short, and only about the previous day. A daily report covers the day before it (on Monday, Friday to Sunday), and a weekly one the seven days before it. A report that fails is no longer added to the next one, so what went live on those days is not reported. Every change is still there, in short lines without summaries or links: changes about the same subject share a line, production comes first, and staging has a list of its own. See [Production report](/admin/production-report).
+- Production report: now short, and only about the previous day. A daily report covers the day before it (on Monday, Friday to Sunday), and a weekly one the seven days before it. A report that fails is tried again 5 and 90 minutes after its time. If it still fails, what went live on those days is not reported, because it is no longer added to the next one. Every change is still there, in short lines without summaries or links: changes about the same subject share a line, production comes first, and staging has a list of its own. See [Production report](/admin/production-report).
 
 ### 0.25.1 — 2026-12-17
 

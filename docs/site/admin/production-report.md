@@ -6,18 +6,18 @@ The text is written by DeepSeek for people who do not read code. The DeepSeek ke
 
 ## What counts as production
 
-Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time decides which report a pull request goes in. The report does not show it.
+Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it, normally within seconds. The time of that record decides which report a pull request goes in. The report does not show it.
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
 - The production branch is always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging. When another team's report already records that branch, its pushes on the days this report covers are included.
 - A pull request that already reached production, on the days this report covers or before them, is not listed under staging. This includes merging `main` back into the staging branch.
 - A pull request merged into `dev` is not in the report until it reaches a branch the report covers.
 - A daily report covers the day before it, in the team's time zone. After days off it starts at the last workday: on Monday it covers Friday to Sunday. A weekly report covers the seven days before it. What reaches a branch on the day of the report goes in the next one.
-- When you switch from weekly to daily, the days between the last weekly report and the previous workday are not reported. When you remove an environment, what reached it since the last report is not reported.
+- A change of frequency, weekday, time or `workdays` can leave days between the last report and the first one after the change. Those days are not reported. For example, when you switch from weekly to daily, they are the days between the last weekly report and the previous workday. When you remove an environment, what reached it since the last report is not reported.
 - Only pull requests by members of the team are listed. GitHub teams count. When Standcast cannot read a GitHub team in full (it was not found or is too large), the report uses the members it could read, and Settings shows that team.
 - Reverts by people outside the team, such as whoever is on call, are also considered: the team item they revert drops out of the report, or goes under **Removed** when it was already reported. Their other pull requests are not listed.
 - When nothing new reached the environments the report covers, nothing is posted.
-- A report that fails, for example because GitHub or Linear is unavailable, is tried up to 3 times within two hours of the report time. If it still fails, those days are not reported: the next report does not go back to them. The latest failed deliveries in **Settings → General** show the reason.
+- A report that fails, for example because GitHub or Linear is unavailable, is tried again 5 minutes and 90 minutes after the report time, on the same day. If it still fails, those days are not reported: the next report does not go back to them. The report is listed under the latest failed deliveries in **Settings → General**.
 
 ## 1. Set the DeepSeek key
 
@@ -80,7 +80,7 @@ Every item is in the report. Items about the same subject share a line, up to fo
 - Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same report and repository. Branch names do not matter, and a pull request from a fork is never treated as a promotion.
 - Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title. A year and month in a branch name, as in `deploy-2026-12` or `deploy-2026-12-10`, is not a ticket key.
 - A revert of something already reported goes under **Removed**.
-- A feature and its revert in the same report both disappear.
+- A feature and its revert in the same report both disappear. A feature reverted on the day of the report, before the report is written, is left out too.
 - A revert in staging drops the reverted item when both are in the same report. It is never listed under **Removed**.
 - A long report continues in more messages.
 

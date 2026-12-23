@@ -45,9 +45,11 @@ The window still needs its settle time, since a push recorded just before midnig
 
 The title names the days covered: one date, or the first and the last.
 
+A revert recorded after the window and before the report is written still counts: the change it undoes is left out, because support would tell customers it is available. That revert is listed under **Removed** only by the next report, and only when the change was already reported. A revert that was itself reverted undoes nothing.
+
 ### Merging
 
-After the items of one environment are written, and when there are at least two, one more call sends DeepSeek the numbered titles and summaries. It answers `{"lines":[{"items":[1,4],"text":"Printing: warning on screen when it fails, reprint of a single item"}]}`, with the changes customers notice most first.
+After the items of one environment are written, one more call sends DeepSeek the numbered titles and summaries. A single item is sent too, so that a limit in its summary, such as "still turned off", reaches the text. It answers `{"lines":[{"items":[1,4],"text":"Printing: warning on screen when it fails, reprint of a single item"}]}`, with the changes customers notice most first.
 
 The code does not trust the answer to be complete:
 
@@ -55,7 +57,7 @@ The code does not trust the answer to be complete:
 - A change that no line covers appears at the end with its own title.
 - If the call fails for good, for any model error, every change appears with its own title and the failure is logged. The report is sent, because a lost day does not come back.
 
-The prompt also asks for what support needs to answer a customer: the names of features and partners as they are written, and limits such as "still turned off".
+The prompt asks for at most 12 words per line and for what support needs to answer a customer: the names of features and partners as they are written, and the limits that decide whether a customer has the change. Without a Fixed heading, a fix titled by its symptom would read as a new problem, so both prompts ask for what works now.
 
 Each covered `ReportItem` stores its text in a new optional `line`. Items keep their own title and links, because a later revert is matched by link and named by title. The items are already a JSON column, so there is no migration.
 
@@ -82,6 +84,10 @@ Production comes first. Within an environment there is one list, without the New
 
 Every failed report is logged with the team and the reason. Until now only the missing key was, so a report that failed for another reason left no trace in the logs.
 
+A failed day no longer comes back in the next report, so the three attempts are spread out: at the report time, 5 minutes and 90 minutes after it. Before, the queue used them up in about ten minutes, less than a common outage. The tick now makes the later attempts, and the queue makes none by itself. A report that waits for a DeepSeek key still goes out as soon as the key is saved.
+
+When a report goes out and there are days between the last report and its first day, it logs them (`production report days left out`). That covers what leaves no failed delivery, such as a worker that was down or a change of settings.
+
 ### Docs
 
 The English and pt-BR production report pages and both changelogs.
@@ -89,6 +95,7 @@ The English and pt-BR production report pages and both changelogs.
 ## Risks
 
 - **A failed day is not reported anywhere.** Accepted with the previous-day rule. The delivery and the log show the reason.
-- **Switching from weekly to daily** leaves out the days between the last weekly report and the previous workday.
+- **A change of frequency, weekday, time or workdays** can leave out the days between the last report and the first one after the change. They are logged.
+- **A report set to 22:30 or later** has no third attempt, because the last one would fall on the next day.
 - **DeepSeek can list a change in a line and not mention it in the text.** The limit of 4 changes per line keeps that small. Code cannot check it.
 - **A very long list**, such as a weekly report with well over a hundred changes, can pass the 60 second limit of a model call and come out as titles.
