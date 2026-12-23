@@ -32,6 +32,7 @@ import {
   SEND_PRODUCTION_REPORT_JOB,
   sendProductionReport,
   WINDOW_SETTLE_MS,
+  type WorkerDeps,
 } from '../../src';
 import { config, type FakeOptions, fakeChat, fakeDeps, INST, linkSpace, seedOrg } from './fakes';
 
@@ -896,22 +897,6 @@ describe('sendProductionReport', () => {
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(CUTOFF);
   });
 
-  test('without a model the skip is logged with the team name', async () => {
-    const { deps } = await setup([{ text: pr(1, 'feat: export') }], { textModel: null });
-    const logged: unknown[][] = [];
-    const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      logged.push(args);
-    });
-    try {
-      await sendProductionReport(deps, job);
-    } finally {
-      spy.mockRestore();
-    }
-    expect(logged.find((l) => l[0] === 'production report skipped: no model')?.[1]).toMatchObject({
-      team: 'Alpha',
-    });
-  });
-
   test('a rejected key during the build fails the delivery with report_llm_unavailable and no further item is sent to the model', async () => {
     const model = rewriter(() => {
       throw new TextModelError('rejected_key', 'bad key');
@@ -1351,6 +1336,51 @@ teams:
     }
     return logged;
   }
+
+  test('a report that fails is logged with the team and the reason', async () => {
+    const failures: [string, string, (deps: WorkerDeps) => void][] = [
+      ['no_chat_connection', 'no_chat_connection', (deps) => (deps.chatFor = async () => null)],
+      [
+        'report_llm_unavailable',
+        'report_llm_unavailable',
+        (deps) => (deps.textModelFor = async () => null),
+      ],
+      [
+        'report_llm_failed: timeout api#1',
+        'report_llm_failed: timeout api#1',
+        (deps) => {
+          const { textModel } = rewriter(() => {
+            throw new TextModelError('timeout', 'slow');
+          });
+          deps.textModelFor = async () => textModel;
+        },
+      ],
+      [
+        'internal_error: unexpected error',
+        'github down',
+        (deps) => {
+          deps.githubProduction.getPullRequestText = async () => {
+            throw new Error('github down');
+          };
+        },
+      ],
+    ];
+    for (const [i, [reason, message, breakIt]] of failures.entries()) {
+      const date = `2026-11-${23 + i}`;
+      const { deps } = await setup(
+        [{ text: pr(1, 'feat: export'), reachedAt: '2026-11-21T12:00:00.000Z' }],
+        { report: { cutoff: CUTOFF } },
+      );
+      breakIt(deps);
+      const logged = await errorsLogged(() =>
+        sendProductionReport(deps, { ...job, date }).catch(() => {}),
+      );
+      expect(logged.filter((l) => l[0] === 'production report failed')).toEqual([
+        ['production report failed', expect.objectContaining({ team: 'Alpha', reason, message })],
+      ]);
+      expect((await getDelivery(db, { ...reportKey, date }))?.error).toBe(reason);
+    }
+  });
 
   async function expectSecondLeftOut(fail: () => string, code: string) {
     const model = rewriter((user) => (user.includes('RAW-TITLE-MARKER') ? fail() : written(user)));

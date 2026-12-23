@@ -409,15 +409,19 @@ export async function sendProductionReport(
   const claim = await claimDelivery(deps.db, key);
   if (claim.status !== 'claimed') return;
   const provider = team.chat.provider;
+  const fail = async (error: unknown, reason: string) => {
+    logError('production report failed', error, { team: team.name, reason });
+    await failDelivery(deps.db, key, claim.token, reason);
+  };
   try {
     const chat = await deps.chatFor(job.installationId, provider);
     if (!chat) {
-      await failDelivery(deps.db, key, claim.token, 'no_chat_connection');
+      await fail(new Error('no_chat_connection'), 'no_chat_connection');
       return;
     }
     if (!(await isChannelLinked(deps, job.installationId, provider, report.channel))) {
-      const reason = describeDeliveryError(spaceNotLinked(), provider);
-      await failDelivery(deps.db, key, claim.token, reason);
+      const error = spaceNotLinked();
+      await fail(error, describeDeliveryError(error, provider));
       return;
     }
     const stored =
@@ -458,14 +462,8 @@ export async function sendProductionReport(
     await setTeamReportCutoff(deps.db, job.installationId, job.teamName, stored.windowEnd);
     await completeDelivery(deps.db, key, claim.token, last);
   } catch (error) {
-    if (error instanceof ReportModelUnavailable) {
-      logError('production report skipped: no model', error, { team: team.name });
-      await failDelivery(deps.db, key, claim.token, 'report_llm_unavailable');
-      return;
-    }
-    const reason =
-      error instanceof ReportItemFailed ? error.message : describeDeliveryError(error, provider);
-    await failDelivery(deps.db, key, claim.token, reason);
-    throw error;
+    const known = error instanceof ReportModelUnavailable || error instanceof ReportItemFailed;
+    await fail(error, known ? error.message : describeDeliveryError(error, provider));
+    if (!(error instanceof ReportModelUnavailable)) throw error;
   }
 }
