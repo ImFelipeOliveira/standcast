@@ -111,12 +111,16 @@ const enableReport = (
     over.cutoff ?? CUTOFF,
   );
 
+const isMerge = (user: string) => user.startsWith('<changes>');
+const NO_LINES = '{"lines":[]}';
+
 function rewriter(
   answer: (user: string) => string | Promise<string> = () => '{"kind":"new","title":"Rewritten"}',
 ) {
   const calls: string[] = [];
   const textModel: TextModel = {
     completeJson: async ({ user }) => {
+      if (isMerge(user)) return NO_LINES;
       calls.push(user);
       return answer(user);
     },
@@ -132,6 +136,7 @@ const titleOf = (user: string) => /^Pull request: (.*)$/m.exec(user)?.[1] ?? '';
 
 const titleModel: TextModel = {
   completeJson: async ({ user }) => {
+    if (isMerge(user)) return NO_LINES;
     const title = titleOf(user);
     return JSON.stringify({
       kind: /^fix/i.test(title) ? 'fixed' : 'new',
@@ -706,7 +711,7 @@ describe('sendProductionReport', () => {
     expect((await storedItems()).map((i) => i.title)).toEqual(['export']);
   });
 
-  test('a revert of an item reported in an earlier report becomes Removed with the stored title', async () => {
+  test('a revert of an item reported in an earlier report becomes Removed with its own title, not the line it shared', async () => {
     const { deps } = await setup([
       { text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#9' }) },
       { text: pr(11, 'feat: import'), reachedAt: '2026-11-24T12:00:00.000Z' },
@@ -720,6 +725,7 @@ describe('sendProductionReport', () => {
         {
           kind: 'new',
           title: 'Export to CSV',
+          line: 'Reports: export to CSV, filters',
           liveSince: '2026-11-18T12:00:00.000Z',
           links: [{ label: 'api#9', url: 'https://github.com/acme/api/pull/9' }],
         },
@@ -1102,6 +1108,66 @@ teams:
     expect(at('Live in production')).toBeLessThan(at('export'));
     expect(at('export')).toBeLessThan(at('In staging'));
     expect(at('In staging')).toBeLessThan(at('pix'));
+  });
+
+  const mergingModel = (merge: (user: string) => string): TextModel => ({
+    completeJson: async (request) =>
+      isMerge(request.user) ? merge(request.user) : titleModel.completeJson(request),
+  });
+  const twoEnvironments: Pull[] = [
+    { text: pr(1, 'feat: printing warning') },
+    { text: pr(2, 'fix: reprint') },
+    { text: pr(3, 'feat: export') },
+    { text: pr(4, 'feat: pix'), branch: 'homolog' },
+    { text: pr(5, 'feat: pix receipt'), branch: 'homolog' },
+  ];
+
+  test('changes about the same subject share a line, merged within each environment', async () => {
+    const textModel = mergingModel((user) =>
+      user.includes('pix')
+        ? '{"lines":[{"items":[2,1],"text":"Pix: payment and receipt"}]}'
+        : '{"lines":[{"items":[2,1],"text":"Printing: warning and reprint"}]}',
+    );
+    const { deps, posted } = await setup(twoEnvironments, { report: BOTH, textModel });
+    await sendProductionReport(deps, job);
+    expect(posted.map((p) => p.msg.fallbackText.split('\n').slice(1))).toEqual([
+      [
+        'Live in production',
+        '- Printing: warning and reprint',
+        '- export',
+        '---',
+        'In staging',
+        '- Pix: payment and receipt',
+      ],
+    ]);
+    expect((await storedItems()).map((i) => [i.title, i.links[0]?.label])).toEqual([
+      ['pix receipt', 'api#5'],
+      ['pix', 'api#4'],
+      ['reprint', 'api#2'],
+      ['printing warning', 'api#1'],
+      ['export', 'api#3'],
+    ]);
+  });
+
+  test('a merge that fails still sends every change, by title', async () => {
+    const textModel = mergingModel(() => {
+      throw new TextModelError('timeout', 'slow');
+    });
+    const { deps, posted } = await setup(twoEnvironments, { report: BOTH, textModel });
+    await sendProductionReport(deps, job);
+    expect(posted.map((p) => p.msg.fallbackText.split('\n').slice(1))).toEqual([
+      [
+        'Live in production',
+        '- printing warning',
+        '- reprint',
+        '- export',
+        '---',
+        'In staging',
+        '- pix',
+        '- pix receipt',
+      ],
+    ]);
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
   });
 
   test('a pull request already in production is not listed under staging', async () => {

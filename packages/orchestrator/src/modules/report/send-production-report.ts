@@ -47,7 +47,7 @@ import { resolveTeamMembership } from '../../teams';
 import { isChannelLinked } from '../chat/chat';
 import { describeDeliveryError, spaceNotLinked } from '../delivery/delivery-error';
 import type { CardText } from '../linear/project-tracker';
-import { describeItem } from './describe-item';
+import { describeItem, mergeItems } from './describe-item';
 import {
   cardIdentifiers,
   groupKey,
@@ -333,7 +333,8 @@ async function describeAll(
     }
   };
   await Promise.all(Array.from({ length: Math.min(DESCRIBE_CONCURRENCY, sources.length) }, lane));
-  return items.filter((item): item is ReportItem => item !== null);
+  const written = items.filter((item): item is ReportItem => item !== null);
+  return mergeItems(model, written, ctx.team.language);
 }
 
 async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionReportRow> {
