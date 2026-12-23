@@ -64,7 +64,6 @@ export const REPORT_LOOKBACK_DAYS = 90;
 export const WINDOW_SETTLE_MS = 60_000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const KIND_ORDER = { new: 0, fixed: 1, removed: 2 };
 
 export class ReportModelUnavailable extends Error {
   constructor() {
@@ -346,10 +345,8 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
     const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
     const sources = await groupByCard(deps, ctx, kept);
     const described = await describeAll(deps, ctx, sources, tally);
-    const sorted = [...described, ...removed].sort(
-      (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.liveSince.localeCompare(b.liveSince),
-    );
-    items.push(...sorted.map((item) => ({ ...item, environment: branch.environment })));
+    const { environment } = branch;
+    items.push(...[...described, ...removed].map((item) => ({ ...item, environment })));
   }
   const [first] = tally.skipped;
   if (first && tally.written === 0) throw new ReportItemFailed(first.code, first.pullRequest);

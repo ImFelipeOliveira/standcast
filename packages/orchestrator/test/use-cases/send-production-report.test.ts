@@ -857,7 +857,9 @@ describe('sendProductionReport', () => {
 
   test('a retry reuses the stored report and does not repost a chunk already sent', async () => {
     let title = 'First';
-    const model = rewriter(() => `{"kind":"new","title":"${title} ${'x'.repeat(110)}"}`);
+    const model = rewriter(
+      (user) => `{"kind":"new","title":"${title} ${titleOf(user)} ${'x'.repeat(90)}"}`,
+    );
     const pulls = Array.from({ length: 30 }, (_, i) => ({ text: pr(i + 1, `feat: item ${i}`) }));
     const { deps, posted, hooks, failWith } = await setup(pulls, { textModel: model.textModel });
     hooks.afterSend = async () => {
@@ -1083,7 +1085,7 @@ teams:
       ],
     });
 
-  test('both lists staging and production items in one message, staging first', async () => {
+  test('both lists production and staging items in one message, production first', async () => {
     const { deps, posted } = await setup(
       [{ text: pr(1, 'feat: pix'), branch: 'homolog' }, { text: pr(2, 'feat: export') }],
       { report: BOTH },
@@ -1096,10 +1098,10 @@ teams:
     expect(posted).toHaveLength(1);
     const text = posted[0]?.msg.fallbackText ?? '';
     const at = (s: string) => text.indexOf(s);
-    expect(at('In staging')).toBeGreaterThan(-1);
-    expect(at('In staging')).toBeLessThan(at('pix'));
-    expect(at('pix')).toBeLessThan(at('Live in production'));
+    expect(at('Live in production')).toBeGreaterThan(-1);
     expect(at('Live in production')).toBeLessThan(at('export'));
+    expect(at('export')).toBeLessThan(at('In staging'));
+    expect(at('In staging')).toBeLessThan(at('pix'));
   });
 
   test('a pull request already in production is not listed under staging', async () => {
