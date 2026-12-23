@@ -4,6 +4,11 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
+## 0.25.2 — 2026-12-23
+
+- No public API changes.
+
+
 ## 0.25.1 — 2026-12-17
 
 - No public API changes.
