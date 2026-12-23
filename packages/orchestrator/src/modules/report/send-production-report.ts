@@ -270,19 +270,22 @@ async function applyReverts(
     ...reverts.map((r) => r.pr.url.toLowerCase()),
     ...standing.map((r) => r.url),
   ]);
-  const removed: ReportItem[] = [];
+  const removed = new Map<ReportItem, ReportItem>();
   for (const { pr, url } of standing) {
     if (inWindow.has(url) || laterReverts.includes(pr)) continue;
     const reported = earlier.find((item) => item.links.some((l) => l.url.toLowerCase() === url));
-    if (!reported || removed.some((r) => r.title === reported.title)) continue;
-    removed.push({
+    if (!reported || removed.has(reported)) continue;
+    removed.set(reported, {
       kind: 'removed',
       title: reported.title,
       liveSince: pr.reachedAt.toISOString(),
       links: [{ label: githubRefLabel(pr.url) ?? pr.url, url: pr.url }],
     });
   }
-  return { kept: team.filter((pr) => !dropped.has(pr.url.toLowerCase())), removed };
+  return {
+    kept: team.filter((pr) => !dropped.has(pr.url.toLowerCase())),
+    removed: [...removed.values()],
+  };
 }
 
 async function groupByCard(

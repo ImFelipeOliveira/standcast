@@ -833,6 +833,30 @@ describe('sendProductionReport', () => {
     ]);
   });
 
+  test('reverts of two reported items with the same title list both under Removed', async () => {
+    const { deps } = await setup([
+      { text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#8' }) },
+      { text: pr(11, 'Revert "feat: export again"', { body: 'Reverts acme/api#9' }) },
+    ]);
+    await saveProductionReport(db, INST, {
+      teamName: 'Alpha',
+      date: '2026-11-20',
+      windowStart: new Date('2026-11-13T12:00:00.000Z'),
+      windowEnd: CUTOFF,
+      items: [8, 9].map((number) => ({
+        kind: 'new',
+        title: 'Export to CSV',
+        liveSince: '2026-11-18T12:00:00.000Z',
+        links: [{ label: `api#${number}`, url: `https://github.com/acme/api/pull/${number}` }],
+      })),
+    });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.kind, i.title, i.links[0]?.label])).toEqual([
+      ['removed', 'Export to CSV', 'api#10'],
+      ['removed', 'Export to CSV', 'api#11'],
+    ]);
+  });
+
   test('a window with only a revert of an earlier reported item needs no model', async () => {
     const { deps, posted } = await setup(
       [{ text: pr(10, 'Revert "feat: export"', { body: 'Reverts acme/api#9' }) }],
