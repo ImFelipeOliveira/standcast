@@ -215,6 +215,30 @@ describe('enqueueProductionReportsIfDue', () => {
     expect(await due('2026-11-25T12:05:00.000Z')).toBe(0);
   });
 
+  test('a report that keeps failing is tried at its time, 5 minutes and 90 minutes after it', async () => {
+    const { deps, queue } = await setup([{ text: pr(1, 'feat: export') }]);
+    deps.githubProduction.getPullRequestText = async () => {
+      throw new Error('github down');
+    };
+    await queue.work<typeof job>(
+      SEND_PRODUCTION_REPORT_JOB,
+      (data) => sendProductionReport(deps, data),
+      { policies: ['keyed'] },
+    );
+    const attemptsBy = async (time: string) => {
+      const now = new Date(`${DATE}T${time}Z`);
+      await enqueueProductionReportsIfDue(deps, { id: INST, config: config() }, now);
+      await queue.drain();
+      return (await getDelivery(db, reportKey))?.attempts;
+    };
+    expect(await attemptsBy('12:00:00.000')).toBe(1);
+    expect(await attemptsBy('12:04:59.999')).toBe(1);
+    expect(await attemptsBy('12:05:00.000')).toBe(2);
+    expect(await attemptsBy('13:29:59.999')).toBe(2);
+    expect(await attemptsBy('13:30:00.000')).toBe(3);
+    expect(await attemptsBy('13:45:00.000')).toBe(3);
+  });
+
   test('a report set to midnight waits until the day before has settled', async () => {
     await seedOrg(config());
     await enableReport({ frequency: 'daily', time: '00:00' });

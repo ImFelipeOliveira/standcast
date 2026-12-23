@@ -6,6 +6,7 @@ import {
   isDue,
   isWorkday,
   localDate,
+  localInstant,
   type MessageRef,
   previousWorkday,
   type ReportEnvironment,
@@ -63,7 +64,10 @@ export const DESCRIBE_CONCURRENCY = 4;
 export const REPORT_LOOKBACK_DAYS = 90;
 export const WINDOW_SETTLE_MS = 60_000;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const SECOND_TRY_MS = 5 * MINUTE_MS;
+const THIRD_TRY_MS = 90 * MINUTE_MS;
 
 export class ReportModelUnavailable extends Error {
   constructor() {
@@ -131,13 +135,20 @@ export async function enqueueProductionReportsIfDue(
     const job = { installationId: installation.id, teamName: team.name, date };
     const row = await getDelivery(deps.db, reportKey(job));
     if (row?.status === 'sent') continue;
-    if (row?.status === 'failed' && row.attempts >= MAX_DELIVERY_ATTEMPTS) continue;
-    if (row?.status === 'failed' && row.error?.startsWith('report_llm_unavailable')) {
-      const llm = await getLlmSettings(deps.db, installation.id);
-      if (!llm || llm.rejectedAt) continue;
+    if (row?.status === 'failed') {
+      if (row.attempts >= MAX_DELIVERY_ATTEMPTS) continue;
+      if (row.error?.startsWith('report_llm_unavailable')) {
+        const llm = await getLlmSettings(deps.db, installation.id);
+        if (!llm || llm.rejectedAt) continue;
+      } else {
+        const wait = row.attempts === 1 ? SECOND_TRY_MS : THIRD_TRY_MS;
+        const dueAt = localInstant(date, report.time, team.timezone);
+        if (now.getTime() < dueAt.getTime() + wait) continue;
+      }
     }
     await deps.queue.enqueue(SEND_PRODUCTION_REPORT_JOB, job, {
       singletonKey: `production-report:${installation.id}:${team.name}:${date}`,
+      retryLimit: 0,
     });
   }
 }
