@@ -118,6 +118,15 @@ function reportWindow(
   return { windowStart: new Date(start), windowEnd: new Date(end) };
 }
 
+function dueReportDate(now: Date, report: TeamReportRow, team: TeamConfig): string | undefined {
+  const today = localDate(now, team.timezone);
+  return [today, addCalendarDays(today, -1)].find(
+    (date) =>
+      (report.frequency === 'daily' ? isWorkday(date, team) : weekdayOf(date) === report.weekday) &&
+      isDue(now, date, report.time, team.timezone),
+  );
+}
+
 export async function enqueueProductionReportsIfDue(
   deps: Pick<WorkerDeps, 'db' | 'queue'>,
   installation: { id: number; config: StandcastConfig },
@@ -126,10 +135,8 @@ export async function enqueueProductionReportsIfDue(
   for (const report of await listTeamReports(deps.db, installation.id)) {
     const team = installation.config.teams.find((t) => t.name === report.teamName);
     if (!report.enabled || !team) continue;
-    const date = localDate(now, team.timezone);
-    if (report.frequency === 'daily' ? !isWorkday(date, team) : weekdayOf(date) !== report.weekday)
-      continue;
-    if (!isDue(now, date, report.time, team.timezone)) continue;
+    const date = dueReportDate(now, report, team);
+    if (!date) continue;
     const dayStart = startOfLocalDay(date, team.timezone);
     if (now.getTime() < dayStart.getTime() + WINDOW_SETTLE_MS) continue;
     const job = { installationId: installation.id, teamName: team.name, date };
