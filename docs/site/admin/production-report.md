@@ -1,22 +1,23 @@
 # Production report
 
-The production report tells sales and support what reached production, staging or both, in plain language. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
+The production report tells sales and support what reached production, staging or both on the previous day, in plain language and short lines. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
 
-The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. Standcast checks every minute: if the first check after a key is saved comes within two hours of the report time and before midnight in the team's time zone, it sends that day's report. Otherwise the next report covers the window.
+The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. Standcast checks every minute: if the first check after a key is saved comes within two hours of the report time and before midnight in the team's time zone, it sends that day's report. Otherwise there is no report that day, and the next one does not make up for it.
 
 ## What counts as production
 
-Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time decides which report a pull request goes in and the order of the items. The report does not show it.
+Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it and when the push reached Standcast. That time decides which report a pull request goes in. The report does not show it.
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
-- The production branch is always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging. When another team's report already records that branch, its pushes in this report's window are included.
-- A pull request that already reached production, in this report's window or before it, is not listed under staging. This includes merging `main` back into the staging branch.
+- The production branch is always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging. When another team's report already records that branch, its pushes on the days this report covers are included.
+- A pull request that already reached production, on the days this report covers or before them, is not listed under staging. This includes merging `main` back into the staging branch.
 - A pull request merged into `dev` is not in the report until it reaches a branch the report covers.
-- A report covers the time since the previous report, up to 60 seconds before it runs, so a push still being recorded is not missed. Switching frequency loses nothing. Removing an environment drops that environment's pull requests recorded since the last report.
+- A daily report covers the day before it, in the team's time zone. After days off it starts at the last workday: on Monday it covers Friday to Sunday. A weekly report covers the seven days before it. What reaches a branch on the day of the report goes in the next one.
+- When you switch from weekly to daily, the days between the last weekly report and the previous workday are not reported. When you remove an environment, what reached it since the last report is not reported.
 - Only pull requests by members of the team are listed. GitHub teams count. When Standcast cannot read a GitHub team in full (it was not found or is too large), the report uses the members it could read, and Settings shows that team.
 - Reverts by people outside the team, such as whoever is on call, are also considered: the team item they revert drops out of the report, or goes under **Removed** when it was already reported. Their other pull requests are not listed.
 - When nothing new reached the environments the report covers, nothing is posted.
-- A report that fails loses no items: the next one picks them up. When GitHub or Linear is unavailable, the report fails and is retried.
+- A report that fails, for example because GitHub or Linear is unavailable, is tried up to 3 times within two hours of the report time. If it still fails, those days are not reported: the next report does not go back to them. The latest failed deliveries in **Settings → General** show the reason.
 
 ## 1. Set the DeepSeek key
 
@@ -26,9 +27,9 @@ An organization admin does this once for the organization. In the [web app](/adm
 2. Paste it in the key field and choose the model. The default is `deepseek-chat`.
 3. Save.
 
-The key is write only. The panel shows its last four characters. If DeepSeek rejects the key with a 401, the panel flags it and the report is not sent until you replace it. The window stays open, so nothing is lost.
+The key is write only. The panel shows its last four characters. If DeepSeek rejects the key with a 401, the panel flags it and the report is not sent until you replace it. The days without a report are not reported later.
 
-When a key is set, Standcast sends DeepSeek the title and description of each pull request, and the title and description of its linked Linear card. Raw pull request bodies and card descriptions are never stored. The rewritten items are stored for 90 days.
+When a key is set, Standcast sends DeepSeek the title and description of each pull request, and the title and description of its linked Linear card. It then sends the rewritten items once more, to join the ones about the same subject. Raw pull request bodies and card descriptions are never stored. The rewritten items are stored for 90 days.
 
 ## 2. Set up a team's report
 
@@ -56,17 +57,31 @@ A team removed from `standcast.yml` keeps its settings, but its report stops.
 
 ## What the report looks like
 
-The title says "Live in production", "In staging" or "Staging and production", followed by the date. A one-day window shows the date once. When both environments are chosen but only one has items, the title names that environment.
+The report is one short list per environment, production first. This is an example:
 
-The main message is a list with one line per item: the title, an em dash and a short summary written by the model (only the title when the model writes no summary), and links to the pull requests and the card. There are no thread replies. The text is in the team's language. Items are grouped under **New** and **Fixed**; **Removed** is production only, shown only when something already reported was reverted, and shows the item's title with a link to the revert pull request.
+```
+Production and staging · Payments · 2026-12-21
 
-With both environments, the message has a staging block first ("In staging"), then a divider, then a production block ("Live in production"). Each block has its own New, Fixed and Removed sections. A block with no items is left out.
+Live in production
+• Printing: warning on screen when it fails, reprint of a single item
+• Receipts: each store can print its own tax ID
+• Checkout: no longer freezes on a slow connection
 
-- Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same window and repository. Branch names do not matter, and a pull request from a fork is never treated as a promotion.
+In staging
+• Stock: see and move products between stores
+```
+
+The title says "Live in production", "In staging" or "Production and staging", followed by the day, or the first and last day, that the report covers. An environment with no items is left out. When both are chosen but only one has items, the title names that one.
+
+Every item is in the report. Items about the same subject share a line, up to four per line, and the lines customers notice most come first. The text is in the team's language. There are no links and no thread replies.
+
+**Removed** is a separate list, in production only. It appears only when something already reported was reverted.
+
+- Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same report and repository. Branch names do not matter, and a pull request from a fork is never treated as a promotion.
 - Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title. A year and month in a branch name, as in `deploy-2026-12` or `deploy-2026-12-10`, is not a ticket key.
 - A revert of something already reported goes under **Removed**.
 - A feature and its revert in the same report both disappear.
-- A revert in staging drops the reverted item when both are in the same window. It is never listed under **Removed**.
+- A revert in staging drops the reverted item when both are in the same report. It is never listed under **Removed**.
 - A long report continues in more messages.
 
 ## What is left out
@@ -80,7 +95,8 @@ With both environments, the message has a staging block first ("In staging"), th
 Each item is written on its own, with 3 attempts. No item is ever sent with its raw title.
 
 - If DeepSeek cannot write one item, because its reply is unreadable or DeepSeek refuses that item's text, the report goes out without it. The latest failed deliveries in **Settings → General** list the item, with the error code and the pull request.
-- If DeepSeek fails in any other way (it times out, is down, has no balance left, or limits the rate), or no item could be written, the report is not sent and is tried again. The panel shows the error code and the pull request it was writing.
+- If DeepSeek cannot join the items into lines, or leaves one out, those items go in the report with a line of their own.
+- If DeepSeek fails in any other way while it writes the items (it times out, is down, has no balance left, or limits the rate), or no item could be written, the report is not sent and is tried again. The panel shows the error code and the pull request it was writing.
 
 ## Tip: a "For the customer" section
 

@@ -10,6 +10,8 @@ O que mudou no Standcast. As versões são as mesmas dos [releases no GitHub](ht
 
 ### Não lançado
 
+- Relatório de produção: agora curto e só do dia anterior. O diário cobre o dia anterior (na segunda, de sexta a domingo), e o semanal, os sete dias anteriores. Um relatório que falha não é mais somado ao seguinte, então o que entrou no ar nesses dias não é reportado. Todas as mudanças continuam no relatório, em linhas curtas, sem resumo nem links: mudanças do mesmo assunto dividem uma linha, a produção vem primeiro e a homologação tem uma lista própria. Veja [Relatório de produção](/pt-BR/admin/production-report).
+
 ### 0.25.1 — 17/12/2026
 
 - Em clientes que dizem suportar formulários mas nunca os mostram, como o app desktop do Claude, enviar a daily não falha mais sempre com `not_confirmed`. Quando o formulário de confirmação volta sem confirmação mais rápido do que uma pessoa responderia, nada é enviado, e o agente confirma a daily com você no chat até o fim da sessão.
