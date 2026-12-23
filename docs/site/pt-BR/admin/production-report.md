@@ -2,7 +2,7 @@
 
 O relatório de produção conta para vendas e suporte o que chegou à produção, à homologação ou a ambas no dia anterior, em linguagem simples e linhas curtas. O Standcast publica o relatório num canal do Slack ou num espaço do Google Chat escolhido para cada time, em geral o de vendas ou o de suporte. Ele lista novidades e correções, sem nome de ninguém.
 
-O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek é obrigatória. Sem ela, ou com uma chave rejeitada, o relatório não é enviado e o painel mostra o motivo. O Standcast confere a cada minuto: se a primeira conferência depois que a chave é salva acontece até duas horas depois do horário do relatório e antes da meia-noite no fuso do time, ela envia o relatório do dia. Senão, não há relatório nesse dia, e o próximo não compensa a falta.
+O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek é obrigatória. Sem ela, ou com uma chave rejeitada, o relatório não é enviado e o painel mostra o motivo. O Standcast confere a cada minuto: se a primeira conferência depois que a chave é salva acontece até duas horas depois do horário do relatório, ela envia o relatório do dia. Senão, não há relatório nesse dia, e o próximo não compensa a falta.
 
 ## O que conta como produção
 
@@ -17,7 +17,7 @@ Cada time tem uma branch de produção, `main` por padrão. Quando um push chega
 - Só entram pull requests de membros do time. Times do GitHub contam. Quando o Standcast não consegue ler um time do GitHub por inteiro (não foi encontrado ou é grande demais), o relatório usa os membros que conseguiu ler, e as Configurações mostram esse time.
 - Reverts feitos por pessoas de fora do time, como quem está de plantão, também contam: o item do time que eles revertem sai do relatório, ou vai para **Retirado do ar** quando já foi reportado. Os outros pull requests dessas pessoas não entram.
 - Quando nada novo chegou aos ambientes que o relatório cobre, nada é publicado.
-- Um relatório que falha, por exemplo porque o GitHub ou o Linear está fora do ar, é tentado de novo 5 minutos e 90 minutos depois do horário dele, no mesmo dia. Se ainda assim falhar, esses dias não são reportados: o próximo relatório não volta a eles. O relatório aparece nas últimas entregas com falha em **Configuração → Geral**.
+- Um relatório que falha, por exemplo porque o GitHub ou o Linear está fora do ar, é tentado de novo 5 minutos e 90 minutos depois do horário dele. Se ainda assim falhar, esses dias não são reportados: o próximo relatório não volta a eles. O relatório aparece nas últimas entregas com falha em **Configuração → Geral**.
 
 ## 1. Configure a chave do DeepSeek
 
@@ -80,7 +80,7 @@ Todos os itens entram no relatório. Itens do mesmo assunto dividem uma linha, a
 - Pull requests de promoção, em que a branch de um ambiente é mesclada no próximo (por exemplo `dev` na `main`), ficam de fora. Eles são detectados pela estrutura: um pull request cuja branch de origem é a base de outro pull request no mesmo relatório e no mesmo repositório. O nome da branch não importa, e um pull request vindo de um fork nunca é tratado como promoção.
 - Pull requests viram um item só pelo card do Linear primeiro, depois pela chave do chamado na branch ou no título, depois pelo mesmo título. Ano e mês no nome da branch, como em `deploy-2026-12` ou `deploy-2026-12-10`, não são chave de chamado.
 - O revert de algo já reportado vai em **Retirado do ar**.
-- Uma funcionalidade e o revert dela no mesmo relatório somem os dois. Uma funcionalidade revertida no dia do relatório, antes de ele ser escrito, também fica de fora.
+- Uma funcionalidade e o revert dela no mesmo relatório somem os dois, a não ser que o próprio revert tenha sido revertido. Uma funcionalidade revertida no dia do relatório, antes de ele ser escrito, também fica de fora.
 - Um revert em homologação tira o item revertido quando os dois estão no mesmo relatório. Ele nunca aparece em **Retirado do ar**.
 - Um relatório longo continua em mais mensagens.
 

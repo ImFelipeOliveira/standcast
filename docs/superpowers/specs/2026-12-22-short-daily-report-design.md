@@ -53,7 +53,7 @@ After the items of one environment are written, one more call sends DeepSeek the
 
 The code does not trust the answer to be complete:
 
-- A line is used only when its text has 1 to 200 characters after links and contacts are removed, and it covers at most 4 changes. Otherwise the titles of its changes take its place. The limit of 4 stops one vague line from standing in for the whole day.
+- A line is used only when its text has 1 to 200 characters after links and contacts are removed, it covers at most 4 changes, and no earlier line has the same text. Otherwise the titles of its changes take its place. The limit of 4 stops one vague line from standing in for the whole day.
 - A change that no line covers appears at the end with its own title.
 - If the call fails for good, for any model error, every change appears with its own title and the failure is logged. The report is sent, because a lost day does not come back.
 
@@ -84,7 +84,7 @@ Production comes first. Within an environment there is one list, without the New
 
 Every failed report is logged with the team and the reason. Until now only the missing key was, so a report that failed for another reason left no trace in the logs.
 
-A failed day no longer comes back in the next report, so the three attempts are spread out: at the report time, 5 minutes and 90 minutes after it. Before, the queue used them up in about ten minutes, less than a common outage. The tick now makes the later attempts, and the queue makes none by itself. A report that waits for a DeepSeek key still goes out as soon as the key is saved.
+A failed day no longer comes back in the next report, so the three attempts are spread out: at the report time, 5 minutes and 90 minutes after it. Before, the queue used them up in about ten minutes, less than a common outage. The tick now makes the later attempts, and the queue makes none by itself. Like the digest, it also looks at the day before, so an attempt that falls after midnight is not lost. A report that waits for a DeepSeek key still goes out as soon as the key is saved.
 
 When a report goes out and there are days between the last report and its first day, it logs them (`production report days left out`). That covers what leaves no failed delivery, such as a worker that was down or a change of settings.
 
@@ -94,8 +94,9 @@ The English and pt-BR production report pages and both changelogs.
 
 ## Risks
 
+- **A revert of a change whose report was written but never posted** is still listed under **Removed**. The change was live and is gone, so the line is true. Hiding it would take knowing which message carried the item, and getting that wrong would hide a removal support needs to know.
+- **A report posted only in part by the previous version** and tried again after the deploy can miss text, because messages are now split in another way. It can only happen on the day of the deploy.
 - **A failed day is not reported anywhere.** Accepted with the previous-day rule. The delivery and the log show the reason.
 - **A change of frequency, weekday, time or workdays** can leave out the days between the last report and the first one after the change. They are logged.
-- **A report set to 22:30 or later** has no third attempt, because the last one would fall on the next day.
 - **DeepSeek can list a change in a line and not mention it in the text.** The limit of 4 changes per line keeps that small. Code cannot check it.
 - **A very long list**, such as a weekly report with well over a hundred changes, can pass the 60 second limit of a model call and come out as titles.

@@ -2,7 +2,7 @@
 
 The production report tells sales and support what reached production, staging or both on the previous day, in plain language and short lines. Standcast posts it to a Slack channel or a Google Chat space chosen for each team, usually the sales or support one. It lists new features and fixes, with no person's name.
 
-The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. Standcast checks every minute: if the first check after a key is saved comes within two hours of the report time and before midnight in the team's time zone, it sends that day's report. Otherwise there is no report that day, and the next one does not make up for it.
+The text is written by DeepSeek for people who do not read code. The DeepSeek key is required. Without one, or with a rejected key, the report is not sent and the panel shows why. Standcast checks every minute: if the first check after a key is saved comes within two hours of the report time, it sends that day's report. Otherwise there is no report that day, and the next one does not make up for it.
 
 ## What counts as production
 
@@ -17,7 +17,7 @@ Each team has a production branch, `main` by default. When a push reaches that b
 - Only pull requests by members of the team are listed. GitHub teams count. When Standcast cannot read a GitHub team in full (it was not found or is too large), the report uses the members it could read, and Settings shows that team.
 - Reverts by people outside the team, such as whoever is on call, are also considered: the team item they revert drops out of the report, or goes under **Removed** when it was already reported. Their other pull requests are not listed.
 - When nothing new reached the environments the report covers, nothing is posted.
-- A report that fails, for example because GitHub or Linear is unavailable, is tried again 5 minutes and 90 minutes after the report time, on the same day. If it still fails, those days are not reported: the next report does not go back to them. The report is listed under the latest failed deliveries in **Settings → General**.
+- A report that fails, for example because GitHub or Linear is unavailable, is tried again 5 minutes and 90 minutes after the report time. If it still fails, those days are not reported: the next report does not go back to them. The report is listed under the latest failed deliveries in **Settings → General**.
 
 ## 1. Set the DeepSeek key
 
@@ -80,7 +80,7 @@ Every item is in the report. Items about the same subject share a line, up to fo
 - Promotion pull requests, where one environment branch is merged into the next (for example `dev` into `main`), are left out. They are detected by structure: a pull request whose head branch is the base of another pull request in the same report and repository. Branch names do not matter, and a pull request from a fork is never treated as a promotion.
 - Pull requests are grouped into one item by the Linear card first, then by the ticket key in the branch or title, then by the same title. A year and month in a branch name, as in `deploy-2026-12` or `deploy-2026-12-10`, is not a ticket key.
 - A revert of something already reported goes under **Removed**.
-- A feature and its revert in the same report both disappear. A feature reverted on the day of the report, before the report is written, is left out too.
+- A feature and its revert in the same report both disappear, unless the revert was itself reverted. A feature reverted on the day of the report, before the report is written, is left out too.
 - A revert in staging drops the reverted item when both are in the same report. It is never listed under **Removed**.
 - A long report continues in more messages.
 
