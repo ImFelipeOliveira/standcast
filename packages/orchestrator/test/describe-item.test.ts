@@ -416,11 +416,17 @@ describe('mergeItems', () => {
     await expect(mergeItems(fake(bug).model, changes, 'en')).rejects.toBe(bug);
   });
 
-  test('fewer than two changes need no call', async () => {
+  test('no changes need no call', async () => {
     const { model, requests } = fake('nope');
     expect(await mergeItems(model, [], 'en')).toEqual([]);
-    expect(await mergeItems(model, changes.slice(0, 1), 'en')).toEqual(changes.slice(0, 1));
     expect(requests).toEqual([]);
+  });
+
+  test('a single change gets a line too, so a limit in its summary is not lost', async () => {
+    const line = 'Scheduled payments: still turned off for every store';
+    const only = change('Scheduled payments', { summary: 'Still turned off for every store.' });
+    const { model } = fake(reply([[1], line]));
+    expect(await mergeItems(model, [only], 'en')).toEqual([{ ...only, line }]);
   });
 
   test('the prompt numbers the changes, marks them as data and names the language', async () => {

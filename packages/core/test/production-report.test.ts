@@ -128,6 +128,18 @@ describe('buildProductionReport', () => {
   });
 });
 
+test('the message budget counts characters the way chat sends them, escaped', () => {
+  const chunks = report(Array.from({ length: 40 }, (_, i) => item(`${i} ${'<&>'.repeat(15)}`)));
+  for (const { fallbackText } of chunks) {
+    const sent = fallbackText.replace(
+      /[<>&]/g,
+      (c) => ({ '<': '&lt;', '>': '&gt;' })[c] ?? '&amp;',
+    );
+    expect(sent.length).toBeLessThanOrEqual(REPORT_MESSAGE_BUDGET);
+  }
+  expect(lines(chunks)).toHaveLength(40);
+});
+
 test('reportBranches lists staging first and only the configured environments', () => {
   const base = { productionBranch: 'main', stagingBranch: 'homolog' };
   expect(reportBranches({ ...base, environments: 'production' })).toEqual([

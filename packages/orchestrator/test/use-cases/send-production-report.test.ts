@@ -1154,9 +1154,11 @@ teams:
     expect(at('In staging')).toBeLessThan(at('pix'));
   });
 
-  const mergingModel = (merge: (user: string) => string): TextModel => ({
+  const mergingModel = (merge: (user: string, system: string) => string): TextModel => ({
     completeJson: async (request) =>
-      isMerge(request.user) ? merge(request.user) : titleModel.completeJson(request),
+      isMerge(request.user)
+        ? merge(request.user, request.system)
+        : titleModel.completeJson(request),
   });
   const twoEnvironments: Pull[] = [
     { text: pr(1, 'feat: printing warning') },
@@ -1191,6 +1193,20 @@ teams:
       ['printing warning', 'api#1'],
       ['export', 'api#3'],
     ]);
+  });
+
+  test('lines are asked for in the language of the team', async () => {
+    const asked: string[] = [];
+    const textModel = mergingModel((_user, system) => {
+      asked.push(system);
+      return NO_LINES;
+    });
+    const cfg = config();
+    for (const team of cfg.teams) team.language = 'pt-BR';
+    const { deps } = await setup(twoEnvironments, { cfg, report: BOTH, textModel });
+    await sendProductionReport(deps, job);
+    expect(asked).toHaveLength(2);
+    for (const system of asked) expect(system).toContain('Write in pt-BR.');
   });
 
   test('a merge that fails still sends every change, by title', async () => {
@@ -1441,22 +1457,6 @@ teams:
     }
   });
 
-  async function expectSecondLeftOut(fail: () => string, code: string) {
-    const model = rewriter((user) => (user.includes('RAW-TITLE-MARKER') ? fail() : written(user)));
-    const { deps, posted } = await setup(
-      [
-        { text: pr(1, 'feat: export') },
-        { text: pr(2, 'feat: RAW-TITLE-MARKER') },
-        { text: pr(3, 'feat: import') },
-      ],
-      { textModel: model.textModel },
-    );
-    const logged = await errorsLogged(() => sendProductionReport(deps, job));
-    expect((await storedItems()).map((i) => i.title)).toStrictEqual(['export', 'import']);
-    expect(posted).toHaveLength(1);
-    expect(posted[0]?.msg.fallbackText).toContain('export');
-    expect(posted[0]?.msg.fallbackText).toContain('import');
-    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
   test('an unlinked Google Chat space is logged with the team and the reason', async () => {
     const parsed = parseConfig(`
 teams:
@@ -1508,6 +1508,22 @@ teams:
     ]);
   });
 
+  async function expectSecondLeftOut(fail: () => string, code: string) {
+    const model = rewriter((user) => (user.includes('RAW-TITLE-MARKER') ? fail() : written(user)));
+    const { deps, posted } = await setup(
+      [
+        { text: pr(1, 'feat: export') },
+        { text: pr(2, 'feat: RAW-TITLE-MARKER') },
+        { text: pr(3, 'feat: import') },
+      ],
+      { textModel: model.textModel },
+    );
+    const logged = await errorsLogged(() => sendProductionReport(deps, job));
+    expect((await storedItems()).map((i) => i.title)).toStrictEqual(['export', 'import']);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.msg.fallbackText).toContain('export');
+    expect(posted[0]?.msg.fallbackText).toContain('import');
+    expect((await getDelivery(db, reportKey))?.status).toBe('sent');
     expect((await getTeamReport(db, INST, 'Alpha'))?.cutoffAt).toEqual(WINDOW_END);
     const row = await getDelivery(db, itemKey(2));
     expect(row).toMatchObject({ status: 'failed', error: `report_item_skipped: ${code} api#2` });
