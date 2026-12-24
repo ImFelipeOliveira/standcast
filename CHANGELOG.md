@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.2](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.25.1...standcast-v0.25.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* short production report of the previous day only ([#301](https://github.com/ImFelipeOliveira/standcast/issues/301)) ([bd6261a](https://github.com/ImFelipeOliveira/standcast/commit/bd6261a73e06db2e6f23b57e15f41810972a45e0))
+
 ## [0.25.1](https://github.com/ImFelipeOliveira/standcast/compare/standcast-v0.25.0...standcast-v0.25.1) (2026-12-17)
 
 
