@@ -205,7 +205,7 @@ describe('production report repo', () => {
       teamInput({
         teamName: 'B',
         environments: 'staging',
-        productionBranch: 'master,release',
+        productionBranch: 'master, release',
         stagingBranch: 'homolog',
       }),
       T0,

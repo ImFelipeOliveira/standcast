@@ -10,7 +10,7 @@ Each team has one or more production branches, `main` by default. When a push re
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
 - List every branch your repositories go live from, for example `main, master`. Each name counts as production in every repository.
-- A pull request that reaches more than one production branch is listed only the first time.
+- A pull request that reaches more than one production branch is listed only the first time. Standcast keeps the record of it for 90 days.
 - The production branches are always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way.
 - A branch is recorded only from the moment you save a report that uses it. When another team's report already records that branch, its pushes on the days this report covers are included.
 - A pull request that already reached production, on the days this report covers or before them, is not listed under staging. This includes merging `main` back into the staging branch.

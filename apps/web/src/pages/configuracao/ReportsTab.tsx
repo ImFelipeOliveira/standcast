@@ -60,7 +60,7 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
     channel: form.channel.trim(),
     weekday: form.weekday,
     time: form.time,
-    productionBranch: form.productionBranch.trim(),
+    productionBranch: splitList(form.productionBranch).join(', '),
     frequency: form.frequency,
     environments: form.environments,
     stagingBranch: form.environments === 'production' ? null : form.stagingBranch?.trim() || null,
@@ -69,9 +69,8 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
 
 export function teamReportProblem(form: TeamReportInput): MessageKey | null {
   const { environments, stagingBranch, productionBranch } = teamReportBody(form);
-  const production = splitList(productionBranch);
-  if (production.length === 0) return 'report.team.branchRequired';
-  return environments === 'both' && production.includes(stagingBranch ?? '')
+  if (!productionBranch) return 'report.team.branchRequired';
+  return environments === 'both' && splitList(productionBranch).includes(stagingBranch ?? '')
     ? 'report.team.stagingBranchSame'
     : null;
 }

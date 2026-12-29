@@ -177,7 +177,11 @@ test('reportBranches gives every production branch in one entry', () => {
   ]);
 });
 
-test('branchNames splits on commas and spaces, without blanks or repeats', () => {
-  expect(branchNames(' main,master  release/1 , main, ')).toEqual(['main', 'master', 'release/1']);
+test('branchNames splits on spaces, with or without a comma, without blanks or repeats', () => {
+  expect(branchNames(' main, master  release/1 , main ')).toEqual(['main', 'master', 'release/1']);
   expect(branchNames(' , ')).toEqual([]);
+});
+
+test('branchNames keeps a comma inside a name, because only a space can never be part of one', () => {
+  expect(branchNames('release,stable')).toEqual(['release,stable']);
 });

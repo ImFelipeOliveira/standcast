@@ -169,6 +169,12 @@ describe('reports tab', () => {
     ).toBeNull();
   });
 
+  test('teamReportBody sends the production branches separated by a comma and a space', () => {
+    for (const productionBranch of ['main,master', ' main , master, ', 'main master']) {
+      expect(teamReportBody({ ...report, productionBranch }).productionBranch).toBe('main, master');
+    }
+  });
+
   test('both with the same trimmed staging and production branch is caught before saving', () => {
     const both = { ...report, environments: 'both' } as const;
     expect(teamReportProblem({ ...both, stagingBranch: ' main ' })).toBe(

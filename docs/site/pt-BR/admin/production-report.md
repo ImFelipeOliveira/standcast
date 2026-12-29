@@ -10,7 +10,7 @@ Cada time tem uma ou mais branches de produção, `main` por padrão. Quando um 
 
 - Só entram os pushes que chegarem depois de você ligar o relatório. Nada de antes é reportado.
 - Liste todas as branches pelas quais os seus repositórios entram no ar, por exemplo `main, master`. Cada nome conta como produção em todos os repositórios.
-- Um pull request que chega a mais de uma branch de produção só aparece na primeira vez.
+- Um pull request que chega a mais de uma branch de produção só aparece na primeira vez. O Standcast guarda o registro dele por 90 dias.
 - As branches de produção são sempre registradas, mesmo quando o relatório cobre só homologação. Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito.
 - Uma branch só é registrada a partir do momento em que você salva um relatório que a usa. Quando o relatório de outro time já registra essa branch, os pushes dela nos dias que este relatório cobre entram.
 - Um pull request que já chegou à produção, nos dias que este relatório cobre ou antes deles, não aparece em homologação. Isso inclui o merge da `main` de volta na branch de homologação.

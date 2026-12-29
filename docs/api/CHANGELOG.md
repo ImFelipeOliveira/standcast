@@ -4,7 +4,7 @@ Versions match the GitHub releases. During the public beta (0.x), incompatible c
 
 ## Unreleased
 
-- Internal: in `POST /v1/app/orgs/{installationId}/teams/{team}/report` (used by the web app), `productionBranch` accepts several branch names separated by commas or spaces, up to 200 characters in total. A single name works as before.
+- Internal: in `POST /v1/app/orgs/{installationId}/teams/{team}/report` (used by the web app), `productionBranch` accepts several branch names separated by a comma and a space, such as `main, master`, up to 200 characters in total. A single name works as before, even with a comma in it.
 
 ## 0.25.2 — 2026-12-23
 

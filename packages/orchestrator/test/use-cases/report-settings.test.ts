@@ -96,7 +96,7 @@ describe('saveTeamReport', () => {
     });
   });
 
-  test('a report accepts several production branches, separated by commas or spaces', async () => {
+  test('a report accepts several production branches, separated by spaces with or without a comma', async () => {
     const { deps, isMember, member } = await setup();
     const result = await saveTeamReport(deps, isMember, member, {
       ...input,
@@ -199,9 +199,9 @@ describe('saveTeamReport', () => {
     ['time', { time: '24:00' }],
     ['time format', { time: '9:00' }],
     ['branch refs', { productionBranch: 'refs/heads/main' }],
-    ['branch refs in a list', { productionBranch: 'main,refs/heads/master' }],
-    ['production branches with only separators', { productionBranch: ',' }],
-    ['production branches over 200 characters', { productionBranch: 'main,'.repeat(41) }],
+    ['branch refs in a list', { productionBranch: 'main, refs/heads/master' }],
+    ['production branches with only separators', { productionBranch: ' , ' }],
+    ['production branches over 200 characters', { productionBranch: 'main, '.repeat(34) }],
     ['empty branch', { productionBranch: '' }],
     ['channel empty', { channel: '' }],
     ['weekday', { weekday: 'xyz' as never }],
@@ -216,7 +216,7 @@ describe('saveTeamReport', () => {
     ],
     [
       'staging branch in the list of production branches with both',
-      { environments: 'both' as const, stagingBranch: 'master', productionBranch: 'main,master' },
+      { environments: 'both' as const, stagingBranch: 'master', productionBranch: 'main, master' },
     ],
   ])('invalid %s is invalid_request', async (_l, bad) => {
     const { deps, isMember, member } = await setup();

@@ -23,7 +23,7 @@ export type ReportFrequency = 'daily' | 'weekly';
 export type ReportBranches = { environment: ReportEnvironment; branches: string[] };
 
 export const branchNames = (text: string): string[] => [
-  ...new Set(text.split(/[,\s]+/).filter(Boolean)),
+  ...new Set(text.split(/,?\s+/).filter(Boolean)),
 ];
 
 export function reportBranches(report: {
