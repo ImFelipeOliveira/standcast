@@ -181,17 +181,34 @@ describe('reports tab', () => {
     expect(teamReportProblem({ ...both, stagingBranch: null })).toBeNull();
   });
 
+  test('with both, the staging branch cannot be any of the production branches', () => {
+    const both = { ...report, environments: 'both', productionBranch: 'main, master' } as const;
+    expect(teamReportProblem({ ...both, stagingBranch: 'master' })).toBe(
+      'report.team.stagingBranchSame',
+    );
+    expect(teamReportProblem({ ...both, stagingBranch: 'homolog' })).toBeNull();
+  });
+
   test('an empty production branch is caught before saving in every environment, also staging only', () => {
     for (const environments of ['production', 'staging', 'both'] as const) {
-      expect(
-        teamReportProblem({
-          ...report,
-          environments,
-          stagingBranch: 'homolog',
-          productionBranch: ' ',
-        }),
-      ).toBe('report.team.branchRequired');
+      for (const productionBranch of [' ', ' , ']) {
+        expect(
+          teamReportProblem({
+            ...report,
+            environments,
+            stagingBranch: 'homolog',
+            productionBranch,
+          }),
+        ).toBe('report.team.branchRequired');
+      }
     }
+  });
+
+  test('the production branch field is described by a hint that shows several names', () => {
+    const html = render(admin);
+    const hint = /<p id="([^"]+)"[^>]*>E\.g\. main, master\./.exec(html)?.[1];
+    expect(hint).toBeDefined();
+    expect(html).toContain(`aria-describedby="${hint}"`);
   });
 
   test('submitting both environments with equal branches saves nothing, a different staging branch saves', async () => {

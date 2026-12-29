@@ -6,10 +6,13 @@ The text is written by DeepSeek for people who do not read code. The DeepSeek ke
 
 ## What counts as production
 
-Each team has a production branch, `main` by default. When a push reaches that branch, Standcast records the pull requests behind it, normally within seconds. The time of that record decides which report a pull request goes in. The report does not show it.
+Each team has one or more production branches, `main` by default. When a push reaches one of them, Standcast records the pull requests behind it, normally within seconds. The time of that record decides which report a pull request goes in. The report does not show it.
 
 - Only pushes that arrive after you turn the report on are recorded. Nothing from before is reported.
-- The production branch is always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way, but only after the report covers staging. When another team's report already records that branch, its pushes on the days this report covers are included.
+- List every branch your repositories go live from, for example `main, master`. Each name counts as production in every repository.
+- A pull request that reaches more than one production branch is listed only the first time.
+- The production branches are always recorded, even when the report covers only staging. When the report covers staging, pushes to the staging branch are recorded the same way.
+- A branch is recorded only from the moment you save a report that uses it. When another team's report already records that branch, its pushes on the days this report covers are included.
 - A pull request that already reached production, on the days this report covers or before them, is not listed under staging. This includes merging `main` back into the staging branch.
 - A pull request merged into `dev` is not in the report until it reaches a branch the report covers.
 - A daily report covers the day before it, in the team's time zone. After days off it starts at the last workday: on Monday it covers Friday to Sunday. A weekly report covers the seven days before it. What reaches a branch on the day of the report goes in the next one.
@@ -43,8 +46,8 @@ Organization admins and the team's managers set each team's report in the same t
 | Weekday | The day a weekly report is posted. Shown only for weekly. |
 | Time | The time of day, in the team's time zone. |
 | Environments | Production, Staging, or Staging and production. |
-| Production branch | The branch that means "in production". Default `main`. Always shown and required. With only staging chosen, it is still used to leave out pull requests that are already live in production. Only production pushes Standcast recorded count: a pull request that reached production before recording began can still show up in a staging report when production is later merged into staging. |
-| Staging branch | The branch that means "in staging". Shown when staging is included. It has no default and is required. With both environments it must differ from the production branch. |
+| Production branches | The branches that mean "in production", separated by commas. Default `main`. Always shown, and at least one is required. With only staging chosen, they are still used to leave out pull requests that are already live in production. Only production pushes Standcast recorded count: a pull request that reached production before recording began can still show up in a staging report when production is later merged into staging. |
+| Staging branch | The branch that means "in staging". Shown when staging is included. It has no default and is required. With both environments it must differ from every production branch. |
 
 Saving checks the channel and shows a warning when it cannot post there:
 

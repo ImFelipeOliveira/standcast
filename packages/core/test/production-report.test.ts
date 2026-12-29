@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { type Block, toPlainText } from '../src/message';
 import {
+  branchNames,
   buildProductionReport,
   REPORT_MESSAGE_BUDGET,
   type ReportEnvironment,
@@ -149,16 +150,34 @@ test('the message budget counts characters the way chat sends them, escaped', ()
 test('reportBranches lists staging first and only the configured environments', () => {
   const base = { productionBranch: 'main', stagingBranch: 'homolog' };
   expect(reportBranches({ ...base, environments: 'production' })).toEqual([
-    { environment: 'production', branch: 'main' },
+    { environment: 'production', branches: ['main'] },
   ]);
   expect(reportBranches({ ...base, environments: 'staging' })).toEqual([
-    { environment: 'staging', branch: 'homolog' },
+    { environment: 'staging', branches: ['homolog'] },
   ]);
   expect(reportBranches({ ...base, environments: 'both' })).toEqual([
-    { environment: 'staging', branch: 'homolog' },
-    { environment: 'production', branch: 'main' },
+    { environment: 'staging', branches: ['homolog'] },
+    { environment: 'production', branches: ['main'] },
   ]);
   expect(reportBranches({ ...base, stagingBranch: null, environments: 'both' })).toEqual([
-    { environment: 'production', branch: 'main' },
+    { environment: 'production', branches: ['main'] },
   ]);
+});
+
+test('reportBranches gives every production branch in one entry', () => {
+  expect(
+    reportBranches({
+      productionBranch: 'main, master',
+      stagingBranch: 'homolog',
+      environments: 'both',
+    }),
+  ).toEqual([
+    { environment: 'staging', branches: ['homolog'] },
+    { environment: 'production', branches: ['main', 'master'] },
+  ]);
+});
+
+test('branchNames splits on commas and spaces, without blanks or repeats', () => {
+  expect(branchNames(' main,master  release/1 , main, ')).toEqual(['main', 'master', 'release/1']);
+  expect(branchNames(' , ')).toEqual([]);
 });

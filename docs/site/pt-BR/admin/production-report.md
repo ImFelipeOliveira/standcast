@@ -6,10 +6,13 @@ O texto é escrito pelo DeepSeek para quem não lê código. A chave do DeepSeek
 
 ## O que conta como produção
 
-Cada time tem uma branch de produção, `main` por padrão. Quando um push chega a essa branch, o Standcast registra os pull requests por trás dele, em geral em segundos. A hora desse registro decide em qual relatório o pull request entra. O relatório não a mostra.
+Cada time tem uma ou mais branches de produção, `main` por padrão. Quando um push chega a uma delas, o Standcast registra os pull requests por trás dele, em geral em segundos. A hora desse registro decide em qual relatório o pull request entra. O relatório não a mostra.
 
 - Só entram os pushes que chegarem depois de você ligar o relatório. Nada de antes é reportado.
-- A branch de produção é sempre registrada, mesmo quando o relatório cobre só homologação. Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito, mas só depois que o relatório passa a cobrir a homologação. Quando o relatório de outro time já registra essa branch, os pushes dela nos dias que este relatório cobre entram.
+- Liste todas as branches pelas quais os seus repositórios entram no ar, por exemplo `main, master`. Cada nome conta como produção em todos os repositórios.
+- Um pull request que chega a mais de uma branch de produção só aparece na primeira vez.
+- As branches de produção são sempre registradas, mesmo quando o relatório cobre só homologação. Quando o relatório cobre homologação, os pushes na branch de homologação são registrados do mesmo jeito.
+- Uma branch só é registrada a partir do momento em que você salva um relatório que a usa. Quando o relatório de outro time já registra essa branch, os pushes dela nos dias que este relatório cobre entram.
 - Um pull request que já chegou à produção, nos dias que este relatório cobre ou antes deles, não aparece em homologação. Isso inclui o merge da `main` de volta na branch de homologação.
 - Um pull request mergeado na `dev` não aparece no relatório até chegar a uma branch que o relatório cobre.
 - O relatório diário cobre o dia anterior, no fuso do time. Depois de dias sem expediente, ele começa no último dia útil: na segunda, cobre de sexta a domingo. O semanal cobre os sete dias anteriores. O que chega a uma branch no próprio dia do relatório entra no seguinte.
@@ -43,8 +46,8 @@ Admins da organização e gerentes do time configuram o relatório de cada time 
 | Dia da semana | O dia em que o relatório semanal é publicado. Aparece só no semanal. |
 | Horário | A hora do dia, no fuso do time. |
 | Ambientes | Produção, Homologação ou Homologação e produção. |
-| Branch de produção | A branch que significa "em produção". Padrão `main`. Sempre aparece e é obrigatória. Com só a homologação escolhida, ela ainda serve para deixar de fora pull requests que já estão em produção. Só contam os pushes em produção que o Standcast registrou: um pull request que chegou à produção antes de o registro começar ainda pode aparecer num relatório de homologação quando a produção é mesclada depois na homologação. |
-| Branch de homologação | A branch que significa "em homologação". Aparece quando a homologação está incluída. Não tem padrão e é obrigatória. Com os dois ambientes, precisa ser diferente da branch de produção. |
+| Branches de produção | As branches que significam "em produção", separadas por vírgula. Padrão `main`. O campo sempre aparece e precisa de ao menos uma. Com só a homologação escolhida, elas ainda servem para deixar de fora pull requests que já estão em produção. Só contam os pushes em produção que o Standcast registrou: um pull request que chegou à produção antes de o registro começar ainda pode aparecer num relatório de homologação quando a produção é mesclada depois na homologação. |
+| Branch de homologação | A branch que significa "em homologação". Aparece quando a homologação está incluída. Não tem padrão e é obrigatória. Com os dois ambientes, precisa ser diferente de todas as branches de produção. |
 
 Ao salvar, o Standcast confere o canal e avisa quando não consegue publicar nele:
 

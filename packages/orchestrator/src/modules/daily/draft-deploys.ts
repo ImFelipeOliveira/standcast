@@ -13,8 +13,10 @@ async function reportEnvironments(
   const environments = new Map<string, Set<ReportEnvironment>>();
   for (const report of reports) {
     if (!report?.enabled) continue;
-    for (const { environment, branch } of reportBranches(report)) {
-      environments.set(branch, (environments.get(branch) ?? new Set()).add(environment));
+    for (const { environment, branches } of reportBranches(report)) {
+      for (const branch of branches) {
+        environments.set(branch, (environments.get(branch) ?? new Set()).add(environment));
+      }
     }
   }
   return environments;

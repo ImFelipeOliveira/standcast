@@ -666,7 +666,9 @@ export const ptBR = {
   'report.team.channelGoogleChat': 'Espaço do Google Chat',
   'report.team.weekday': 'Dia da semana',
   'report.team.time': 'Horário',
-  'report.team.branch': 'Branch de produção',
+  'report.team.branch': 'Branches de produção',
+  'report.team.branchHint':
+    'Ex.: main, master. Separe por vírgula quando os repositórios entram no ar por branches diferentes.',
   'report.team.frequency': 'Frequência',
   'report.frequency.daily': 'Diário',
   'report.frequency.weekly': 'Semanal',
@@ -674,10 +676,10 @@ export const ptBR = {
   'report.environments.production': 'Produção',
   'report.environments.staging': 'Homologação',
   'report.environments.both': 'Homologação e produção',
-  'report.team.branchRequired': 'A branch de produção é obrigatória para salvar.',
+  'report.team.branchRequired': 'Informe ao menos uma branch de produção para salvar.',
   'report.team.stagingBranch': 'Branch de homologação',
   'report.team.stagingBranchSame':
-    'A branch de homologação precisa ser diferente da branch de produção.',
+    'A branch de homologação precisa ser diferente das branches de produção.',
   'report.team.save': 'Salvar',
   'report.team.remove': 'Remover report',
   'report.team.removeTitle': 'Remover o report de {team}?',

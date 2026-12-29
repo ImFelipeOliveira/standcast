@@ -103,6 +103,17 @@ describe('enqueueProductionPush', () => {
     expect(jobs.map((j) => (j.data as { branch: string }).branch)).toEqual(['main', 'release']);
   });
 
+  test('a push to any of the production branches of a report enqueues a job', async () => {
+    await seedOrg(undefined, { id: INST });
+    await enableReport('main, master');
+    const { deps, queue } = fakeDeps({});
+    for (const branch of ['main', 'master', 'dev']) {
+      await handleGitHubEvent(deps, 'push', pushTo(`refs/heads/${branch}`));
+    }
+    const jobs = queue.enqueued.filter((j) => j.name === 'record-production-push');
+    expect(jobs.map((j) => (j.data as { branch: string }).branch)).toEqual(['main', 'master']);
+  });
+
   test('a push to the config repository enqueues nothing', async () => {
     await seedOrg(undefined, { id: INST });
     await enableReport();
@@ -117,7 +128,7 @@ describe('recordProductionPush', () => {
   const stored = async () =>
     listProductionPullRequests(db, {
       installationId: INST,
-      branch: 'main',
+      branches: ['main'],
       after: new Date(0),
       upTo: new Date(Date.now() + 86_400_000),
     });

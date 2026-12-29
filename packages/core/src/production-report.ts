@@ -20,16 +20,22 @@ export type ReportEnvironment = 'staging' | 'production';
 export type ReportEnvironments = 'production' | 'staging' | 'both';
 export type ReportFrequency = 'daily' | 'weekly';
 
+export type ReportBranches = { environment: ReportEnvironment; branches: string[] };
+
+export const branchNames = (text: string): string[] => [
+  ...new Set(text.split(/[,\s]+/).filter(Boolean)),
+];
+
 export function reportBranches(report: {
   environments: ReportEnvironments;
   productionBranch: string;
   stagingBranch: string | null;
-}): { environment: ReportEnvironment; branch: string }[] {
-  const out: { environment: ReportEnvironment; branch: string }[] = [];
+}): ReportBranches[] {
+  const out: ReportBranches[] = [];
   if (report.environments !== 'production' && report.stagingBranch)
-    out.push({ environment: 'staging', branch: report.stagingBranch });
+    out.push({ environment: 'staging', branches: [report.stagingBranch] });
   if (report.environments !== 'staging')
-    out.push({ environment: 'production', branch: report.productionBranch });
+    out.push({ environment: 'production', branches: branchNames(report.productionBranch) });
   return out;
 }
 

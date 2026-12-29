@@ -35,6 +35,7 @@ import {
 } from '../../components/ui/select';
 import { type MessageKey, useT } from '../../i18n';
 import { Loading } from '../RouteStates';
+import { splitList } from './ConfigEditor';
 import { errorMessage } from './labels';
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -68,8 +69,9 @@ export function teamReportBody(form: TeamReportInput): TeamReportInput {
 
 export function teamReportProblem(form: TeamReportInput): MessageKey | null {
   const { environments, stagingBranch, productionBranch } = teamReportBody(form);
-  if (!productionBranch) return 'report.team.branchRequired';
-  return environments === 'both' && stagingBranch === productionBranch
+  const production = splitList(productionBranch);
+  if (production.length === 0) return 'report.team.branchRequired';
+  return environments === 'both' && production.includes(stagingBranch ?? '')
     ? 'report.team.stagingBranchSame'
     : null;
 }
@@ -436,9 +438,14 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
             required
             maxLength={200}
             autoComplete="off"
-            aria-describedby={productionProblem ? `${id}-branch-problem` : undefined}
+            aria-describedby={
+              productionProblem ? `${id}-branch-hint ${id}-branch-problem` : `${id}-branch-hint`
+            }
             aria-invalid={productionProblem ? true : undefined}
           />
+          <p id={`${id}-branch-hint`} className="m-0 text-[12px] text-muted">
+            {t('report.team.branchHint')}
+          </p>
           {productionProblem ? (
             <p id={`${id}-branch-problem`} role="alert" className="m-0 text-[13px] text-bad-ink">
               {t(productionProblem)}

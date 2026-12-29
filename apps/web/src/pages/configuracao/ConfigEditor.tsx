@@ -48,7 +48,7 @@ export function channelPreset(provider: string, spaces: LinkedSpace[]): string {
     : '#daily';
 }
 
-const splitList = (value: string) =>
+export const splitList = (value: string) =>
   value
     .split(/[,\s]+/)
     .map((item) => item.trim())
