@@ -1,4 +1,5 @@
 import {
+  branchNames,
   type ChannelCheck,
   type ChatProvider,
   GOOGLE_CHAT_SPACE,
@@ -214,15 +215,22 @@ function validateTeamReport(input: SaveTeamReportInput, provider: ChatProvider):
   }
   if (!WEEKDAYS.includes(input.weekday)) throw invalid('weekday is not valid');
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw invalid('time must be HH:MM');
-  if (!validBranch(input.productionBranch)) throw invalid('production branch is not valid');
+  const production = branchNames(input.productionBranch);
+  if (
+    production.length === 0 ||
+    input.productionBranch.length > 200 ||
+    !production.every(validBranch)
+  ) {
+    throw invalid('production branch is not valid');
+  }
   if (!FREQUENCIES.includes(input.frequency)) throw invalid('frequency is not valid');
   if (!ENVIRONMENTS.includes(input.environments)) throw invalid('environments is not valid');
   if (input.environments === 'production') return;
   if (input.stagingBranch === null || !validBranch(input.stagingBranch)) {
     throw invalid('staging branch is not valid');
   }
-  if (input.environments === 'both' && input.stagingBranch === input.productionBranch) {
-    throw invalid('staging branch must differ from the production branch');
+  if (input.environments === 'both' && production.includes(input.stagingBranch)) {
+    throw invalid('staging branch must differ from the production branches');
   }
 }
 

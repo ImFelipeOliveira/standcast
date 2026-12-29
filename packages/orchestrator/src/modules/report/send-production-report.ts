@@ -1,5 +1,6 @@
 import {
   addCalendarDays,
+  branchNames,
   buildProductionReport,
   type ChatProvider,
   githubRefLabel,
@@ -9,6 +10,7 @@ import {
   localInstant,
   type MessageRef,
   previousWorkday,
+  type ReportBranches,
   type ReportEnvironment,
   type ReportItem,
   reportBranches,
@@ -165,7 +167,6 @@ type WindowPullRequests = {
   outsideReverts: ItemPullRequest[];
   laterReverts: ItemPullRequest[];
 };
-type ReportBranch = { environment: ReportEnvironment; branch: string };
 
 async function teamMembers(deps: WorkerDeps, ctx: Context): Promise<Set<string>> {
   const { installation, team } = ctx;
@@ -190,20 +191,20 @@ async function windowPullRequests(
   deps: WorkerDeps,
   ctx: Context,
   members: Set<string>,
-  { environment, branch }: ReportBranch,
+  { environment, branches }: ReportBranches,
 ): Promise<WindowPullRequests> {
   const { installation, report } = ctx;
   const isMember = (row: ProductionPullRequestRow) => members.has(row.authorLogin.toLowerCase());
   const recorded = (after: Date, upTo: Date) =>
-    listProductionPullRequests(deps.db, { installationId: installation.id, branch, after, upTo });
+    listProductionPullRequests(deps.db, { installationId: installation.id, branches, after, upTo });
   const candidates = (await recorded(ctx.windowStart, ctx.windowEnd)).filter(
     (row) => isMember(row) || row.isRevert,
   );
   const live =
-    environment === 'staging' && branch !== report.productionBranch
+    environment === 'staging'
       ? await pullRequestsOnBranch(deps.db, {
           installationId: installation.id,
-          branch: report.productionBranch,
+          branches: branchNames(report.productionBranch).filter((b) => !branches.includes(b)),
           upTo: ctx.windowEnd,
           numbers: candidates.map((row) => row.number),
         })
@@ -371,12 +372,11 @@ async function buildReport(deps: WorkerDeps, ctx: Context): Promise<ProductionRe
   const members = await teamMembers(deps, ctx);
   const tally: Tally = { written: 0, skipped: [] };
   const items: ReportItem[] = [];
-  for (const branch of reportBranches(ctx.report)) {
-    const pulls = await windowPullRequests(deps, ctx, members, branch);
-    const { kept, removed } = await applyReverts(deps, ctx, branch.environment, pulls);
+  for (const { environment, branches } of reportBranches(ctx.report)) {
+    const pulls = await windowPullRequests(deps, ctx, members, { environment, branches });
+    const { kept, removed } = await applyReverts(deps, ctx, environment, pulls);
     const sources = await groupByCard(deps, ctx, kept);
     const described = await describeAll(deps, ctx, sources, tally);
-    const { environment } = branch;
     items.push(...[...described, ...removed].map((item) => ({ ...item, environment })));
   }
   const [first] = tally.skipped;

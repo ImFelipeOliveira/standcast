@@ -1,4 +1,5 @@
 import {
+  branchNames,
   type LlmProvider,
   type ReportEnvironments,
   type ReportFrequency,
@@ -223,7 +224,10 @@ export async function listProductionBranches(db: Db, installationId: number): Pr
     .where(and(eq(teamReports.installationId, installationId), eq(teamReports.enabled, true)));
   return [
     ...new Set(
-      rows.flatMap((r) => [r.productionBranch, ...reportBranches(r).map((b) => b.branch)]),
+      rows.flatMap((r) => [
+        ...branchNames(r.productionBranch),
+        ...reportBranches(r).flatMap((b) => b.branches),
+      ]),
     ),
   ];
 }
@@ -280,20 +284,26 @@ export async function recordProductionPullRequests(
 
 export async function listProductionPullRequests(
   db: Db,
-  input: { installationId: number; branch: string; after: Date; upTo: Date },
+  input: { installationId: number; branches: string[]; after: Date; upTo: Date },
 ): Promise<ProductionPullRequestRow[]> {
-  return db
-    .select(pullRequestColumns)
+  const { repository, number, recordedAt } = productionPullRequests;
+  const firstArrival = db
+    .selectDistinctOn([repository, number], pullRequestColumns)
     .from(productionPullRequests)
     .where(
       and(
         eq(productionPullRequests.installationId, input.installationId),
-        eq(productionPullRequests.branch, input.branch),
-        gt(productionPullRequests.recordedAt, input.after),
-        lte(productionPullRequests.recordedAt, input.upTo),
+        inArray(productionPullRequests.branch, input.branches),
+        lte(recordedAt, input.upTo),
       ),
     )
-    .orderBy(asc(productionPullRequests.reachedAt), asc(productionPullRequests.number));
+    .orderBy(repository, number, recordedAt)
+    .as('first_arrival');
+  return db
+    .select()
+    .from(firstArrival)
+    .where(gt(firstArrival.recordedAt, input.after))
+    .orderBy(asc(firstArrival.reachedAt), asc(firstArrival.number));
 }
 
 export const AUTHOR_PULL_REQUESTS_REACHED_LIMIT = 50;
@@ -319,7 +329,7 @@ export async function listAuthorPullRequestsReached(
 
 export async function pullRequestsOnBranch(
   db: Db,
-  input: { installationId: number; branch: string; upTo: Date; numbers: number[] },
+  input: { installationId: number; branches: string[]; upTo: Date; numbers: number[] },
 ): Promise<{ repository: string; number: number }[]> {
   if (input.numbers.length === 0) return [];
   return db
@@ -331,7 +341,7 @@ export async function pullRequestsOnBranch(
     .where(
       and(
         eq(productionPullRequests.installationId, input.installationId),
-        eq(productionPullRequests.branch, input.branch),
+        inArray(productionPullRequests.branch, input.branches),
         lte(productionPullRequests.recordedAt, input.upTo),
         inArray(productionPullRequests.number, input.numbers),
       ),

@@ -197,6 +197,27 @@ describe('production report repo', () => {
     expect((await listProductionBranches(db, INST)).sort()).toEqual(['homolog', 'main']);
   });
 
+  test('recorded branches include every production branch of a report', async () => {
+    await seed();
+    await upsertTeamReport(db, teamInput({ teamName: 'A', productionBranch: 'main, master' }), T0);
+    await upsertTeamReport(
+      db,
+      teamInput({
+        teamName: 'B',
+        environments: 'staging',
+        productionBranch: 'master, release',
+        stagingBranch: 'homolog',
+      }),
+      T0,
+    );
+    expect((await listProductionBranches(db, INST)).sort()).toEqual([
+      'homolog',
+      'main',
+      'master',
+      'release',
+    ]);
+  });
+
   test('pullRequestsOnBranch finds rows up to upTo with no lower bound', async () => {
     await seed();
     const T2 = new Date('2026-11-15T10:00:00Z');
@@ -207,7 +228,7 @@ describe('production report repo', () => {
     expect(
       await pullRequestsOnBranch(db, {
         installationId: INST,
-        branch: 'main',
+        branches: ['main'],
         upTo: T1,
         numbers: [1, 2, 3],
       }),
@@ -215,7 +236,7 @@ describe('production report repo', () => {
     expect(
       await pullRequestsOnBranch(db, {
         installationId: INST,
-        branch: 'main',
+        branches: ['main'],
         upTo: T2,
         numbers: [],
       }),
@@ -234,11 +255,27 @@ describe('production report repo', () => {
     expect(
       await pullRequestsOnBranch(db, {
         installationId: INST,
-        branch: 'main',
+        branches: ['main'],
         upTo: T1,
         numbers: [1],
       }),
     ).toEqual([{ repository: 'api', number: 1 }]);
+  });
+
+  test('pullRequestsOnBranch finds a row on any of the branches', async () => {
+    await seed();
+    await recordProductionPullRequests(db, INST, [
+      pr(1, T0, 'main', T0),
+      pr(2, T0, 'master', T0),
+      pr(3, T0, 'homolog', T0),
+    ]);
+    const rows = await pullRequestsOnBranch(db, {
+      installationId: INST,
+      branches: ['main', 'master'],
+      upTo: T1,
+      numbers: [1, 2, 3],
+    });
+    expect(rows.map((r) => r.number).sort()).toEqual([1, 2]);
   });
 
   test('recording the same pull request twice keeps the first reached_at', async () => {
@@ -247,7 +284,7 @@ describe('production report repo', () => {
     expect(await recordProductionPullRequests(db, INST, [pr(1, T1), pr(2, T1)])).toBe(1);
     const rows = await listProductionPullRequests(db, {
       installationId: INST,
-      branch: 'main',
+      branches: ['main'],
       after: new Date(0),
       upTo: new Date(Date.now() + 86_400_000),
     });
@@ -263,7 +300,7 @@ describe('production report repo', () => {
     await recordProductionPullRequests(db, INST, [pr(1, T0), { ...pr(2, T0), isRevert: true }]);
     const rows = await listProductionPullRequests(db, {
       installationId: INST,
-      branch: 'main',
+      branches: ['main'],
       after: new Date(0),
       upTo: new Date(Date.now() + 86_400_000),
     });
@@ -286,13 +323,35 @@ describe('production report repo', () => {
     ]);
     const rows = await listProductionPullRequests(db, {
       installationId: INST,
-      branch: 'main',
+      branches: ['main'],
       after: T0,
       upTo: T1,
     });
     expect(rows.map((r) => [r.number, r.recordedAt])).toEqual([
       [3, T1],
       [2, T1],
+    ]);
+  });
+
+  test('a pull request that reaches several branches is listed once, when it reaches the first one', async () => {
+    await seed();
+    const mid = new Date('2026-11-05T10:00:00Z');
+    await recordProductionPullRequests(db, INST, [
+      pr(1, mid, 'main', mid),
+      pr(1, T1, 'master', T1),
+      pr(2, T0, 'master', T0),
+      pr(2, mid, 'main', mid),
+      pr(3, T1, 'master', T1),
+    ]);
+    const rows = await listProductionPullRequests(db, {
+      installationId: INST,
+      branches: ['main', 'master'],
+      after: T0,
+      upTo: T1,
+    });
+    expect(rows.map((r) => [r.number, r.branch, r.recordedAt])).toEqual([
+      [1, 'main', mid],
+      [3, 'master', T1],
     ]);
   });
 

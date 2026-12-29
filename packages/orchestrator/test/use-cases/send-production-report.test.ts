@@ -90,6 +90,7 @@ const enableReport = (
     channel?: string;
     frequency?: 'daily' | 'weekly';
     environments?: 'production' | 'staging' | 'both';
+    productionBranch?: string;
     stagingBranch?: string | null;
     time?: string;
     cutoff?: Date;
@@ -104,7 +105,7 @@ const enableReport = (
       channel: over.channel ?? '#reports',
       weekday: 'fri',
       time: over.time ?? '09:00',
-      productionBranch: 'main',
+      productionBranch: over.productionBranch ?? 'main',
       frequency: over.frequency ?? 'weekly',
       environments: over.environments ?? 'production',
       stagingBranch: over.stagingBranch ?? null,
@@ -1326,6 +1327,50 @@ teams:
     expect(items.map((i) => [i.title, i.environment])).toEqual([['release', 'production']]);
   });
 
+  test('changes on any of the production branches are one list, and share an item across repositories', async () => {
+    const onMaster = (number: number, title: string, headRef: string): Pull => ({
+      text: pr(number, title, {
+        url: `https://github.com/acme/web/pull/${number}`,
+        headRef,
+        baseRef: 'master',
+      }),
+      repository: 'web',
+      branch: 'master',
+    });
+    const { deps, posted } = await setup(
+      [
+        { text: pr(1, 'feat: pix', { headRef: 'feat/pay-12-api' }) },
+        onMaster(2, 'feat: pix screen', 'feat/pay-12-web'),
+        onMaster(3, 'feat: export', 'feat/export'),
+      ],
+      { report: { productionBranch: 'main, master' } },
+    );
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => i.links.map((l) => l.label))).toEqual([
+      ['api#1', 'web#2'],
+      ['web#3'],
+    ]);
+    expect(posted.map((p) => p.msg.fallbackText.split('\n').slice(1))).toEqual([
+      ['- pix', '- export'],
+    ]);
+  });
+
+  test('a pull request live on any of the production branches is not listed under staging', async () => {
+    const before = '2026-11-19T12:00:00.000Z';
+    const { deps } = await setup(
+      [
+        { text: pr(3, 'feat: hotfix'), branch: 'master', reachedAt: before, recordedAt: before },
+        { text: pr(3, 'feat: hotfix'), branch: 'homolog' },
+        { text: pr(4, 'feat: release'), branch: 'homolog' },
+      ],
+      { report: { ...BOTH, productionBranch: 'main, master' } },
+    );
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['release', 'staging'],
+    ]);
+  });
+
   test('a staging revert never makes a Removed item', async () => {
     const { deps } = await setup(
       [
@@ -1374,6 +1419,27 @@ teams:
     const { deps } = await setup([{ text: pr(1, 'feat: pix') }], {
       report: { environments: 'staging', stagingBranch: 'main' },
     });
+    await sendProductionReport(deps, job);
+    expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
+      ['pix', 'staging'],
+    ]);
+  });
+
+  test('staging only on one of the production branches leaves out what is live on the others', async () => {
+    const { deps } = await setup(
+      [
+        { text: pr(1, 'feat: pix') },
+        { text: pr(2, 'feat: export') },
+        { text: pr(2, 'feat: export'), branch: 'master' },
+      ],
+      {
+        report: {
+          environments: 'staging',
+          stagingBranch: 'main',
+          productionBranch: 'main, master',
+        },
+      },
+    );
     await sendProductionReport(deps, job);
     expect((await storedItems()).map((i) => [i.title, i.environment])).toEqual([
       ['pix', 'staging'],

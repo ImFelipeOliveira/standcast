@@ -35,6 +35,7 @@ import {
 } from '../../components/ui/select';
 import { type MessageKey, useT } from '../../i18n';
 import { Loading } from '../RouteStates';
+import { splitList } from './ConfigEditor';
 import { errorMessage } from './labels';
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -53,23 +54,28 @@ export function llmBody(model: string, apiKey: string): LlmSettingsInput {
   return { provider: 'deepseek', model: model.trim(), ...(key ? { apiKey: key } : {}) };
 }
 
-export function teamReportBody(form: TeamReportInput): TeamReportInput {
+const branchNames = (text: string) => text.split(/,?\s+/).filter(Boolean);
+
+export function teamReportBody(form: TeamReportInput, savedBranch = ''): TeamReportInput {
+  const saved = branchNames(savedBranch);
   return {
     enabled: form.enabled,
     channel: form.channel.trim(),
     weekday: form.weekday,
     time: form.time,
-    productionBranch: form.productionBranch.trim(),
+    productionBranch: branchNames(form.productionBranch)
+      .flatMap((name) => (saved.includes(name) ? name : splitList(name)))
+      .join(', '),
     frequency: form.frequency,
     environments: form.environments,
     stagingBranch: form.environments === 'production' ? null : form.stagingBranch?.trim() || null,
   };
 }
 
-export function teamReportProblem(form: TeamReportInput): MessageKey | null {
-  const { environments, stagingBranch, productionBranch } = teamReportBody(form);
+export function teamReportProblem(form: TeamReportInput, savedBranch?: string): MessageKey | null {
+  const { environments, stagingBranch, productionBranch } = teamReportBody(form, savedBranch);
   if (!productionBranch) return 'report.team.branchRequired';
-  return environments === 'both' && stagingBranch === productionBranch
+  return environments === 'both' && branchNames(productionBranch).includes(stagingBranch ?? '')
     ? 'report.team.stagingBranchSame'
     : null;
 }
@@ -77,9 +83,10 @@ export function teamReportProblem(form: TeamReportInput): MessageKey | null {
 export async function submitTeamReport(
   form: TeamReportInput,
   save: (body: TeamReportInput) => Promise<TeamReportSaved>,
+  savedBranch?: string,
 ): Promise<{ problem: MessageKey } | { saved: TeamReportSaved }> {
-  const problem = teamReportProblem(form);
-  return problem ? { problem } : { saved: await save(teamReportBody(form)) };
+  const problem = teamReportProblem(form, savedBranch);
+  return problem ? { problem } : { saved: await save(teamReportBody(form, savedBranch)) };
 }
 
 export function ChannelWarning({
@@ -282,7 +289,8 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
   const [result, setResult] = useState<Channel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
-  const found = checked ? teamReportProblem(form) : null;
+  const savedBranch = view.report?.productionBranch;
+  const found = checked ? teamReportProblem(form, savedBranch) : null;
   const productionProblem = found === 'report.team.branchRequired' ? found : null;
   const branchProblem = found && found !== productionProblem ? found : null;
   const patch = (next: Partial<TeamReportInput>) => setForm((current) => ({ ...current, ...next }));
@@ -293,7 +301,7 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
     setResult(null);
     setChecked(true);
     try {
-      const outcome = await submitTeamReport(form, (body) => save.mutateAsync(body));
+      const outcome = await submitTeamReport(form, (body) => save.mutateAsync(body), savedBranch);
       if ('problem' in outcome) {
         const field =
           outcome.problem === 'report.team.branchRequired' ? 'branch' : 'staging-branch';
@@ -436,9 +444,14 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
             required
             maxLength={200}
             autoComplete="off"
-            aria-describedby={productionProblem ? `${id}-branch-problem` : undefined}
+            aria-describedby={
+              productionProblem ? `${id}-branch-hint ${id}-branch-problem` : `${id}-branch-hint`
+            }
             aria-invalid={productionProblem ? true : undefined}
           />
+          <p id={`${id}-branch-hint`} className="m-0 text-[12px] text-muted">
+            {t('report.team.branchHint')}
+          </p>
           {productionProblem ? (
             <p id={`${id}-branch-problem`} role="alert" className="m-0 text-[13px] text-bad-ink">
               {t(productionProblem)}

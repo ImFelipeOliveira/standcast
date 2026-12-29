@@ -517,6 +517,18 @@ describe('getDraft deploys', () => {
     ]);
   });
 
+  test('a pull request that reached any of the production branches is a production deploy', async () => {
+    const { deps, isMember, member } = await setup();
+    await enableReport(true, { environments: 'production', productionBranch: 'main, release' });
+    await seedReached();
+    const draft = await getDraft(deps, isMember, member, 'acme');
+    expect(draft.activity.map((a) => [a.title, a.branch, a.environment])).toEqual([
+      ['api#1', 'main', 'production'],
+      ['api#4', 'release', 'production'],
+      ['api#5', 'main', 'production'],
+    ]);
+  });
+
   test('without an enabled report the draft has no deploys', async () => {
     const { deps, isMember, member } = await setup();
     await enableReport(false);
