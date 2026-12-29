@@ -54,16 +54,18 @@ export function llmBody(model: string, apiKey: string): LlmSettingsInput {
   return { provider: 'deepseek', model: model.trim(), ...(key ? { apiKey: key } : {}) };
 }
 
-export function teamReportBody(form: TeamReportInput, savedBranch?: string): TeamReportInput {
+const branchNames = (text: string) => text.split(/,?\s+/).filter(Boolean);
+
+export function teamReportBody(form: TeamReportInput, savedBranch = ''): TeamReportInput {
+  const saved = branchNames(savedBranch);
   return {
     enabled: form.enabled,
     channel: form.channel.trim(),
     weekday: form.weekday,
     time: form.time,
-    productionBranch:
-      form.productionBranch === savedBranch
-        ? savedBranch
-        : splitList(form.productionBranch).join(', '),
+    productionBranch: branchNames(form.productionBranch)
+      .flatMap((name) => (saved.includes(name) ? name : splitList(name)))
+      .join(', '),
     frequency: form.frequency,
     environments: form.environments,
     stagingBranch: form.environments === 'production' ? null : form.stagingBranch?.trim() || null,
@@ -73,7 +75,7 @@ export function teamReportBody(form: TeamReportInput, savedBranch?: string): Tea
 export function teamReportProblem(form: TeamReportInput, savedBranch?: string): MessageKey | null {
   const { environments, stagingBranch, productionBranch } = teamReportBody(form, savedBranch);
   if (!productionBranch) return 'report.team.branchRequired';
-  return environments === 'both' && productionBranch.split(/,?\s+/).includes(stagingBranch ?? '')
+  return environments === 'both' && branchNames(productionBranch).includes(stagingBranch ?? '')
     ? 'report.team.stagingBranchSame'
     : null;
 }
