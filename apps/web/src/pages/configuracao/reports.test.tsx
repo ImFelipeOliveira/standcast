@@ -175,6 +175,21 @@ describe('reports tab', () => {
     }
   });
 
+  test('a saved branch name with a comma is kept until the field is edited', async () => {
+    const saved = { ...report, productionBranch: 'release,stable' };
+    const sent: string[] = [];
+    const save = async (body: Parameters<typeof teamReportBody>[0]) => {
+      sent.push(body.productionBranch);
+      return { report: body, channel: 'ok' as const };
+    };
+    const both = { ...saved, environments: 'both', stagingBranch: 'release' } as const;
+    await submitTeamReport({ ...saved, time: '18:00' }, save, saved.productionBranch);
+    await submitTeamReport(both, save, saved.productionBranch);
+    const edited = { ...saved, productionBranch: 'release,stable,main' };
+    await submitTeamReport(edited, save, saved.productionBranch);
+    expect(sent).toEqual(['release,stable', 'release,stable', 'release, stable, main']);
+  });
+
   test('both with the same trimmed staging and production branch is caught before saving', () => {
     const both = { ...report, environments: 'both' } as const;
     expect(teamReportProblem({ ...both, stagingBranch: ' main ' })).toBe(

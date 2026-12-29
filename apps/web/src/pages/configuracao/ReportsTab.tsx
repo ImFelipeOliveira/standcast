@@ -54,23 +54,26 @@ export function llmBody(model: string, apiKey: string): LlmSettingsInput {
   return { provider: 'deepseek', model: model.trim(), ...(key ? { apiKey: key } : {}) };
 }
 
-export function teamReportBody(form: TeamReportInput): TeamReportInput {
+export function teamReportBody(form: TeamReportInput, savedBranch?: string): TeamReportInput {
   return {
     enabled: form.enabled,
     channel: form.channel.trim(),
     weekday: form.weekday,
     time: form.time,
-    productionBranch: splitList(form.productionBranch).join(', '),
+    productionBranch:
+      form.productionBranch === savedBranch
+        ? savedBranch
+        : splitList(form.productionBranch).join(', '),
     frequency: form.frequency,
     environments: form.environments,
     stagingBranch: form.environments === 'production' ? null : form.stagingBranch?.trim() || null,
   };
 }
 
-export function teamReportProblem(form: TeamReportInput): MessageKey | null {
-  const { environments, stagingBranch, productionBranch } = teamReportBody(form);
+export function teamReportProblem(form: TeamReportInput, savedBranch?: string): MessageKey | null {
+  const { environments, stagingBranch, productionBranch } = teamReportBody(form, savedBranch);
   if (!productionBranch) return 'report.team.branchRequired';
-  return environments === 'both' && splitList(productionBranch).includes(stagingBranch ?? '')
+  return environments === 'both' && productionBranch.split(/,?\s+/).includes(stagingBranch ?? '')
     ? 'report.team.stagingBranchSame'
     : null;
 }
@@ -78,9 +81,10 @@ export function teamReportProblem(form: TeamReportInput): MessageKey | null {
 export async function submitTeamReport(
   form: TeamReportInput,
   save: (body: TeamReportInput) => Promise<TeamReportSaved>,
+  savedBranch?: string,
 ): Promise<{ problem: MessageKey } | { saved: TeamReportSaved }> {
-  const problem = teamReportProblem(form);
-  return problem ? { problem } : { saved: await save(teamReportBody(form)) };
+  const problem = teamReportProblem(form, savedBranch);
+  return problem ? { problem } : { saved: await save(teamReportBody(form, savedBranch)) };
 }
 
 export function ChannelWarning({
@@ -283,7 +287,8 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
   const [result, setResult] = useState<Channel | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
-  const found = checked ? teamReportProblem(form) : null;
+  const savedBranch = view.report?.productionBranch;
+  const found = checked ? teamReportProblem(form, savedBranch) : null;
   const productionProblem = found === 'report.team.branchRequired' ? found : null;
   const branchProblem = found && found !== productionProblem ? found : null;
   const patch = (next: Partial<TeamReportInput>) => setForm((current) => ({ ...current, ...next }));
@@ -294,7 +299,7 @@ function TeamCard({ installationId, view }: { installationId: number; view: Team
     setResult(null);
     setChecked(true);
     try {
-      const outcome = await submitTeamReport(form, (body) => save.mutateAsync(body));
+      const outcome = await submitTeamReport(form, (body) => save.mutateAsync(body), savedBranch);
       if ('problem' in outcome) {
         const field =
           outcome.problem === 'report.team.branchRequired' ? 'branch' : 'staging-branch';
