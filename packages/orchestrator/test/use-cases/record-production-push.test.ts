@@ -114,13 +114,20 @@ describe('enqueueProductionPush', () => {
     expect(jobs.map((j) => (j.data as { branch: string }).branch)).toEqual(['main', 'master']);
   });
 
-  test('a production branch with a comma in its name is still recorded', async () => {
+  test('a production branch with a comma in its name is still recorded, alone or in a list', async () => {
     await seedOrg(undefined, { id: INST });
-    await enableReport('release,stable');
-    const { deps, queue } = fakeDeps({});
-    await handleGitHubEvent(deps, 'push', pushTo('refs/heads/release,stable'));
-    const jobs = queue.enqueued.filter((j) => j.name === 'record-production-push');
-    expect(jobs.map((j) => (j.data as { branch: string }).branch)).toEqual(['release,stable']);
+    for (const [setting, recorded] of [
+      ['release,stable', ['release,stable']],
+      ['release,stable, main', ['release,stable', 'main']],
+    ] as const) {
+      await enableReport(setting);
+      const { deps, queue } = fakeDeps({});
+      for (const branch of ['release,stable', 'release', 'main']) {
+        await handleGitHubEvent(deps, 'push', pushTo(`refs/heads/${branch}`));
+      }
+      const jobs = queue.enqueued.filter((j) => j.name === 'record-production-push');
+      expect(jobs.map((j) => (j.data as { branch: string }).branch)).toEqual([...recorded]);
+    }
   });
 
   test('a push to the config repository enqueues nothing', async () => {
